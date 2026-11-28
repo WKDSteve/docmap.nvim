@@ -85,6 +85,28 @@ return function(H)
       .. vim.trim(quick.stderr or "")
   )
 
+  -- A page that breaks while it draws never gets its tab bar: the checker reports the violation at once instead
+  -- of waiting for the tab bar until its own limit (10 s).
+  local broken = out .. "/tt-broken.html"
+  local bf = assert(io.open(broken, "wb"))
+  bf:write('<!doctype html><body><script>document.body.innerHTML = "<b>x</b>";</script></body>')
+  bf:close()
+  local t0 = uv.hrtime()
+  local bad = vim
+    .system({ "node", checker, "--budget-ms=20000", broken }, { text = true, timeout = 30000 })
+    :wait()
+  local bad_ms = (uv.hrtime() - t0) / 1e6
+  local okb, bad_report = pcall(vim.json.decode, vim.trim(bad.stdout or ""))
+  ok(
+    bad.code == 1 and okb and bad_report.failures > 0,
+    "trusted types: a page that breaks while it draws is a finding — "
+      .. vim.trim(bad.stdout or "")
+  )
+  ok(
+    bad_ms < 8000,
+    ("trusted types: the finding ends the wait for the tab bar (took %d ms)"):format(bad_ms)
+  )
+
   local spent = (uv.hrtime() - started) / 1e6
   local budget = math.max(5000, math.floor(FILE_SHARE_MS - spent))
   local cmd = { "node", checker, "--budget-ms=" .. budget }

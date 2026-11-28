@@ -67,7 +67,13 @@ const CLICK_GROUPS = [
 // `deadline` (ms since the epoch, optional): no new step starts after it, and `sweep` says it stopped early.
 async function sweep(page, file, url, deadline) {
   const failures = [];
-  const seen = (what) => failures.push(`${path.basename(file)}: ${what}`);
+  // resolves at the first failure, so a wait can end there instead of at its own time limit
+  let failed;
+  const firstFailure = new Promise((resolve) => (failed = resolve));
+  const seen = (what) => {
+    failures.push(`${path.basename(file)}: ${what}`);
+    failed();
+  };
   let partial = false;
   const late = () => deadline !== undefined && Date.now() > deadline;
   // stop the page at its first violation, or when the budget is spent
@@ -93,9 +99,15 @@ async function sweep(page, file, url, deadline) {
     );
   });
   await page.goto(url || ORIGIN + "/" + path.basename(file));
-  // the page script draws its tab bar once it ran: wait for that, not for a fixed time (a page without one goes
-  // on after the wait gives up)
-  await page.waitForSelector(".tab-btn", { state: "attached", timeout: 10000 }).catch(() => {});
+  // the page script draws its tab bar once it ran: wait for that, not for a fixed time. A page without one goes on
+  // after the wait gives up; the wait ends early at the first failure (a page that breaks while it draws never
+  // gets its tab bar) and never runs past the budget.
+  // at least 1 ms: Playwright reads a timeout of 0 as "no limit"
+  const left = deadline === undefined ? 10000 : Math.max(1, deadline - Date.now());
+  await Promise.race([
+    page.waitForSelector(".tab-btn", { state: "attached", timeout: Math.min(10000, left) }).catch(() => {}),
+    firstFailure,
+  ]);
 
   // Clicks run inside the page (no actionability waits): each visible match of a selector is clicked once, the
   // elements are looked up again after every click because a click redraws its panel.
