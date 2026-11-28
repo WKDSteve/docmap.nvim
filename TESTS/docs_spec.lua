@@ -235,6 +235,29 @@ return function(H)
   eq(#corpus, 1, "docs: only real Markdown outside out_dir/hidden/node_modules is read")
   eq(corpus[1], "README.md", "docs: ... and that is the README")
 
+  -- `opts.exclude` holds for the Markdown walk as it does for the source scan:
+  -- private notes in an untracked folder must not end up listed in the map.
+  vim.fn.mkdir(tmp .. "/Temp/sub", "p")
+  put("Temp/notes.md", "# Private\n")
+  put("Temp/sub/deep.md", "# Deeper\n")
+  put("Temporary.md", "# Kept: a prefix of a name is not the name\n")
+  local cut = docs.corpus({ root = tmp, out_dir = "docs/map", exclude = { "./Temp/" } })
+  eq(
+    table.concat(cut, ","),
+    "README.md,Temporary.md",
+    "docs: an excluded directory is neither read nor listed"
+  )
+  local one = docs.corpus({ root = tmp, out_dir = "docs/map", exclude = { "Temp/sub/deep.md" } })
+  eq(
+    table.concat(one, ","),
+    "README.md,Temp/notes.md,Temporary.md",
+    "docs: an excluded file is left out alone"
+  )
+  os.remove(tmp .. "/Temp/notes.md")
+  os.remove(tmp .. "/Temp/sub/deep.md")
+  os.remove(tmp .. "/Temporary.md")
+  vim.fn.delete(tmp .. "/Temp", "rf")
+
   -- End to end over that corpus.
   local result = docs.resolve_all(ir, { root = tmp, out_dir = "docs/map" })
   eq(#result.files, 1, "docs: one file in the corpus")

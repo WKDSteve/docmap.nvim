@@ -819,14 +819,19 @@ end
 ---`build`, ...) are excluded as the ordinary noise they are: not read, and not
 ---listed either. So Markdown below a directory with one of those names, such as
 ---`docs/build/guide.md`, is no prose here and is not checked for references.
+---Paths in `opts.exclude` are left out the same way the source scan leaves them
+---out (`scan.exclude_matcher`): a file there, or anything below a directory there.
 ---@param opts Docmap.Opts
 ---@return string[] repo-relative paths
 function M.corpus(opts)
   local root = opts.root:gsub("\\", "/"):gsub("/+$", "")
   local out_dir = (opts.out_dir or "docs/map"):gsub("^/+", ""):gsub("/+$", "")
   local out_abs = root .. "/" .. out_dir
-  -- The scanner's own list, so both walks leave the same trees alone.
-  local vendor = require("docmap.core.scan").VENDOR_DIRS
+  -- The scanner's own list and `opts.exclude` matcher, so both walks leave
+  -- the same trees alone.
+  local scan = require("docmap.core.scan")
+  local vendor = scan.VENDOR_DIRS
+  local excluded = scan.exclude_matcher(opts.exclude)
 
   -- `safe_fs`, not `lib.nvim.fs.collect_recursive`: this walks the whole
   -- repository, and that walker statted every link to classify it and listed a
@@ -835,6 +840,9 @@ function M.corpus(opts)
     local p = abs:gsub("\\", "/")
     if is_dir then
       if p == out_abs then
+        return true
+      end
+      if p:sub(1, #root + 1) == root .. "/" and excluded(p:sub(#root + 2)) then
         return true
       end
       local name = p:match("([^/]+)$") or ""
@@ -847,7 +855,10 @@ function M.corpus(opts)
   for _, abs in ipairs(files) do
     local p = abs:gsub("\\", "/")
     if p:lower():match("%.md$") and p:sub(1, #root + 1) == root .. "/" then
-      rel[#rel + 1] = p:sub(#root + 2)
+      local r = p:sub(#root + 2)
+      if not excluded(r) then
+        rel[#rel + 1] = r
+      end
     end
   end
   table.sort(rel)

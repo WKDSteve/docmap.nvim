@@ -93,6 +93,41 @@ local function chomp(p)
   return (p:gsub("/+$", ""))
 end
 
+---Drop a leading `./`: `./ui/x.ts` and `ui/x.ts` name the same path.
+---@param p string
+---@return string
+local function undot(p)
+  return (p:gsub("^%./+", ""))
+end
+
+---The predicate behind `opts.exclude`, shared by every walk over the
+---repository (the source scan here and the Markdown corpus in
+---`core/docs.lua`), so an excluded path is left alone by all of them.
+---
+---An entry matches itself and everything below it; the separator is
+---required, so `src/gen` does not match `src/generated`. Backslashes, a
+---trailing `/` and a leading `./` are ignored on both sides.
+---@param list string[]|nil Repository-relative paths, as in `opts.exclude`.
+---@return fun(rel: string): boolean excluded Takes a repository-relative path.
+function M.exclude_matcher(list)
+  local exclude = {}
+  for _, entry in ipairs(list or {}) do
+    local norm = undot(chomp(slash(entry)))
+    if norm ~= "" then
+      exclude[#exclude + 1] = norm
+    end
+  end
+  return function(rel)
+    rel = undot(slash(rel))
+    for _, entry in ipairs(exclude) do
+      if rel == entry or rel:sub(1, #entry + 1) == entry .. "/" then
+        return true
+      end
+    end
+    return false
+  end
+end
+
 ---Read a file's first `limit` lines without slurping the whole thing.
 ---@param path string
 ---@param limit integer
@@ -386,31 +421,7 @@ function M.scan(opts)
   -- source root `.` builds `./ui/x.ts`, a walk from `ui` builds `ui/x.ts`,
   -- and an entry is the same path written either way. Without stripping
   -- both, `ui/x.ts` silently matched nothing under the root `.`.
-  ---@param p string
-  ---@return string
-  local function undot(p)
-    return (p:gsub("^%./+", ""))
-  end
-
-  local exclude = {}
-  for _, entry in ipairs(opts.exclude or {}) do
-    local norm = undot(chomp(slash(entry)))
-    if norm ~= "" then
-      exclude[#exclude + 1] = norm
-    end
-  end
-
-  ---@param rel string Repository-relative path, forward-slashed.
-  ---@return boolean
-  local function excluded(rel)
-    rel = undot(rel)
-    for _, entry in ipairs(exclude) do
-      if rel == entry or rel:sub(1, #entry + 1) == entry .. "/" then
-        return true
-      end
-    end
-    return false
-  end
+  local excluded = M.exclude_matcher(opts.exclude)
 
   -- Every directory the scan reads, from the source roots down, is reached
   -- through `core/safe_fs.lua`: a link that leads out of the project is not
