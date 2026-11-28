@@ -818,7 +818,9 @@ end
 ---the scanner skips too (`scan.VENDOR_DIRS`: `node_modules`, `target`, `dist`,
 ---`build`, ...) are excluded as the ordinary noise they are: not read, and not
 ---listed either. So Markdown below a directory with one of those names, such as
----`docs/build/guide.md`, is no prose here and is not checked for references.
+---`docs/build/guide.md`, is no prose here and is not checked for references;
+---below a `lua/` folder `build`, `out`, `target`, `vendor` and `dist` are Lua
+---modules and are read, as the source walk reads them (`scan.skips_dir`).
 ---Paths in `opts.exclude` are left out the same way the source scan leaves them
 ---out (`scan.exclude_matcher`): a file there, or anything below a directory there.
 ---@param opts Docmap.Opts
@@ -830,7 +832,6 @@ function M.corpus(opts)
   -- The scanner's own list and `opts.exclude` matcher, so both walks leave
   -- the same trees alone.
   local scan = require("docmap.core.scan")
-  local vendor = scan.VENDOR_DIRS
   local excluded = scan.exclude_matcher(opts.exclude)
 
   -- `safe_fs`, not `lib.nvim.fs.collect_recursive`: this walks the whole
@@ -846,7 +847,8 @@ function M.corpus(opts)
         return true
       end
       local name = p:match("([^/]+)$") or ""
-      return name:sub(1, 1) == "." or vendor[name] == true
+      local r = p:sub(1, #root + 1) == root .. "/" and p:sub(#root + 2) or name
+      return name:sub(1, 1) == "." or scan.skips_dir(name, r)
     end
     return false
   end)

@@ -258,6 +258,20 @@ return function(H)
   os.remove(tmp .. "/Temporary.md")
   vim.fn.delete(tmp .. "/Temp", "rf")
 
+  -- `build/` below `lua/` is a Lua module (`scan.skips_dir`), so its Markdown is
+  -- prose like the code next to it; `build/` at the root stays output.
+  vim.fn.mkdir(tmp .. "/lua/x/build", "p")
+  vim.fn.mkdir(tmp .. "/build", "p")
+  put("lua/x/build/README.md", "# Module\n")
+  put("build/out.md", "# Output\n")
+  eq(
+    table.concat(docs.corpus({ root = tmp, out_dir = "docs/map" }), ","),
+    "README.md,lua/x/build/README.md",
+    "docs: lua/x/build/ is read, build/ at the root is not"
+  )
+  vim.fn.delete(tmp .. "/lua", "rf")
+  vim.fn.delete(tmp .. "/build", "rf")
+
   -- End to end over that corpus.
   local result = docs.resolve_all(ir, { root = tmp, out_dir = "docs/map" })
   eq(#result.files, 1, "docs: one file in the corpus")
