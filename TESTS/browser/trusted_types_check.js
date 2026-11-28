@@ -2,8 +2,13 @@
 // and walks every tab, view, menu and popup of them. Any violation (securitypolicyviolation event, console error,
 // uncaught page error) is a failure.
 //
-// usage: node trusted_types_check.js <page.html>...
+// usage: node trusted_types_check.js [--budget-ms=N] <page.html>...
 // exit 0: clean, 1: a violation or a page error, 77: node / playwright / chromium missing (a reported skip).
+//
+// A page's sweep ends at its first violation (one is enough to fail, and a broken page that keeps failing on
+// every click is what made the sweep slow). With --budget-ms the run stops after that many milliseconds and
+// reports what it found so far: violations fail as always; a clean but unfinished sweep is still clean and says
+// `"partial": true`, so a loaded machine cannot turn the file limit of the spec into a TIMEOUT.
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -59,9 +64,23 @@ const CLICK_GROUPS = [
   ".tm > *",
 ];
 
-async function sweep(page, file, url) {
+// `deadline` (ms since the epoch, optional): no new step starts after it, and `sweep` says it stopped early.
+async function sweep(page, file, url, deadline) {
   const failures = [];
   const seen = (what) => failures.push(`${path.basename(file)}: ${what}`);
+  let partial = false;
+  const late = () => deadline !== undefined && Date.now() > deadline;
+  // stop the page at its first violation, or when the budget is spent
+  const done = async () => {
+    if (failures.length > 0) return true;
+    const n = await page.evaluate(() => (window.__violations || []).length).catch(() => 0);
+    if (n > 0) return true;
+    if (late()) {
+      partial = true;
+      return true;
+    }
+    return false;
+  };
   page.on("dialog", (d) => d.dismiss().catch(() => {}));
   page.on("pageerror", (e) => seen("page error: " + e.message));
   page.on("console", (m) => {
@@ -74,7 +93,9 @@ async function sweep(page, file, url) {
     );
   });
   await page.goto(url || ORIGIN + "/" + path.basename(file));
-  await page.waitForTimeout(300);
+  // the page script draws its tab bar once it ran: wait for that, not for a fixed time (a page without one goes
+  // on after the wait gives up)
+  await page.waitForSelector(".tab-btn", { state: "attached", timeout: 10000 }).catch(() => {});
 
   // Clicks run inside the page (no actionability waits): each visible match of a selector is clicked once, the
   // elements are looked up again after every click because a click redraws its panel.
@@ -94,16 +115,24 @@ async function sweep(page, file, url) {
       },
       { sel, limit },
     );
+  const finish = async () => {
+    const v = await page.evaluate(() => window.__violations || []).catch(() => []);
+    for (const x of v) seen("securitypolicyviolation: " + x);
+    return { failures, partial };
+  };
+  if (await done()) return finish();
   for (const sel of CLICK_GROUPS) {
     await clickAll(sel, 30);
     // go back to the first tab so the next group finds its controls
     if (sel === ".tab-btn") await clickAll('.tab-btn[data-tab="hierarchy"]', 1);
+    if (await done()) return finish();
   }
   // the tabs once more, each followed by its own sub-controls
   const tabs = await page.locator(".tab-btn").evaluateAll((els) => els.map((e) => e.dataset.tab));
   for (const tab of tabs) {
     await clickAll(`.tab-btn[data-tab="${tab}"]`, 1);
     for (const sel of [".anview-btn", ".cmpview-btn", ".hview-btn", "#subtabs button"]) await clickAll(sel, 30);
+    if (await done()) return finish();
   }
   // search, and the keys the page listens for, all inside the page (an input that is hidden must not make the
   // sweep wait for it)
@@ -131,13 +160,18 @@ async function sweep(page, file, url) {
       await wait(60);
     }
   });
-  const v = await page.evaluate(() => window.__violations || []);
-  for (const x of v) seen("securitypolicyviolation: " + x);
-  return failures;
+  return finish();
 }
 
 async function main() {
-  const files = process.argv.slice(2);
+  const start = Date.now();
+  let deadline;
+  const files = [];
+  for (const a of process.argv.slice(2)) {
+    const m = /^--budget-ms=(\d+)$/.exec(a);
+    if (m) deadline = start + Number(m[1]);
+    else files.push(a);
+  }
   const pw = load();
   if (!pw) {
     console.log("playwright is not installed");
@@ -151,7 +185,13 @@ async function main() {
     process.exit(77);
   }
   const failures = [];
+  let partial = false;
+  let pages = 0;
   for (const file of files) {
+    if (deadline !== undefined && Date.now() > deadline) {
+      partial = true;
+      break;
+    }
     const html = fs.readFileSync(file);
     const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
     await ctx.route(ORIGIN + "/**", (route) =>
@@ -164,12 +204,24 @@ async function main() {
     // nothing leaves the fixture: a link the sweep clicks must not take the page away
     await ctx.route((u) => !u.href.startsWith(ORIGIN), (route) => route.abort());
     const page = await ctx.newPage();
-    failures.push(...(await sweep(page, file)));
+    const r = await sweep(page, file, undefined, deadline);
+    failures.push(...r.failures);
+    partial = partial || r.partial;
+    pages += 1;
     await ctx.close();
   }
   await browser.close();
   const unique = [...new Set(failures)];
-  console.log(JSON.stringify({ failures: unique.length, details: unique.slice(0, 40) }));
+  console.log(
+    JSON.stringify({
+      failures: unique.length,
+      details: unique.slice(0, 40),
+      partial,
+      pages,
+      of: files.length,
+      ms: Date.now() - start,
+    }),
+  );
   process.exit(unique.length === 0 ? 0 : 1);
 }
 

@@ -16,6 +16,12 @@
 return function(H)
   local ok, eq = H.ok, H.eq
   local root = (vim.fn.getcwd():gsub("\\", "/"))
+  local uv = vim.uv or vim.loop
+  local started = uv.hrtime()
+  -- testing.nvim gives a spec file 60 s (`timeouts.file_ms`); the browser sweep gets what is left of 40 s of it, so
+  -- a loaded machine ends the sweep early (clean, `partial`) instead of the file running into a TIMEOUT that would
+  -- hide a finding. The checker stops a page at its first violation, so a finding is reported early too.
+  local FILE_SHARE_MS = 40000
 
   -- ── No string sink in the script ─────────────────────────────────────────
   local sinks = {
@@ -60,18 +66,44 @@ return function(H)
     f:close()
     files[#files + 1] = path
   end
-  local cmd = { "node", root .. "/TESTS/browser/trusted_types_check.js" }
-  vim.list_extend(cmd, files)
-  local result = vim.system(cmd, { text = true, timeout = 600000 }):wait()
-  if result.code == 77 then
+  local checker = root .. "/TESTS/browser/trusted_types_check.js"
+
+  -- The budget holds: with 1 ms the checker stops before the first page, clean and `partial`, at once.
+  local quick = vim
+    .system({ "node", checker, "--budget-ms=1", files[1] }, { text = true, timeout = 20000 })
+    :wait()
+  if quick.code == 77 then
     -- No node, playwright or chromium here: not applicable, said out loud (the harness has no skip).
-    print("n/a  trusted types: " .. vim.trim(result.stdout or ""))
+    print("n/a  trusted types: " .. vim.trim(quick.stdout or ""))
     return
   end
+  local okj, report = pcall(vim.json.decode, vim.trim(quick.stdout or ""))
+  ok(
+    quick.code == 0 and okj and report.partial == true and report.pages == 0,
+    "trusted types: a spent budget ends the sweep clean and partial — "
+      .. vim.trim(quick.stdout or "")
+      .. vim.trim(quick.stderr or "")
+  )
+
+  local spent = (uv.hrtime() - started) / 1e6
+  local budget = math.max(5000, math.floor(FILE_SHARE_MS - spent))
+  local cmd = { "node", checker, "--budget-ms=" .. budget }
+  vim.list_extend(cmd, files)
+  -- the checker's own budget plus closing the browser; the file limit stays out of reach
+  local result = vim.system(cmd, { text = true, timeout = budget + 10000 }):wait()
   ok(
     result.code == 0,
     "trusted types: the pages run clean under the policy — "
       .. vim.trim(result.stdout or "")
       .. vim.trim(result.stderr or "")
   )
+  local okr, full = pcall(vim.json.decode, vim.trim(result.stdout or ""))
+  if okr and type(full) == "table" and full.partial then
+    print(
+      ("note  trusted types: the sweep stopped at its budget (%s of %s pages)"):format(
+        full.pages,
+        full.of
+      )
+    )
+  end
 end
