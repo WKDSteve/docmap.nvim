@@ -112,10 +112,11 @@ A `.docmap.json` at the repository root is read by every one of them:
 `exclude` takes repository-relative paths, written with or without a leading
 `./` (`src/generated` and `./src/generated` are the same entry). An entry is a
 path, not a glob: it excludes that file, or that directory and everything
-under it; `src/gen` does not match `src/generated`. It holds for the
-Markdown the map lists and checks for references as well as for the source
-scan, so a folder of private notes left out this way does not appear in the
-map at all.
+under it; `src/gen` does not match `src/generated`. It holds for every
+walk docmap makes, not only the source scan: the Markdown the map lists, the
+specs it reads for test references and coverage, and the staleness check of
+`:DocBrowse`. A folder of private notes left out this way does not appear in
+the map at all.
 
 `layers` feeds two things: the `layer-violation` check, and the **Layers**
 view of the page's Hierarchy, which draws the tree in the bands the rules

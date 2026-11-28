@@ -247,6 +247,7 @@ local specs = {
   "pdf_artifact_spec.lua",
   "check_type_vs_class_spec.lua",
   "check_test_references_spec.lua",
+  "exclude_walks_spec.lua",
   "check_orphaned_types_spec.lua",
   "check_tag_requires_spec.lua",
   "findings_spec.lua",

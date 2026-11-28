@@ -9,6 +9,7 @@
 ---@field source? string|string[] Source directory or directories relative to `root`, for the staleness check. Default "lua". A list for the same reason `Docmap.Opts.source` takes one -- the browser forwards whatever the config holds, and `config.sources` is what reads it.
 ---@field lua_root? string Directory Lua module paths are relative to, used to resolve `center` against namespaces that declare no `@module`. Default "lua".
 ---@field out_dir? string Where the artifact lives, relative to `root`. Default "docs/map".
+---@field exclude? string[] `Docmap.Opts.exclude`, forwarded: the staleness check does not look at files there.
 ---@field live? boolean Install a watching `docmap.install()` handle instead of reading the artifact — costs a full scan up front, but the view then updates on write. Default false.
 ---@field center? string Node id or `@module` path to open centered on. Default: the map's root.
 ---@field mode? Docmap.Browse.Mode Which list to open on. Default "structure".

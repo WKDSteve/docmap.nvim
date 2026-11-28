@@ -128,6 +128,27 @@ function M.exclude_matcher(list)
   end
 end
 
+---`safe_fs.walk_files` below `start`, leaving out what `exclude` names (as
+---`M.exclude_matcher` reads it): an excluded directory is not descended into
+---and an excluded file is not listed. For the walks that are not the source
+---scan itself (test references, test coverage, staleness), so none of them
+---reads what the reader declared out of scope.
+---@param root string Repository root.
+---@param start string Absolute directory under `root`.
+---@param exclude string[]|nil `opts.exclude`.
+---@return string[] files Absolute paths.
+function M.walk_included(root, start, exclude)
+  local base = chomp(slash(root))
+  local excluded = M.exclude_matcher(exclude)
+  ---@param abs string
+  ---@return boolean
+  local function skip(abs)
+    local p = slash(abs)
+    return p:sub(1, #base + 1) == base .. "/" and excluded(p:sub(#base + 2))
+  end
+  return (safe_fs.walk_files(root, start, skip))
+end
+
 ---Read a file's first `limit` lines without slurping the whole thing.
 ---@param path string
 ---@param limit integer

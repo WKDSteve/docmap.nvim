@@ -68,6 +68,8 @@ function M.run(ctx, arg)
     source = cfg.source,
     out_dir = cfg.out_dir,
     lua_root = cfg.lua_root,
+    -- the staleness walk (`browse.source.stale`) leaves these out, like the scan
+    exclude = cfg.exclude,
     -- Forwarded rather than defaulted here: `nil` means "the browser's own
     -- default", and re-stating those defaults in this call would be a second
     -- copy of them that only this entry point gets.

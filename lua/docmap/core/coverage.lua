@@ -36,10 +36,11 @@ end
 ---a link (`safe_fs.walk_files`; `lib.nvim.fs.collect_recursive` followed them).
 ---@param root string
 ---@param dir string
+---@param exclude string[]|nil `opts.exclude`: paths not walked (`scan.walk_included`).
 ---@return string[]
-local function lua_files(root, dir)
+local function lua_files(root, dir, exclude)
   local ok, files = pcall(function()
-    return require("docmap.core.safe_fs").walk_files(root, dir)
+    return require("docmap.core.scan").walk_included(root, dir, exclude)
   end)
   if not ok then
     return {}
@@ -65,7 +66,7 @@ function M.resolve(ir, opts)
   local tests_dir = root .. "/" .. (opts.tests_dir or "TESTS")
 
   local mentioned = {}
-  for _, path in ipairs(lua_files(root, tests_dir)) do
+  for _, path in ipairs(lua_files(root, tests_dir, opts.exclude)) do
     local facts = require("docmap.core.spec_scan").facts(path)
     if facts then
       for name in pairs(facts.names) do

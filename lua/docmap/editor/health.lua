@@ -620,7 +620,11 @@ function M.check()
   -- lists only files it has placed inside the project, so statting those is
   -- no way out of it.
   for _, src in ipairs(require("docmap.config").sources(cfg)) do
-    for _, p in ipairs(safe_fs.walk_files(cfg.root, cfg.root .. "/" .. src)) do
+    for _, p in
+      ipairs(
+        require("docmap.core.scan").walk_included(cfg.root, cfg.root .. "/" .. src, cfg.exclude)
+      )
+    do
       if p:sub(-4) == ".lua" then
         local st = vim.uv.fs_stat(p)
         if st and st.mtime.sec > newest then

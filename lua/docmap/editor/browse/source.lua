@@ -101,7 +101,7 @@ function M.stale(opts)
   -- a file from, and widening it to the repository root would make an
   -- unrelated file outside every source root look like part of the tree.
   local source_dir = root .. "/" .. require("docmap.config").sources(opts)[1]
-  for _, p in ipairs(safe_fs.walk_files(root, source_dir)) do
+  for _, p in ipairs(require("docmap.core.scan").walk_included(root, source_dir, opts.exclude)) do
     if p:sub(-4) == ".lua" then
       local fs = uv.fs_stat(p)
       if fs and fs.mtime.sec > map_mtime then

@@ -1070,7 +1070,7 @@ local function check_test_references(ir, findings, opts)
   local tests_dir = root .. "/" .. (opts.tests_dir or "TESTS")
 
   local ok_files, files = pcall(function()
-    return require("docmap.core.safe_fs").walk_files(root, tests_dir)
+    return require("docmap.core.scan").walk_included(root, tests_dir, opts.exclude)
   end)
   if not ok_files or not files or #files == 0 then
     return
