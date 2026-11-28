@@ -110,7 +110,7 @@ return function(H)
   ok(vim.fn.isdirectory(one .. "/docs") == 0, "scanning writes nothing into the repository")
 
   -- Built output is dropped and said: the same shape under `dist/` is not a third repository.
-  -- (`dist-web`, not `dist`: the scan already skips a folder called exactly `dist`)
+  -- (`dist-web`, not `dist`: a folder called exactly `dist` below `lua/` is a module, `scan.skips_dir`)
   H.write(three .. "/lua/three/dist-web/gen.lua", body("generated", "made"))
   local again = fleet.scan_roots({ one, two, three })
   local joined_again = fleet.join(again)
@@ -129,6 +129,19 @@ return function(H)
     ("by default it is dropped and counted (shapes %d, dropped %d)"):format(
       #dropped[1].shapes,
       dropped[1].dropped
+    )
+  )
+
+  -- A Lua module called `build` is code end to end: the scan reads it and the report keeps it
+  -- (`is_generated` alone was not enough while the walk never entered the folder).
+  local four = base .. "/four"
+  H.write(four .. "/lua/four/build/init.lua", body("assemble", "parts"))
+  local built = fleet.scan_roots({ four })
+  ok(
+    built[1] and #built[1].shapes == 1 and built[1].dropped == 0,
+    ("lua/four/build/ is a module (shapes %s, dropped %s)"):format(
+      tostring(built[1] and #built[1].shapes),
+      tostring(built[1] and built[1].dropped)
     )
   )
 

@@ -145,8 +145,9 @@ path or a path prefix: `src/generated` excludes that directory and
 everything under it, and does *not* match `src/generated_by_hand`. There is
 no glob dialect on purpose — `VENDOR_DIRS` already covers "this directory
 name wherever it appears" (`node_modules`, `target`, `dist`, `build`, `.venv`
-and a dozen more, always, with no configuration), which is what a wildcard
-would mostly be asked for. The shape that was missing is the other one:
+and a dozen more, always, with no configuration; `build`, `out`, `target`,
+`vendor` and `dist` below a `lua/` folder are Lua modules and are read), which
+is what a wildcard would mostly be asked for. The shape that was missing is the other one:
 *this path, in this repository.* A path answers it exactly.
 
 Repeatable rather than comma-separated, because a directory can contain a

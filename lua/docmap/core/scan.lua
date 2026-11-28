@@ -78,6 +78,37 @@ M.VENDOR_DIRS = {
   [".claude"] = true,
 }
 
+---Names in `M.VENDOR_DIRS` that are also ordinary Lua module names: below a
+---`lua/` folder (`lua/<x>/build/`, `lua/<x>/out/`) such a directory is a
+---module of the plugin, not output, and is read. Everything else in
+---`M.VENDOR_DIRS` (`node_modules`, `.git`, `.deps`, …) is left out everywhere.
+---@type table<string, true>
+M.LUA_MODULE_NAMES = {
+  ["vendor"] = true,
+  ["target"] = true,
+  ["dist"] = true,
+  ["build"] = true,
+  ["out"] = true,
+}
+
+---Does the walk leave the directory `name` at `rel` out?
+---@param name string The directory's own name.
+---@param rel string Its path relative to the repository root (`lua/x/build`).
+---@return boolean
+function M.skips_dir(name, rel)
+  if not M.VENDOR_DIRS[name] then
+    return false
+  end
+  if M.LUA_MODULE_NAMES[name] then
+    -- the folders above this one, as `/a/b/`: a `lua/` among them makes it a module
+    local above = ("/" .. rel:gsub("\\", "/"):gsub("^%./", "")):match("^(.*/)[^/]*$") or "/"
+    if above:find("/lua/", 1, true) then
+      return false
+    end
+  end
+  return true
+end
+
 ---Normalize to forward slashes; every path in the IR is stored this way so
 ---the artifact is byte-identical regardless of which OS generated it.
 ---@param p string
@@ -699,7 +730,7 @@ function M.scan(opts)
       local skip = excluded(child_rel)
 
       if e.type == "directory" then
-        if e.name ~= types_dir and not M.VENDOR_DIRS[e.name] and not skip then
+        if e.name ~= types_dir and not M.skips_dir(e.name, child_rel) and not skip then
           node.children[#node.children + 1] =
             walk_dir(child_abs, child_rel, id, depth + 1, via_link or e.link)
         end
@@ -909,7 +940,7 @@ function M.scan(opts)
           end
           if
             not inside
-            and not M.VENDOR_DIRS[e.name]
+            and not M.skips_dir(e.name, child_rel)
             and e.name ~= types_dir
             and e.name ~= tests_dir
           then

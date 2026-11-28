@@ -119,6 +119,37 @@ return function(H)
     eq((ir.meta.unclaimed or {}).rb, nil, "an excluded extension is not counted as unreadable")
   end
 
+  -- **`build`, `out`, `target`, `vendor`, `dist` below `lua/` are modules.**
+  -- `VENDOR_DIRS` names them as output; a Lua plugin may still have a module
+  -- `lua/<x>/build/`, and the map lost it without a word. Outside a `lua/`
+  -- folder they stay output, and `node_modules` stays out everywhere.
+  do
+    local ir = scanned({
+      ["lua/x/init.lua"] = LUA,
+      ["lua/x/build/a.lua"] = LUA,
+      ["lua/x/out/b.lua"] = LUA,
+      ["lua/x/node_modules/c.lua"] = LUA,
+      ["ui/build/app.js"] = JS,
+      ["ui/src/main.js"] = JS,
+    }, { source = "." })
+
+    ok(
+      has(ir, "./lua/x/build/a.lua"),
+      "lua/x/build/a.lua is a node: " .. table.concat(ids(ir), ", ")
+    )
+    ok(has(ir, "./lua/x/out/b.lua"), "lua/x/out/b.lua is a node")
+    ok(not has(ir, "./lua/x/node_modules/c.lua"), "node_modules stays out below lua/ too")
+    ok(not has(ir, "./ui/build/app.js"), "ui/build/app.js is output, not a node")
+    ok(has(ir, "./ui/src/main.js"), "the JS source next to it is read")
+  end
+
+  eq(scan.skips_dir("build", "lua/x/build"), false, "skips_dir: a module below lua/")
+  eq(scan.skips_dir("build", "build"), true, "skips_dir: build at the root")
+  eq(scan.skips_dir("build", "ui/build"), true, "skips_dir: build in a JS tree")
+  eq(scan.skips_dir("lua", "lua"), false, "skips_dir: a name not in the list")
+  eq(scan.skips_dir(".git", "lua/x/.git"), true, "skips_dir: .git below lua/ stays out")
+  eq(scan.skips_dir("build", "./lua/x/build"), false, "skips_dir: a leading ./")
+
   -- A leading `./` is not part of the path, on either side. Under the
   -- source root `.` the walk builds `./ui/x.ts`; the entry `ui/x.ts` used to
   -- match nothing there, silently.
