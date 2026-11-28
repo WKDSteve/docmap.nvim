@@ -36,7 +36,8 @@ return function(H)
 
   -- ── The page under the policy ────────────────────────────────────────────
   if vim.fn.executable("node") == 0 then
-    H.skip("trusted types: no node on PATH")
+    -- not applicable here, said out loud (the harness has no skip; CI-16)
+    print("n/a  trusted types: no node on PATH")
     return
   end
   local docmap = require("docmap")
