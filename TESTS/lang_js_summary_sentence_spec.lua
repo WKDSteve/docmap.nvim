@@ -79,6 +79,21 @@ return function(H)
     "a sentence without a final dot is read whole"
   )
 
+  -- A CRLF file: the `\r` must not stay inside a summary that spans two lines.
+  local crlf = H.tmpfile(".js")
+  local cfd = assert(io.open(crlf, "wb"))
+  cfd:write(
+    "/**\r\n * The worker runs the core, off the\r\n * main thread. More.\r\n */\r\n\r\nexport const x = 1;\r\n"
+  )
+  cfd:close()
+  local crlf_summary = backend.parse_header(crlf).summary
+  os.remove(crlf)
+  eq(
+    crlf_summary,
+    "The worker runs the core, off the\nmain thread.",
+    "crlf: no carriage return in the summary"
+  )
+
   local path = write({
     "/** Loads casedesk.nvim into the VM. Then waits. */",
     "export function load() {}",

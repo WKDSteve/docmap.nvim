@@ -167,8 +167,9 @@ local function parse_jsdoc(text)
   for line in (inner .. "\n"):gmatch("([^\n]*)\n") do
     -- Strip a leading `*` (JSDoc's per-line convention) and one following
     -- space, if present — not more, since a genuinely indented code sample
-    -- inside the block should keep its own indentation.
-    lines[#lines + 1] = (line:gsub("^%s*%*%s?", ""))
+    -- inside the block should keep its own indentation. The `\r` of a CRLF
+    -- file is dropped, or it lands inside a multi-line summary.
+    lines[#lines + 1] = (line:gsub("\r$", ""):gsub("^%s*%*%s?", ""))
   end
 
   local prose = {}
