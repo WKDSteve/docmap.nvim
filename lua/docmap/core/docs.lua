@@ -522,6 +522,41 @@ function M.build_index(ir)
   return idx
 end
 
+---Add a module's re-exports to its members.
+---
+---`M.fences = require("x.api.fences")` and `M.to_utf8 = require("x.enc").to_utf8`
+---make `fences` and `to_utf8` members of the module, but `symbols.lua` drops a
+---require binding (`deps` owns it) and `functions.lua` sees no declaration, so
+---neither index holds them. Only unindented lines count (module scope), and
+---only assignments to the table the file returns.
+---@param idx Docmap.Docs.Index
+---@param module string
+---@param lines string[] The module's source, one entry per line.
+function M.index_reexports(idx, module, lines)
+  local exported
+  for i = #lines, 1, -1 do
+    exported = lines[i]:match("^return%s+([%a_][%w_]*)%s*$")
+      or lines[i]:match("^return%s+setmetatable%s*%(%s*([%a_][%w_]*)")
+    if exported then
+      break
+    end
+  end
+  if not exported then
+    return
+  end
+  local members = idx.members[module]
+  if not members then
+    members = {}
+    idx.members[module] = members
+  end
+  for _, line in ipairs(lines) do
+    local owner, name, rhs = line:match("^([%a_][%w_]*)%.([%a_][%w_]*)%s*=%s*(.*)$")
+    if owner == exported and rhs:match("^require%s*[%(\"']") then
+      members[name] = true
+    end
+  end
+end
+
 ---Add the `---@field` names of a tree's Lua sources to the index.
 ---
 ---A config option (`diff.url_timeout_ms`) is documented as a member of the
@@ -536,8 +571,11 @@ end
 ---@param ir Docmap.IR
 ---@param root string
 function M.index_fields(idx, ir, root)
+  idx.strings = idx.strings or {}
   local seen = {}
-  local function read(rel)
+  ---@param rel string?
+  ---@param module string? The module this file is the source of, if any.
+  local function read(rel, module)
     if type(rel) ~= "string" or seen[rel] or not rel:match("%.lua$") then
       return
     end
@@ -546,7 +584,22 @@ function M.index_fields(idx, ir, root)
     if not fd then
       return
     end
+    local lines = {}
     for line in fd:lines() do
+      lines[#lines + 1] = line
+    end
+    fd:close()
+    if module then
+      M.index_reexports(idx, module, lines)
+    end
+    for _, line in ipairs(lines) do
+      -- `M.CHECK = "language.check"`: a dotted id the code spells as a value.
+      -- A `require("x.y")` argument is a module path, not a value: a document
+      -- naming it is checked against the modules, so it is left out here.
+      local values = line:gsub("require%s*%(?%s*([\"'])[^\"']*%1", "")
+      for _, s in values:gmatch("([\"'])([%a_][%w_%-]*%.[%w_.%-]*[%w_])%1") do
+        idx.strings[s] = true
+      end
       local body = line:match("^%s*%-%-%-@field%s+(.*)$")
       -- `private`/`protected`/`package`/`public` may precede the name.
       body = body
@@ -560,11 +613,10 @@ function M.index_fields(idx, ir, root)
         idx.fields[name] = true
       end
     end
-    fd:close()
   end
   for _, id in ipairs(ir.order) do
     local node = ir.nodes[id]
-    read(node.source)
+    read(node.source, node.module)
     -- A single `@types.lua` beside the module: the scanner takes a `@types/`
     -- folder as an attribute of its module but passes this spelling by.
     local dir = type(node.source) == "string" and node.source:match("^(.*)/[^/]+$")
@@ -621,6 +673,29 @@ function M.resolve(idx, text, heuristic)
   return nil
 end
 
+---Extensions a mention ends in when it names a file named after its module.
+---Built files of a crate (`pult-app.exe`, 25 of 173 fleet findings in five
+---Rust workspaces), the log a test program writes (`fake-app.log`), and the
+---page or data a plugin ships (`casedesk.html` beside its `SHA256SUMS`).
+local FILE_EXTENSIONS = {}
+for _, ext in ipairs({
+  "exe",
+  "dll",
+  "so",
+  "dylib",
+  "log",
+  "html",
+  "htm",
+  "json",
+  "md",
+  "txt",
+  "zip",
+  "wasm",
+  "js",
+}) do
+  FILE_EXTENSIONS[ext] = true
+end
+
 ---Was this dotted mention unambiguously meant to name something in this
 ---tree, and fails to? Returns the owning module path plus the unresolved
 ---remainder, or nil.
@@ -657,19 +732,6 @@ function M.missing_member(idx, text)
   -- Measured on a real config repo: 26 of 44 `doc-references-missing`
   -- findings, the single largest bucket, all of this exact shape.
   if text:match("%.lua$") then
-    return nil
-  end
-  -- `pult-app.exe`, `takt-player.exe` -- the file a crate builds, named after
-  -- the crate (the module). Same shape as `.lua$`: a filename, not a member.
-  -- Measured across the fleet: 25 of 173 findings, in five Rust workspaces.
-  if
-    text:match("%.exe$")
-    or text:match("%.dll$")
-    or text:match("%.so$")
-    or text:match("%.dylib$")
-    -- `fake-app.log`: the log a test program writes beside itself.
-    or text:match("%.log$")
-  then
     return nil
   end
   -- `bindings.mappings.init`, `config.neotree.init` -- naming a module's
@@ -715,6 +777,17 @@ function M.missing_member(idx, text)
   -- An exported constant, or a declared config/data field: the document is
   -- right, the function index just cannot hold it.
   if (idx.members[best_mod] or {})[best_rest] or (idx.fields or {})[best_rest] then
+    return nil
+  end
+  -- A file the module ships or builds, named after it (`casedesk.html`,
+  -- `pult-app.exe`): a filename, not a member. Checked after the index on
+  -- purpose, so a module that really exports `json` is still read as one.
+  if FILE_EXTENSIONS[best_rest] then
+    return nil
+  end
+  -- An id the source spells as a string (`M.CHECK = "language.check"`, a
+  -- registry action): the document quotes a value, not a member access.
+  if (idx.strings or {})[text] then
     return nil
   end
   return best_mod, best_rest
