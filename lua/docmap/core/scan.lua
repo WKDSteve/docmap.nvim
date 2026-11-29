@@ -253,6 +253,12 @@ function M.parse_header(path)
   local prose = {}
   local tags = {}
   local seen_module = false
+  -- The tag whose description the next untagged comment line continues, and
+  -- whether that tag's value is the one kept in `tags` (only the first
+  -- occurrence of a tag is): a wrapped `---@param` or `---@brief` goes on
+  -- under its tag line, and that text belongs to the tag, never to the
+  -- module's own prose. A blank line or an empty `---` ends the tag.
+  local open_tag, open_kept
 
   for _, line in ipairs(lines) do
     -- Stop at the first line that is not a comment and not blank: the header
@@ -265,19 +271,34 @@ function M.parse_header(path)
     if mod then
       module_path = mod
       seen_module = true
+      open_tag = nil
     elseif line:match("^%-%-%-@meta") then
       meta = true
+      open_tag = nil
     else
       -- A tagged annotation ends the prose block for our purposes; we only
       -- want the free text that documents the module itself.
       local tag, value = line:match("^%-%-%-@(%a+)%s*(.*)$")
       if tag then
+        -- Only a tag with text on its own line is continued: an empty
+        -- `---@description` introduces the prose below it.
+        open_tag, open_kept = value ~= "" and tag or nil, false
         if value ~= "" and tags[tag] == nil then
           tags[tag] = value
+          open_kept = true
         end
       else
         local text = line:match("^%s*%-%-%-?%s?(.*)$")
-        if text and seen_module then
+        if not text or not text:match("%S") then
+          open_tag = nil
+          if text and seen_module then
+            prose[#prose + 1] = text
+          end
+        elseif open_tag then
+          if open_kept then
+            tags[open_tag] = tags[open_tag] .. " " .. (text:gsub("^%s+", ""))
+          end
+        elseif seen_module then
           prose[#prose + 1] = text
         end
       end
