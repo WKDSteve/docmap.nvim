@@ -10,12 +10,12 @@
 # appended to, so a stale asset from three builds ago can never be picked
 # up by accident.
 #
-# macOS (arm64) is built by the `macos` job, but is not yet a gate: the standalone
-# path was proven on Linux and Windows by hand first, macOS only by this job. The
-# build's own `--capabilities` probe (REQUIRE_CAPABILITIES) proves the binary
-# starts, so a macOS asset only reaches the release when that passed; a red
-# `macos` job never holds back the Linux/Windows release (see `publish`). Make it
-# a hard `needs` once it has been green for a while.
+# macOS (arm64) is built by the `macos` job and is a gate: `publish` needs it green
+# like the Linux and Windows builds (11 green runs in a row on main, 2026-11-27 to
+# 2026-11-28, before it became one). The build's own `--capabilities` probe
+# (REQUIRE_CAPABILITIES) proves the binary starts. A red `macos` job holds the whole
+# release back, so that `standalone-latest` never loses its macOS asset unseen
+# (docmap-desktop's engine-sidecar takes aarch64-apple-darwin from it).
 #
 # What each platform actually does is scripts/build_engine_release.sh, not
 # this file -- same reason ci.yml keeps its own logic in scripts/ci.sh: a
@@ -299,13 +299,12 @@ jobs:
           retention-days: 1
 
   publish:
-    # `macos` is listed so the job waits for it, but its result is not
-    # required: only linux and windows must have succeeded (see header).
+    # All three builds must have succeeded (see header).
     needs: [linux, windows, macos]
     # A workflow_dispatch from another branch (a `ci/**` check branch,
     # say) builds all platforms but never replaces the release: only
     # main's own state goes out as `standalone-latest`.
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.linux.result == 'success' && needs.windows.result == 'success' }}
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.linux.result == 'success' && needs.windows.result == 'success' && needs.macos.result == 'success' }}
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     permissions:

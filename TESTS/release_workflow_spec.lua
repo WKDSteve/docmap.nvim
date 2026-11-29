@@ -28,6 +28,12 @@ return function(H)
     cond:find("needs.windows.result == 'success'", 1, true) ~= nil,
     "publish requires the windows build"
   )
+  -- macOS is a gate since 11 green runs in a row (2026-11-29): a red macOS job holds the release back, so that the
+  -- release never loses its macOS asset unseen (docmap-desktop's engine-sidecar needs it for aarch64-apple-darwin).
+  ok(
+    cond:find("needs.macos.result == 'success'", 1, true) ~= nil,
+    "publish requires the macos build"
+  )
 
   -- SHA256SUMS: computed from the downloaded artifacts in `release-out`, before the release is created from that
   -- directory, so the file goes out with the assets it describes. Never from what is already on the release.
