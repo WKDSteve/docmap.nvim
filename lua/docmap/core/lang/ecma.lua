@@ -205,7 +205,10 @@ local function parse_jsdoc(text)
   end
 
   local prose_text = table.concat(prose, "\n"):gsub("^%s+", ""):gsub("%s+$", "")
-  local summary, body = prose_text:match("^(.-[%.!?])%s*\n?\n?(.*)$")
+  -- A sentence ends at a `.`/`!`/`?` followed by whitespace, never at one
+  -- inside a name (`casedesk.nvim`, `engine.js`): the same boundary
+  -- `scan.split_summary` uses for every other language.
+  local summary, body = prose_text:match("^(.-[%.!?])%s+(.*)$")
   if not summary then
     summary, body = prose_text, ""
   end
