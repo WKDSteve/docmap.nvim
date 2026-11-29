@@ -917,14 +917,24 @@ local function is_pragma_line(line)
     or line:match("^[Ll]icen[sc]e") ~= nil
 end
 
----A directive that applies to the whole file (`global PAGE`, `eslint-env`,
----an `eslint` rule config, `eslint-disable`, `jshint`, `@ts-check`), given
----the comment text without its `//` or `/* */`. Not one that binds to the
----next statement (`eslint-disable-next-line`, `@ts-ignore`): a comment
----above that still documents the statement.
+---A directive that applies to the whole file, given the comment text
+---without its `//` or `/* */`. In a `//` comment that is only `@ts-check`
+---and `@ts-nocheck`; `global PAGE`, `eslint-env`, an `eslint` rule config,
+---`eslint-disable`, `jshint` count only in a `/* */` block, the one form
+---those tools read, so a sentence starting "global state ..." is not taken
+---for one. Not one that binds to the next statement
+---(`eslint-disable-next-line`, `@ts-ignore`): a comment above that still
+---documents the statement.
 ---@param text string
+---@param block boolean The text came from a `/* */` block.
 ---@return boolean
-local function is_file_directive(text)
+local function is_file_directive(text, block)
+  if text:match("^@ts%-check") or text:match("^@ts%-nocheck") then
+    return true
+  end
+  if not block then
+    return false
+  end
   return text:match("^globals?%s") ~= nil
     or text:match("^exported%s") ~= nil
     or text:match("^jshint%s") ~= nil
@@ -933,8 +943,6 @@ local function is_file_directive(text)
     or text:match("^eslint%-env%s") ~= nil
     or text:match("^eslint%-disable%s*$") ~= nil
     or text:match("^eslint%-disable%s") ~= nil
-    or text:match("^@ts%-check") ~= nil
-    or text:match("^@ts%-nocheck") ~= nil
 end
 
 ---The prose of a leading run of `//` line comments, when it is a file
@@ -974,12 +982,12 @@ local function line_comment_header(root, src)
   end
   -- A file directive closing the run, or `/* ... */` directive blocks right
   -- under it, separate the run from the next statement.
-  local directive = is_file_directive(lines[#lines])
+  local directive = is_file_directive(lines[#lines], false)
   local nxt = root:child(idx)
   while nxt and nxt:type() == "comment" and (nxt:range()) <= last + 1 do
     local text = vim.treesitter.get_node_text(nxt, src)
     local inner = text:match("^/%*%s*(.-)%s*%*/$")
-    if not (inner and is_file_directive(inner)) then
+    if not (inner and is_file_directive(inner, true)) then
       break
     end
     directive = true

@@ -145,4 +145,14 @@ return function(H)
     "",
     "a block comment that is not a file directive does not separate the run from the code"
   )
+
+  eq(
+    summary_of({
+      "// The cache of parsed logs.",
+      "// global state, shared by every view",
+      "const cache = new Map();",
+    }),
+    "",
+    "a `//` sentence starting with global is prose, not a directive"
+  )
 end
