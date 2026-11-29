@@ -84,4 +84,65 @@ return function(H)
     "The JSDoc wins.",
     "a JSDoc header is unchanged"
   )
+
+  -- casedesk-web's `src/engine-check.js` and `src/app/main.js`: a header, then a file directive, then code.
+  for _, directive in ipairs({
+    "/* global PAGE */",
+    "/* eslint no-console: off */",
+    "/* jshint esversion: 11 */",
+    "/* eslint-env browser */",
+  }) do
+    eq(
+      summary_of({
+        "// The engine check page: starts the Lua core in a worker.",
+        directive,
+        "const T0 = performance.now();",
+      }),
+      "The engine check page: starts the Lua core in a worker.",
+      "a header followed by " .. directive .. " is the file summary"
+    )
+  end
+
+  eq(
+    summary_of({
+      "// The reading copy of a case's logs.",
+      "//",
+      "// More about it.",
+      "/* global PAGE */",
+      "",
+      "const SETTINGS_KEY = 'x';",
+    }),
+    "The reading copy of a case's logs.",
+    "a header with paragraphs, a directive and a blank line is the file summary"
+  )
+
+  eq(
+    summary_of({
+      "// The view of one log.",
+      "// @ts-check",
+      "export const x = 1;",
+    }),
+    "The view of one log.",
+    "a header closed by // @ts-check is the file summary"
+  )
+
+  eq(
+    summary_of({
+      "// Adds two numbers.",
+      "// eslint-disable-next-line no-unused-vars",
+      "export function add(a, b) { return a + b; }",
+    }),
+    "",
+    "a comment above a statement-bound directive still documents the statement"
+  )
+
+  eq(
+    summary_of({
+      "// Adds two numbers.",
+      "/* istanbul ignore next */",
+      "export function add(a, b) { return a + b; }",
+    }),
+    "",
+    "a block comment that is not a file directive does not separate the run from the code"
+  )
 end

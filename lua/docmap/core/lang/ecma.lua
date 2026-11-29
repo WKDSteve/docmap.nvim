@@ -917,11 +917,33 @@ local function is_pragma_line(line)
     or line:match("^[Ll]icen[sc]e") ~= nil
 end
 
+---A directive that applies to the whole file (`global PAGE`, `eslint-env`,
+---an `eslint` rule config, `eslint-disable`, `jshint`, `@ts-check`), given
+---the comment text without its `//` or `/* */`. Not one that binds to the
+---next statement (`eslint-disable-next-line`, `@ts-ignore`): a comment
+---above that still documents the statement.
+---@param text string
+---@return boolean
+local function is_file_directive(text)
+  return text:match("^globals?%s") ~= nil
+    or text:match("^exported%s") ~= nil
+    or text:match("^jshint%s") ~= nil
+    or text:match("^jslint%s") ~= nil
+    or text:match("^eslint%s") ~= nil
+    or text:match("^eslint%-env%s") ~= nil
+    or text:match("^eslint%-disable%s*$") ~= nil
+    or text:match("^eslint%-disable%s") ~= nil
+    or text:match("^@ts%-check") ~= nil
+    or text:match("^@ts%-nocheck") ~= nil
+end
+
 ---The prose of a leading run of `//` line comments, when it is a file
 ---header: it starts the file, is followed by a blank line (or by nothing),
 ---and is not a pragma or a license banner. A run that touches the next
 ---statement documents that statement, not the file — the same rule the
----JSDoc path gets for free by only reading `/**` blocks.
+---JSDoc path gets for free by only reading `/**` blocks. File directives
+---right under the run (`/* global PAGE */`, `// @ts-check`) stand between
+---it and the code, so the run is still the header.
 ---@param root TSNode
 ---@param src string
 ---@return string|nil prose Lines joined with newlines, `//` stripped.
@@ -950,8 +972,23 @@ local function line_comment_header(root, src)
   if #lines == 0 then
     return nil
   end
+  -- A file directive closing the run, or `/* ... */` directive blocks right
+  -- under it, separate the run from the next statement.
+  local directive = is_file_directive(lines[#lines])
   local nxt = root:child(idx)
-  if nxt and (nxt:range()) <= last + 1 then
+  while nxt and nxt:type() == "comment" and (nxt:range()) <= last + 1 do
+    local text = vim.treesitter.get_node_text(nxt, src)
+    local inner = text:match("^/%*%s*(.-)%s*%*/$")
+    if not (inner and is_file_directive(inner)) then
+      break
+    end
+    directive = true
+    local _, _, erow = nxt:range()
+    last = erow
+    idx = idx + 1
+    nxt = root:child(idx)
+  end
+  if not directive and nxt and (nxt:range()) <= last + 1 then
     return nil
   end
   if is_pragma_line(lines[1]) then
