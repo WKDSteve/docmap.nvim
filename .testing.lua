@@ -124,6 +124,26 @@ return {
         env = { XDG_STATE_HOME = "${temp}/state" },
         ready = { stdout = "^http://", as = "host", timeout_ms = 30000 },
       },
+      -- `:DocMap serve` over the lookup-page fixture with three recorded sends to two endpoints, the request history
+      -- a stand-in (TESTS/traffic_host.lua); the second app the same with nothing recorded.
+      ["traffic-host"] = {
+        run = { "nvim", "--headless", "-u", "NONE", "-l", "TESTS/traffic_host.lua", "${temp}", "0" },
+        ready = { stdout = "^http://", as = "host", timeout_ms = 30000 },
+      },
+      ["traffic-host-empty"] = {
+        run = {
+          "nvim",
+          "--headless",
+          "-u",
+          "NONE",
+          "-l",
+          "TESTS/traffic_host.lua",
+          "${temp}",
+          "0",
+          "empty",
+        },
+        ready = { stdout = "^http://", as = "host", timeout_ms = 30000 },
+      },
     },
   },
   -- gated: a failed conformance check makes `scripts/test.sh conformance` exit 1 (docs/CONFORMANCE.md of testing.nvim)
