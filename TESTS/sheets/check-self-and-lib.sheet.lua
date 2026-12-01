@@ -82,11 +82,12 @@ return {
         _G.before = _G.found()
         _G.before_set = {}
         for _, f in ipairs(_G.before) do _G.before_set[f] = true end
-        -- an unreferenced module this session has not loaded yet
+        -- an unreferenced module this session has not loaded yet and that loads without an error (one that needs a
+        -- tool or a plugin missing here is skipped: the point is the evidence, not that module)
         _G.target = nil
         for _, f in ipairs(_G.findings) do
           local m = f.check == "unreferenced-module" and f.params and f.params.module
-          if m and not package.loaded[m] and not _G.target then
+          if m and not package.loaded[m] and not _G.target and pcall(require, m) then
             _G.target = { module = m, line = f.check .. " " .. tostring(f.node) }
           end
         end
@@ -94,11 +95,10 @@ return {
     },
     {
       expect = "_G.target ~= nil",
-      note = "M10: without evidence, lib.nvim has an unreferenced module this session never loaded",
+      note = "M10: without evidence, lib.nvim has an unreferenced module this session had not loaded; it is loaded now",
     },
     {
       lua = [[
-        require(_G.target.module)
         require("runtime-analysis.loaded").snapshot("lib", "sheet")
         _G.findings = nil
       ]],
