@@ -1,10 +1,8 @@
 # Workflow — getting real use out of docmap.nvim day to day
 
 Every feature here is documented on its own elsewhere (`docs/commands.md`,
-`docs/pipeline.md`, `docs/annotation_tags.md`, `docs/languages.md`). This is
-the different question: once several features exist, *how do they actually
-combine* into something worth reaching for regularly, rather than once
-after install and never again.
+`docs/pipeline.md`, `docs/annotation_tags.md`, `docs/languages.md`). This
+page shows how they are used together in daily work.
 
 ## Start from `:DocMap check`, not from browsing
 

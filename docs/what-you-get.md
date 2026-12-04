@@ -1,17 +1,12 @@
 # What you get
 
-A repository knows its own shape — which modules exist, what requires what,
-what is documented and what only claims to be. None of that is written down
-anywhere a person or a CI job can read, so it is rediscovered by hand every
-time somebody new opens the tree.
+docmap.nvim writes a map of a repository: which modules exist, what requires
+what, and what is documented. The map is a file that can be committed, opened
+offline and diffed.
 
-docmap.nvim writes it down, as an artifact you can commit, open
-offline and diff.
-
-The map is generated, not rendered live. That is the whole trade: an artifact
-you can commit and diff, at the price that a tab added in a later release
-reaches an existing map by *regenerating* it, never by updating the plugin
-alone.
+The map is generated, not rendered live. A tab added in a later release
+therefore reaches an existing map only when it is *regenerated*, not by
+updating the plugin alone.
 
 This repository maps itself with the same tool and publishes the result:
 **<https://wkdsteve.github.io/docmap.nvim/>**.
