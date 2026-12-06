@@ -231,7 +231,7 @@ return function(H)
     eq(
       loaded_diff.prefix({ source = "lua", lua_root = "lua" }),
       nil,
-      "prefix: source == lua_root has no single root module, honestly nil"
+      "prefix: source == lua_root has no single root module, so nil"
     )
     eq(
       loaded_diff.prefix({ source = "lua/a/b", lua_root = "lua" }),

@@ -1336,7 +1336,7 @@ return function(H)
       40
     )
     eq(#small.groups, 0, "duplicates: shapes below the size floor are not compared")
-    eq(small.considered, 0, "duplicates: and the count says so, so 'none found' stays honest")
+    eq(small.considered, 0, "duplicates: and the count says so, so 'none found' stays accurate")
 
     -- An artifact written before `shape` existed has none. Skipped, not an
     -- error: this tool is the wrong place to discover a map is a few versions
