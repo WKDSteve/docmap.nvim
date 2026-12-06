@@ -166,7 +166,7 @@ keeps the command a thin git-and-UI shell and leaves the shape of the answer
 testable without a repository.
 
 The parent artifact is fetched but not required — without it the `-` side
-simply contributes nothing, which is the honest result for a revision that
+simply contributes nothing, which is the correct result for a revision that
 predates the map, so a failure there is a notice rather than an abort.
 
 ## The History tab and `:DocMap serve`
@@ -686,7 +686,7 @@ already serialized for the existing hover-preview feature and already
 bounded the same way (`core/snippet.lua`'s own cap). A very long
 function's snippet may already be truncated (`snippet_omitted` says by
 how much); the bytecode Compiler Explorer shows for it is correspondingly
-a compile of that same truncated fragment — the same honesty the in-page
+a compile of that same truncated fragment — the same limit the in-page
 preview already has, not a new limitation this feature introduces.
 
 **The URL is Compiler Explorer's own documented `clientstate` scheme** —
@@ -751,7 +751,7 @@ implementation gets it wrong:
   inherited — applying it would be this page inventing a restriction its
   target does not have and refusing a link that would have worked.
 * **The warning is rewritten, not relabelled.** "Experimental — leaves your
-  machine" is the whole point of the notice and it is simply untrue of an
+  machine" is what the notice says and it is simply untrue of an
   address on that machine. A warning that cries wolf is one people learn to
   click past, including on the pages where it is true.
 
@@ -821,7 +821,7 @@ could start — both resolved from primary source, not assumed, 2026-08-10:**
    opening that file and running `:MDViewStart` is the entire setup on the
    mdview side.
 
-**No Mermaid, honestly disclosed rather than shipped broken.** mdview's
+**No Mermaid, disclosed rather than shipped broken.** mdview's
 client (`src/client/`) has no Mermaid dependency at all — a ` ```mermaid `
 fenced block survives ammonia (`pre`/`code` are default-allowed) but
 renders as inert text, not a diagram. `render/mdview.lua` drops
@@ -992,7 +992,7 @@ fallback rule and which surfaces stay English are in [`i18n.md`](i18n.md).
 A key with no template renders as `<check-name>` plus its parameters rather
 than blank (`I18N.md` rule 2.3): a check added without a catalog entry has
 to look unfinished. `findings_spec.lua` fails on it as well, which is the
-actual gate; the visible fallback is what keeps the runtime honest in the
+actual gate; the visible fallback is what keeps the runtime visible in the
 window before someone runs the tests.
 
 ### Schema 5 — `quicks` keeps its numbers and loses its sentences
@@ -1617,7 +1617,7 @@ every schema. A commit without a map, a page opened from a file, a published
 copy and a host that does not know the route each end as one sentence in the
 bar. `docmap-desktop` forwards the route since its `19d52ab`.
 
-**Requires only, on purpose.** Call edges are not compared. An honest call
+**Requires only, on purpose.** Call edges are not compared. A correct call
 diff needs the identity of a function across a rename, which no map carries,
 and without it every renamed function would show as a lost and a gained
 callee. Which functions came and went is in the text of `:DocMap diff` under

@@ -90,7 +90,7 @@ guesses — `fun(...)` reconstructed from a function's own already-parsed
 `@param`/`@return`, the referenced `---@class` name when a field's own value
 already carries one, `table`/`any` otherwise — and the one-line summary is a
 `TODO` for a human to fill in. A wrong confident type would be worse than an
-honest placeholder.
+explicit placeholder.
 
 `--write`/`--sidecar` open the quickfix list on every file touched, so the
 result is as easy to jump through and review as `check`'s own findings are.

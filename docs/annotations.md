@@ -42,7 +42,7 @@ made the drift visible and left it there — this is the fix.
 | `@return` | 773 | Function return values |
 | `@field` | 545 | Class/alias member declarations in `@types/` files |
 | `@type` | 156 | Standalone variable typing |
-| `@module` | 125 | This repo's own "module path" convention — required on every file, checked by `docmap`'s `missing-module-tag`. **One per file, and there are 125 files**, which is the whole point of the check. |
+| `@module` | 125 | This repo's own "module path" convention — required on every file, checked by `docmap`'s `missing-module-tag`. **One per file, and there are 125 files**, which is what the check is for. |
 | `@class` | 87 | Structured types in `@types/` files |
 | `@alias` | 10 | Named unions / enum-shaped string literals |
 | `@raises` | 8 | Author-facing only, not evaluated by `docmap.nvim` — see [`annotation_tags.md` § `@raises`](annotation_tags.md#raises--an-author-facing-convention-not-evaluated-here). It was not in the table at all last time. |

@@ -105,7 +105,7 @@ so the shim never grows a second implementation with its own tests.
 shim using that slot for something of its own raises on it. When adding to the
 shim, match the editor's whole signature, options table included, rather than
 only the part this tree happens to call today; a case in the corpus is what
-keeps that honest.
+keeps that complete.
 
 The gate also runs the agent pipeline of `rules.nvim` (planner, request writer, check of a model's answer, verdict
 reading) over a small fixture project on both hosts and demands identical output

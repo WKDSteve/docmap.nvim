@@ -22,7 +22,7 @@ keymap* — and no scanner can decide that, because it needs to know whether
 count-semantics make sense for that particular action. A person answered it
 once, reading the code.
 
-That is the honest shape of most real checklist content: recorded facts, not
+That is the actual shape of most real checklist content: recorded facts, not
 re-derivable rules.
 
 ## Where it lives

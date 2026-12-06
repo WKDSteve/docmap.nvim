@@ -140,7 +140,7 @@ If `docmap-callhierarchy` is missing, the usual causes, in order:
 
 ## What it answers, and what it does not
 
-Backed by `core/calls.lua`'s resolution, which is honest about its own limits
+Backed by `core/calls.lua`'s resolution, which states its own limits
 rather than guessing:
 
 - **Resolved calls** — through a `require` alias, a module's own export table,

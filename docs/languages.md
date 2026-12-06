@@ -168,7 +168,7 @@ it, and nobody can be wrong about it. Zig, Java, C#, C, C++ and assembly
 state it in a keyword, so the backend reads a fact. Lua and the ECMA family have no such keyword
 at the granularity this map needs, so they read an authoring convention —
 `@internal` — which is a claim the author made rather than one the compiler
-enforces. Both are honest; they are not the same strength of evidence, and
+enforces. Both are valid; they are not the same strength of evidence, and
 a reader comparing two projects should know which they are looking at.
 
 C++'s access specifier is *positional* — everything after `private:` is
@@ -226,7 +226,7 @@ summary — what a backend must decide, and what happens when it decides wrong.
 | `module_file` | No directory-owns-a-module convention; every source file is its own node. |
 | `grammar` | **No parser needed** — not the same as a parser that is missing, and `lang_registry.report()` keeps the two apart. |
 | `glossary` | Decorate nothing. Falling back to another language's keywords would explain `goto` in a file where it means something else. |
-| `line_comments` / `block_comments` | (Also what a snippet of a language whose glossary has no `syntax` skips on the page, together with double-quoted strings: `lang_registry.comment_syntax()`.) This backend's files are **not scanned for marker comments at all** — the honest default, because `#` opens a comment in Python and a preprocessor directive in C, and guessing wrong attributes a `TODO:` to a line that has none. |
+| `line_comments` / `block_comments` | (Also what a snippet of a language whose glossary has no `syntax` skips on the page, together with double-quoted strings: `lang_registry.comment_syntax()`.) This backend's files are **not scanned for marker comments at all** — the safe default, because `#` opens a comment in Python and a preprocessor directive in C, and guessing wrong attributes a `TODO:` to a line that has none. |
 | `module_tag` | Treated as `true`, the pre-existing behaviour. |
 | `param_docs` | Treated as `true`, same reason. `false` makes `doccoverage.params_documented` vacuously true and silences `undocumented-param` — a check that reports the absence of something the language cannot have produces a *wrong* number, not a low one. |
 | `code_prelude` | This language's file is code from the first byte. **PHP is the only exception**: source outside `<?php` is inline HTML, so `// TODO: x` on its own contains no comment at all. Read by `backend_contract_spec.lua`, which builds the smallest file that could hold a marker; real callers pass whole files and never need it. |
@@ -249,7 +249,7 @@ resolves each one at the moment it is first needed, in this order:
 2. `$DOCMAP_TS_DIR/<lang>.{dll,so,dylib}`.
 
 Both are per-grammar rather than all-or-nothing: a `DOCMAP_TS_DIR` holding
-only `lua.so` gives full fidelity for Lua and a degraded-but-honest result
+only `lua.so` gives full fidelity for Lua and a degraded but correct result
 for everything else. `DOCMAP_TS_DEBUG=1` prints why a resolution failed,
 which used to be silent.
 
@@ -388,7 +388,7 @@ per-parameter form, so Ruby is *not judged* by it. That is why nine backends
 declare `param_docs = false` while only eight have this cell blank.
 
 **Glossary — fifteen blanks, a decision rather than a gap.** A backend
-without one decorates nothing, which is the honest degradation; falling back
+without one decorates nothing, which is the safe degradation; falling back
 to another language's keywords would explain `goto` in a file where it means
 something else. Adding one is per-language work with a maintenance cost, and
 the eight that exist (Lua, the ECMA family, Python, Rust, Go and C) were written because somebody hovers those words.

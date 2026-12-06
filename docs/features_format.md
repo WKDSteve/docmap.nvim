@@ -263,7 +263,7 @@ summary/metadata split (see "The shape" above) has to worry about: a
 promoted feature always has at least the one bullet that promoted it.
 
 **Dropped from the Features catalog entirely**, not shown as both a card
-and a tab — the whole point of promoting one is that it no longer needs
+and a tab — a promoted feature no longer needs
 the card. If every feature in a theme file is promoted, that file's own
 section of the catalog says so rather than rendering empty.
 

@@ -104,7 +104,7 @@ splitting it is safe.
 `:DocBrowse`'s **Telemetry** mode (and the Analysis tab's own
 `dead-function` finding, which already reads this join automatically) is
 the single highest-value combination this plugin offers once a second,
-runtime-truth plugin exists. The badge vocabulary is worth internalizing:
+runtime-data plugin exists. The badge vocabulary is worth internalizing:
 
 | Badge | Means | Action |
 |---|---|---|

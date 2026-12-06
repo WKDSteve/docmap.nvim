@@ -301,7 +301,7 @@ level.
 ## Extraction into a standalone plugin (2026-07-28)
 
 `lib.nvim.docmap` -> `docmap.nvim`. A rename rather than a rewrite,
-which is the whole point of the result: `opts.root`/`opts.source`/
+which is what the design was for: `opts.root`/`opts.source`/
 `opts.extra_checks` existed so that nothing here knew lib.nvim's layout, and
 the only file that did know was `config.lua`.
 
@@ -421,7 +421,7 @@ The decision that shapes it is what it is **not**. `/` is a fuzzy jump across
 every module and function — "take me to the thing I can name". `f` answers
 "show me less of what I am already looking at", and that wants plain
 case-insensitive substrings: fuzzy matching is forgiving, and forgiveness is
-wrong here, because the whole point of typing `-spec` is that nothing
+wrong here, because typing `-spec` means that nothing
 containing "spec" survives it. No `OR` either — the reason to narrow a list is
 to make it shorter, and every `OR` makes it longer.
 
@@ -462,7 +462,7 @@ including the lenient cases that only exist because it is typed live: an
 unterminated quote runs to the end of the input, and a lone `-` is dropped
 rather than negating a term not yet typed. The one UI-level assertion is that
 `f` *opens* something — which is what keeps the `S`/`L`/`X` "opens nothing"
-assertions honest, since those pass equally well on a key that was never bound.
+assertions meaningful, since those pass equally well on a key that was never bound.
 
 ## `require-not-declared` (2026-07-28)
 
@@ -515,7 +515,7 @@ silent precisely because neither one requires the other.
   treesitter node types over a function's whole subtree, computed in
   `functions.lua` during the scan for the same reason `complexity` is —
   only there does the parse tree exist. Ignoring identifier and literal names
-  is the whole point: a copy-paste gets renamed on the way in, so a detector
+  is the purpose: a copy-paste gets renamed on the way in, so a detector
   finding only byte-identical bodies would find the one case nobody ships.
   Type-2 clones, what PMD's CPD reports by default.
 - **Anonymous nodes included.** An operator is an anonymous child, so
@@ -918,7 +918,7 @@ recompute `fn.shape` with, and it has `fn.owner` right there.
 
 **What a scope is not: a node.** A Rust `mod x { … }` grouped this way is
 still read as part of its file — no summary, no coverage, no edges, no id of
-its own. That is the honest state of Phase 0's *other* half, "one file, many
+its own. That is the current state of Phase 0's *other* half, "one file, many
 modules", which stays open on the same terms it has had since 2026-08-20.
 What closed is attribution.
 
@@ -968,14 +968,14 @@ two real bugs (below), once clean. Nothing from that scratch directory is
 part of the repository or the committed test; `TESTS/lang_js_spec.lua`
 looks for a parser the normal way (`vim.treesitter.language.add`, no
 explicit path) and skips with a stated reason when none is on the
-runtimepath, which is the honest state of this repository's own CI today.
+runtimepath, which is the actual state of this repository's own CI today.
 
 **Scope, stated narrowly rather than guessed at:** `function name() {}`,
 `const/let name = (...) => {}`, `const/let name = function() {}`, and any
 of those under `export`/`export default` (verified: both wrap the same
 `declaration` field, no distinguishing node). Not covered: class methods,
 object-literal methods, `module.exports = {...}`, generators, IIFEs — a
-file using only those contributes no functions, the same honest gap
+file using only those contributes no functions, the same known gap
 `functions.lua` leaves for a Lua construct it cannot read a def out of.
 Imports: ESM (default/named/namespace) and CommonJS `require()` assigned
 to `const`/`let`; a computed `require()` target or dynamic `import()` is
@@ -1209,7 +1209,7 @@ member-expression call (`obj.method()`) is captured as raw data too, but
 correctly resolves to nothing — `obj` is neither a require alias nor a
 same-file `M.`-prefixed function (a shape JS itself has no equivalent
 of, since JS functions are declared bare), so it silently matches no
-branch in the resolver, the same honest degradation an unknown Lua
+branch in the resolver, the same degradation an unknown Lua
 receiver already gets.
 
 **Explicitly not attempted: cross-file call resolution.** Lua's call
@@ -1290,7 +1290,7 @@ JS/TS has no equivalent: there is no single chunk-level return that names
 "the module" the way a Lua `require()`d file's last statement does (see
 `ecma.lua`'s own header on module identity never being set for JS/TS).
 So every qualifying binding is reported, including one a project might
-consider its de facto public surface — an honest difference from Lua's
+consider its de facto public surface — a deliberate difference from Lua's
 behavior, not an oversight, since inventing a JS-specific "this export IS
 the module" convention to filter on would be a guess this file declines
 to make elsewhere either.
@@ -1442,7 +1442,7 @@ quoted the broken reference verbatim to explain it. A document *quoting* a
 dead reference is indistinguishable, to a scanner reading code spans, from
 one *making* it — there is no marker in Markdown for "this identifier is the
 subject, not a link". Recorded in `core/docs.lua`'s header as a real limit
-rather than worked around with a magic comment: the honest fix is to write
+rather than worked around with a magic comment: the fix is to write
 about a dead name without putting it in backticks, which is what the
 sentence above now does.
 
@@ -1568,7 +1568,7 @@ most of its source" — a question the pane's own click-through to source
 already answers one navigation away. `snippetHTML(fn)` is a separate small
 function, called only from the popup's own composition in `sigOpen`.
 
-**Measured, not assumed, and reported honestly.** This repository's own
+**Measured, not assumed.** This repository's own
 regenerated artifact grew from 797KB to 1031KB (`index.html`, +29%) and from
 430KB to 662KB (`module_map.json`, +54%). Bounded and proportional to the
 number of functions, as §3.5 predicted — but a real cost, not the "no new
@@ -2369,7 +2369,7 @@ page feature with icons, not an editor affordance).
 click, from `fn.snippet` — already serialized for the existing
 hover-preview feature (bounded snippets, ecosystem.md step 3) and already
 bounded the same way. A truncated snippet produces a correctly-labelled
-but incomplete compile on Compiler Explorer's side, the same honesty the
+but incomplete compile on Compiler Explorer's side, the same disclosure the
 in-page preview already carries via its own `snippet_omitted` count, not
 a new limitation this feature introduces.
 
@@ -2694,7 +2694,7 @@ the other which prefix was used; both compute the same one.
   "latest" fallback**, and no A/B compare. A loaded diff is a property of
   *some* live session's `package.loaded`; a server route answering a
   browser tab in a different process has no live one of its own to read,
-  the identical honest limit `loaded_diff.lua`'s own header already
+  the identical limit `loaded_diff.lua`'s own header already
   states for the live browse mode — so unlike Telemetry, there is nothing
   to default to, and the panel prompts for a snapshot rather than
   guessing. A/B compare was left out on scope grounds, not an oversight:
@@ -2846,7 +2846,7 @@ tree with `lua/` beside `src/` mapped one half and never visited the other.
 `opts.source` now takes a list and `scan.lua` walks each root, with a
 synthetic parent node **only** when there is more than one — `ir.root` is
 one id and a dozen consumers read it as one, so giving several roots a real
-parent (the repository directory they share) is cheaper and more honest than
+parent (the repository directory they share) is cheaper and more accurate than
 teaching every consumer that "the root" is sometimes a list. A candidate
 containing another is dropped, or `lua/thing` would be walked twice.
 
@@ -2985,7 +2985,7 @@ Three decisions, and the first is the one that matters:
   it and saw nothing" are different facts and only the second one licenses
   deleting something. Visible in the real output above: `core.lang.python`
   has no column at all, `core.lang.ecma` reads *not called in your sessions*.
-* **The wording carries the honest limit.** Never "unused" — *"not called in
+* **The wording carries the limit.** Never "unused" — *"not called in
   your sessions"*, and a module that ran but not lately reads differently
   again. §1.1 states that as a requirement on the render, and the render is
   `quickfix_items`.
@@ -3025,7 +3025,7 @@ payload already carries — **no new IR field and no schema bump.**
 nothing here calls: each is either a real entry point or an export nobody
 meant to make.
 
-**Two honest limits, in the panel rather than in a doc nobody opens.** "No
+**Two limits, in the panel rather than in a doc nobody opens.** "No
 caller here" is not "unused" — a published API is consumed by other
 repositories by definition, so an entry point is indistinguishable from an
 orphan when seen from inside. And `internal` is declared rather than
@@ -3214,7 +3214,7 @@ The contract spec had already proved the shim *loads* inside the editor —
 `package.preload`. A thing that loads can be called, so the real `vim.*` and
 the shim are driven side by side in the `tests` gate that always runs, rather
 than behind the `standalone` gate that skips wherever PUC Lua or one of its
-two rocks is missing. That placement is the whole point: three real defects
+two rocks is missing. That placement matters: three real defects
 have already walked through that gap.
 
 One corpus, `TESTS/fixtures/shim_behavior_cases.lua`, is read by both runners
@@ -3374,7 +3374,7 @@ at the answer.
 `core/safe_fs.lua` resolves a path one component at a time from the root,
 `lstat`-ing each only after everything before it is known not to leave the
 project — `lstat` does not follow the last component but does follow the
-earlier ones, so the order is the whole point. `..` is applied to the
+earlier ones, so the order matters. `..` is applied to the
 *resolved* path (`a/link/..` is above wherever `link` leads, not `a`), a link's
 target is judged as a string before it is opened, and a hop and a step limit end
 loops. The writer asks a stricter question than the reader: nothing from the

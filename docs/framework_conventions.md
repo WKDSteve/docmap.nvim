@@ -24,7 +24,7 @@ layer 1 — a roadmap note for *if*, not a proposal to start now.
 > further — in particular it refines this document's "routes belong in
 > Hierarchy" conclusion, which holds for *file-based* routing but not for
 > *call-based* routing (`app.get("/x", h)`), where there is no ancestry to
-> preserve and an Analysis panel is the honest shape.
+> preserve and an Analysis panel is the right shape.
 
 **Epistemic note, unlike the rest of this repository's convention:** every
 other design doc here states a claim about syntax only after verifying it
@@ -94,7 +94,7 @@ different filename tables:
 - **Remix** — routes by filename too, with its own nested-route convention (`.` in a filename encodes nesting without a directory).
 - **SolidStart** — modeled directly on Next's App Router.
 
-So the honest design is **one recognizer, parametrized by a
+So the design is **one recognizer, parametrized by a
 framework-filename table** (Next App Router's table, Next Pages Router's
 table, SvelteKit's table, …), the same way `core/plugins.lua`'s header
 already commits to being lazy.nvim-shaped and named as such rather than
@@ -147,7 +147,7 @@ question has a clean, structural answer for both candidates above:
   parent-child nesting is the entire point, the same reason Modules is a
   tree and not a table. Flattening it into an Analysis-panel row per route
   would discard the one fact worth showing. A sixth Hierarchy view (**Routes**,
-  alongside Modules/Types/Deps/Calls/Inheritance) is the honest shape —
+  alongside Modules/Types/Deps/Calls/Inheritance) is the right shape —
   reusing the shared layered-BFS layout, walking the layout chain instead
   of `children`.
 - **Hooks belong in Analysis, not Hierarchy.** A hook-usage map is a flat

@@ -64,7 +64,7 @@
     - [Direction of the dependency](#direction-of-the-dependency)
   - [8. Sequencing](#8-sequencing)
   - [9. What not to build](#9-what-not-to-build)
-  - [10. Honest limits](#10-honest-limits)
+  - [10. Limits](#10-limits)
 
 ---
 
@@ -221,7 +221,7 @@ app.get("/users/:id", getUser);      // Express — flat, no ancestry
 ```
 
 There is no parent-child structure to preserve, so flattening loses nothing.
-The honest split:
+The split:
 
 - **File-based routing** (Next.js App/Pages Router, SvelteKit, Nuxt, Remix)
   → a Hierarchy view, per the existing conclusion.
@@ -410,7 +410,7 @@ of a second maintenance site for code that already exists."*
 
 `lib.nvim.docmap` grew inside lib.nvim, proved itself, and became
 docmap.nvim. That extraction was, in its own words, **"a rename
-rather than a rewrite, which is the whole point of the result"** — cheap
+rather than a rewrite, which is what the design was for"** — cheap
 *because the decoupling had already happened as a design discipline*
 (`opts.root`/`opts.source` meant nothing knew lib.nvim's layout). Telemetry
 is on the same trajectory and is already decoupled to the same degree.
@@ -432,7 +432,7 @@ helpers, not a place for a feature with its own UI, state and history).
 So: **yes to the plugin — justified by the request runner, not by
 telemetry.**
 
-With a sequencing that keeps it honest:
+In this order:
 
 1. **New code goes there from birth.** The request runner has no migration
    cost; "where does this live" is answered once, at zero price.
@@ -451,9 +451,9 @@ With a sequencing that keeps it honest:
 Four pieces, each with one sentence's worth of job:
 
 - **lib.nvim** — the shared library everything else consumes.
-- **docmap.nvim** — static truth: what exists, what is documented,
+- **docmap.nvim** — static analysis: what exists, what is documented,
   how it connects. *All five docs features above live here.*
-- **the new plugin** — runtime truth: what actually ran (telemetry), and
+- **the new plugin** — runtime data: what actually ran (telemetry), and
   what an endpoint actually returns (request runner).
 - **mdview.nvim** — presentation: Markdown to a browser. Already proven as
   telemetry's `report_style = "mdview"`.
@@ -533,7 +533,7 @@ Node toolchain, to reach a browser this ecosystem can already reach.
 dependency, exactly the shape docmap.nvim already has.
 
 If a browser tier is ever wanted beyond what mdview already renders, the
-honest options are (a) generate a self-contained page the way
+options are (a) generate a self-contained page the way
 docmap.nvim already does, or (b) reuse mdview's relay. **Not** a new
 runtime. This is a decision that can be revisited cheaply later precisely
 *because* the plugin is Lua — nothing about starting here forecloses adding
@@ -563,7 +563,7 @@ If docmap.nvim embedded runtime data at generation time, a machine
 with runtime-analysis.nvim installed would produce a different `index.html`
 than CI — which has no such plugin — and the gate would fail. Committing the
 runtime data instead does not rescue it: telemetry counts change on every
-flush and are *personal usage*, not repository truth, so they belong in a
+flush and are *personal usage*, not repository data, so they belong in a
 cache directory, not in git.
 
 **LuaLS is the existing precedent for how optional enrichment is handled
@@ -591,7 +591,7 @@ silently changes the committed artifact is not.
    analysis on demand rather than baking all ~90 commits in, for the same
    reason. A Runtime tab can always be present in the artifact (so the page
    stays byte-identical) and populate itself from an endpoint when served,
-   showing an honest empty state under `file://`. Later, and only if the
+   showing an explicit empty state under `file://`. Later, and only if the
    in-editor mode proves the join is worth looking at often.
 
 3. **runtime-analysis.nvim renders its own separate page.**
@@ -862,9 +862,9 @@ property that makes this order safe to commit to now.
 
 ---
 
-## 10. Honest limits
+## 10. Limits
 
-- **Four first-class plugins is real, ongoing maintenance**, against a
+- **Four full plugins is real, ongoing maintenance**, against a
   personal-plugin ecosystem that is already ~25 repositories. This document
   argues the boundary is correct; it does not argue the total is free. The
   agreed work order mitigates it — steps 1–4 are worth doing on their own

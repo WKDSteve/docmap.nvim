@@ -13,7 +13,7 @@ This repository maps itself with the same tool and publishes the result:
 [docs/map/overview.md](map/overview.md) is the same tree as Markdown,
 rendered straight on GitHub.
 
-The published copy is honest about what it can answer: Hierarchy, Index,
+The published copy says what it can answer: Hierarchy, Index,
 Analysis, Notes, Quicks and Compare need no server and work fully; History,
 Telemetry and Loaded are computed on demand from git and from runtime data on
 the machine that ran the scan, and say so when opened elsewhere. See
