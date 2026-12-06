@@ -187,7 +187,7 @@ what would **break**. It reports the transitive closure of `required_by`, and
 it acts on whatever the detail pane is describing rather than on the centered
 node — those differ the moment the cursor moves, and a figure that disagreed
 with the one two panes over would be worse than no figure. On a *function*
-entry the answer is its module's radius, which is the only honest one: the
+entry the answer is its module's radius, which is the only accurate one: the
 require graph has no finer grain than a module.
 
 `gO` hands the current position to the generated page. The navigator knows
@@ -207,7 +207,7 @@ One row per discrepancy between what this tree's own static analysis
 genuinely lazy — this session simply never required it), `!` loaded but not
 declared (generated, wrapped with an extra key, a typo'd export). Like
 `endpoints`/`telemetry`, spans the whole tree rather than one node's
-neighborhood, and carries the same honest-limits framing: a module never
+neighborhood, and carries the same limits framing: a module never
 loaded at all in this session is not evidence of anything wrong with it,
 only that `package.loaded` has nothing to compare against right now.
 
