@@ -1,5 +1,9 @@
 -- TESTS/sheets_spec.lua — the live checks of TESTS/sheets/*.sheet.lua (testing.sheet). Busted style on
 -- purpose: each sheet is its own case named `sheet:<id>`, the name `testing sheets report` finds the result by.
+-- A browser sheet over a served page starts a host process, a chromium and a page load (served-runtime-detail came
+-- within half a second of 10 s on an idle machine; under load single sheets took over 30 s and the file over 60 s), so
+-- this file has limits of its own; the project's defaults hold for every other spec.
+-- @timeout case=30000 file=180000
 -- @cache-inputs TESTS/sheets/ TESTS/shape_host.lua TESTS/telemetry_host.lua TESTS/fixtures/keyword_page/ TESTS/fixtures/maps_page/ TESTS/fixtures/routes_page/ TESTS/fixtures/lookup_page/ lua/docmap/
 ---@diagnostic disable: undefined-global
 -- luacheck: read globals describe it

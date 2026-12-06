@@ -15,9 +15,8 @@ return {
   -- "none" = all specs in one nvim, "file" = one nvim per spec file
   -- (nothing leaks from one file into the next).
   isolated = "none",
-  -- A browser sheet over a served page starts a host process, a chromium and a page load: served-runtime-detail came
-  -- within half a second of the default 10 s on an idle machine.
-  timeouts = { case_ms = 30000 },
+  -- The browser sheets have limits of their own (the `@timeout` header of TESTS/sheets_spec.lua); every other spec
+  -- keeps the defaults (10 s a case, 60 s a file), so a real hang there is reported early.
   -- Guards (safety nets, see testing.nvim docs/GUARDS.md).
   guards = {
     -- TESTS/sheets/out holds the page the browser sheets open and their screenshots (git-ignored)
