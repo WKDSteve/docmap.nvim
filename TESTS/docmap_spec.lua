@@ -1003,7 +1003,7 @@ return function(H)
     end
 
     -- ----------------------------------------------- deps + calls over a tree
-    -- A real scan, not a hand-built IR: resolution is the whole point of these
+    -- A real scan, not a hand-built IR: resolution is the point of these
     -- two stages, and it only exists once a module index and require aliases
     -- are in play. Two modules, one requiring and calling into the other.
     local scan = require("docmap.core.scan")
@@ -1432,7 +1432,7 @@ return function(H)
       root = "lua/c",
       order = { "lua/c/hot", "lua/c/stable", "lua/c/simple", "lua/c/notes" },
       nodes = {
-        -- Changed often AND complex: the intersection, and the whole point.
+        -- Changed often AND complex: the intersection, and the point.
         ["lua/c/hot"] = {
           id = "lua/c/hot",
           module = "c.hot",
@@ -1498,7 +1498,7 @@ return function(H)
     eq(churn_qf[1].lnum, 1, "churn: at line 1 — the finding is about the file, not a line in it")
 
     -- ------------------------------------------------------ coverage.resolve
-    -- Real spec-file text, not a hand-built name list: the whole point is
+    -- Real spec-file text, not a hand-built name list: the point is
     -- that a bare name mentioned in a test file — the way a spec actually
     -- calls a function — is what lights `tested` up.
     local coverage = require("docmap.core.coverage")
@@ -1887,7 +1887,7 @@ return function(H)
 
     -- The other half of the server's security surface: the static route may
     -- only ever hand out a bare filename inside `out_dir`. Same reasoning as
-    -- `safe_sha` — the property is the whole point of the route, so it is
+    -- `safe_sha` — the property is the point of the route, so it is
     -- exported and tested rather than asserted in a comment.
     eq(
       serve.safe_static_name(""),

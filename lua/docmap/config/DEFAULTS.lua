@@ -4,7 +4,7 @@
 --- Split out of `build()` so "what does this plugin default to" is answerable
 --- by reading one table rather than by reading a function and mentally
 --- executing it. Nothing here is derived, conditional or computed — that is
---- the whole point of the split, and the reason four fields are deliberately
+--- the point of the split, and the reason four fields are deliberately
 --- **absent**:
 ---
 ---   `root`      there is no default repository. Every entry point supplies

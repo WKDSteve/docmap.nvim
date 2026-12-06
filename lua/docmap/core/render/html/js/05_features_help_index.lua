@@ -185,7 +185,7 @@ return [[
     // collectPromotedFeatures/drawFeatureTab below) and is left out of this
     // catalog entirely, counts included — showing it as both a card here
     // and a tab of its own would be the same feature listed twice for no
-    // reason, and the whole point of promoting one is that it no longer
+    // reason, and the point of promoting one is that it no longer
     // needs the card.
     parts.push('<p class="nsub feat-count"></p>');
 

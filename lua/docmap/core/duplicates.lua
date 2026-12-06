@@ -5,7 +5,7 @@
 --- The pattern this is aimed at is specific to a utility tree. Two modules
 --- that each grew their own `read(path)` do not fail a check, do not fail a
 --- test, and do not show up in any of the graphs — the require graph says
---- nothing, because the whole point is that neither one requires the other.
+--- nothing, because the point is that neither one requires the other.
 --- It is the one shape of drift the rest of this plugin is structurally blind
 --- to.
 ---

@@ -116,7 +116,7 @@ end
 ---
 ---`opts.live` installs (or reuses) a watching `docmap.install()` handle and
 ---returns its IR; everything else reads the artifact. The handle is returned
----alongside so the caller can subscribe to `on_change` — the whole point of
+---alongside so the caller can subscribe to `on_change` — the point of
 ---the live mode.
 ---@param opts Docmap.Browse.Opts
 ---@return Docmap.IR|nil ir

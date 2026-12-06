@@ -87,7 +87,7 @@ return function(H)
     eq(by_node["cold.lua"].calls, 0, "by_node: a matched function with no calls is a real zero")
 
     -- A module telemetry never matched gets no entry at all. The difference
-    -- between this and `calls = 0` is the whole point: one says nobody
+    -- between this and `calls = 0` is the point: one says nobody
     -- looked, the other says somebody looked and saw nothing.
     local ir2 = fake_ir()
     ir2.nodes["cold.lua"].module = "app.cold"
@@ -263,7 +263,7 @@ return function(H)
   end
 
   do
-    -- The whole point: `hot.run` ran this week, `cold.run` has no entry, so
+    -- The point: `hot.run` ran this week, `cold.run` has no entry, so
     -- the queue puts the live one first even though `cold` sorts before `hot`
     -- alphabetically.
     local ir, impact = fake_ir(), fake_impact()

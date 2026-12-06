@@ -3,7 +3,7 @@
 --- `Docmap.Checklist.Result` — a **ledger of hand-verified facts**,
 --- not a set of automated checks.
 ---
---- The distinction is the whole point, and it came out of reading a real
+--- The distinction is the point, and it came out of reading a real
 --- corpus rather than from designing one. The rules corpus in this
 --- author.s nvim-config is 33 per-plugin reports plus 9 thematic syntheses,
 --- each guideline cited to a real `file:line`. Its `keybindings-count.md`

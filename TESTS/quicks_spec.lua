@@ -312,7 +312,7 @@ return function(H)
   eq(rec.value, 2, "quicks: only FIX-family markers are counted")
   eq(rec.polarity, "bad", "quicks: a marked defect is a negative verdict")
 
-  -- The whole point of the decision: it says so, and it fails nothing.
+  -- The point of the decision: it says so, and it fails nothing.
   ok(
     rec.basis:find("author's own claim", 1, true) ~= nil,
     "quicks: the basis says whose claim the number is"

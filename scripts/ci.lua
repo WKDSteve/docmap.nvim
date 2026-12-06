@@ -65,7 +65,7 @@ end
 ---Run a command, streaming nothing but reporting everything.
 ---
 ---`vim.system(...):wait()` rather than `os.execute`: no shell, so no quoting
----rules that differ between cmd.exe and sh, which is the whole point of this
+---rules that differ between cmd.exe and sh, which is the point of this
 ---file existing.
 ---@param cmd string[]
 ---@param label string

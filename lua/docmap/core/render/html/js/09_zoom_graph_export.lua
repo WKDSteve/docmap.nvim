@@ -255,7 +255,7 @@ return [[
   function recentreOn(box){
     if(!box._spec.recenter) return;
     // In the Calls view a re-center lands on the function itself, which is
-    // the whole point of the view; elsewhere there is no finer object than
+    // the point of the view; elsewhere there is no finer object than
     // the node.
     if(box._spec.fnKey) navigate({ center: box._spec.recenter, fn: box._spec.fnKey });
     else navigate({ center: box._spec.recenter, fn: null });

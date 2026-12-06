@@ -7,7 +7,7 @@
 --- This answers "show me less of what I am already looking at", which is a
 --- different question and wants a different matcher: plain case-insensitive
 --- substrings, so a query means exactly what it says. Fuzzy matching is
---- forgiving, and forgiveness is wrong here — the whole point of typing
+--- forgiving, and forgiveness is wrong here — the point of typing
 --- `-test` is that nothing containing "test" survives it.
 ---
 --- ## Query language

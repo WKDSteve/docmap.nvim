@@ -891,7 +891,7 @@ function M.scan(opts)
   --
   -- The failure this closes was found twice in one session, the same shape
   -- both times: a map that looks healthy and is missing half its subject.
-  -- `source` bounds the walk, which is the whole point of it — but a
+  -- `source` bounds the walk, which is the point of it — but a
   -- `tools/` directory of TypeScript sitting outside every source root is
   -- invisible today, and invisible is the one thing this map must not be
   -- about its own coverage.

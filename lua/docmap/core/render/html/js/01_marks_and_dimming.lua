@@ -984,7 +984,7 @@ return [[
   //
   // Highlighting reuses `snipBodyHTML` — the tokenizer the source snippets
   // already use — by handing it a synthetic path whose extension is the
-  // fence's language. Reusing it is the whole point: a `lua` fence and a Lua
+  // fence's language. Reusing it is the point: a `lua` fence and a Lua
   // snippet then decorate identically, share the keyword card, and gain any
   // future language for free the moment a backend declares it. A fence with
   // no language, or one nothing knows, falls through to plain escaped text.

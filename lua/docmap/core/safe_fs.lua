@@ -44,7 +44,7 @@
 --- `vim.uv.fs_lstat`, one path component at a time from the root, each
 --- component asked only after everything before it is known not to be a link
 --- that leaves the project -- `lstat` does not follow the last component but
---- does follow the earlier ones, so the order is the whole point. The
+--- does follow the earlier ones, so the order is the point. The
 --- standalone build has no `lstat` on Windows (`lfs` cannot do it there);
 --- `standalone/vim_shim.lua` answers the same call from `cmd.exe`, see
 --- `standalone/win_links.lua`.

@@ -93,7 +93,7 @@ end
 
 ---The function whose declared span contains `line1` (1-based, inclusive of
 ---both ends) — deliberately the *span* (`fn.line`..`fn.line_end`), not just
----an exact match on `fn.line`: the whole point of tracking `line_end` at
+---an exact match on `fn.line`: the point of tracking `line_end` at
 ---all was so a cursor resting anywhere in a function's body, not only on
 ---its declaration line, resolves correctly.
 ---@param node Docmap.Node
@@ -224,7 +224,7 @@ end
 ---Telemetry rows for `namespace`, joined against `ir`, cached for
 ---`telemetry_ttl_ms()`.
 ---
----`nil` throughout is a first-class answer and never an error:
+---`nil` throughout is a valid answer and never an error:
 ---`runtime-analysis.nvim` not installed, telemetry never enabled for this
 ---namespace, or no namespace to ask about. Every one of those means "no
 ---opinion", which is the reading `telemetry_join`'s own header insists on --

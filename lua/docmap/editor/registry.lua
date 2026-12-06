@@ -92,7 +92,7 @@ end
 ---Start watching an already-installed root, if it is not watching already.
 ---
 ---Split out of `install()` so a handle can be *upgraded* to watching without
----being replaced. That distinction is the whole point: `install()` treats a
+---being replaced. That distinction is the point: `install()` treats a
 ---collision as "replace, don't stack", which tears down `entry.watchers` —
 ---so upgrading by re-installing would silently unsubscribe everyone who had
 ---registered an `on_change`.

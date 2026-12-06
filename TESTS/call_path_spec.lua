@@ -17,7 +17,7 @@
 -- What these assertions protect, in order of how quietly each would break:
 --
 --   1. **The two chains are not the same chain.** `deps.path` walks
---      `require` edges, this walks `call` edges, and the whole point of
+--      `require` edges, this walks `call` edges, and the point of
 --      building the second was that a reader asking "why are A and B
 --      connected" usually means the second and was silently handed the
 --      first. A fixture where they differ is the only way that stays true.

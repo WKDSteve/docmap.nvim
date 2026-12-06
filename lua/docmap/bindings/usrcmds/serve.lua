@@ -41,7 +41,7 @@ function M.run(ctx, arg)
   local root = (ctx.cfg.root or ""):gsub("\\", "/"):gsub("/+$", "")
   local repo = root:match("([^/]+)$") or root
 
-  -- Naming the repository is the whole point of this message, not decoration.
+  -- Naming the repository is the point of this message, not decoration.
   -- Without it, a server left running for another tree reported "already
   -- running at <url>" — and that URL answered for somewhere else, which read
   -- as a broken map rather than as the wrong repository.

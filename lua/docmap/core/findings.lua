@@ -12,7 +12,7 @@
 --- quickfix list, the page, the CLI report, the markdown, the SARIF file or
 --- the MCP response.
 ---
---- **Named placeholders, not positional ones**, and this is the whole point
+--- **Named placeholders, not positional ones**, and this is the point
 --- rather than a style preference. `%s requires %s, but %s must not reach
 --- into %s` cannot be translated: German, Japanese and Arabic each put those
 --- four pieces in a different order, and a translator handed four anonymous
