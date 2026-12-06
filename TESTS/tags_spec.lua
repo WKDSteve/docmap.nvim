@@ -3,7 +3,7 @@
 -- guards LuaLS asks for below would hide the very failure it exists to report.
 ---@diagnostic disable: need-check-nil
 -- TESTS/tags_spec.lua — `core/tags.lua`, the annotation catalogue, and the
--- join that keeps it honest against the parser it was extracted from.
+-- join that keeps it accurate against the parser it was extracted from.
 --
 -- The catalogue exists because three separate pieces of work each wanted the
 -- same answer — which tags exist, what they mean, where to read more — and

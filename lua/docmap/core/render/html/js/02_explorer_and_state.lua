@@ -23,7 +23,7 @@ return [[
   // same way `core/snippet.lua` bounds it. A very long function's snippet
   // may be truncated (`snippet_omitted` says by how much); the bytecode
   // Compiler Explorer shows for it is correspondingly a compile of that
-  // same truncated fragment — the same honesty the in-page preview already
+  // same truncated fragment — the same accuracy the in-page preview already
   // has, not a new limitation this feature introduces. A module's own link
   // concatenates its functions' snippets in declaration order — an
   // approximation of the file, not the file itself (comments/requires/
@@ -312,7 +312,7 @@ return [[
   // The page has shown source since `core/snippet.lua` existed; it just
   // never said anything about it. `IR.glossaries` carries one entry per
   // file extension (see `lang_registry.glossaries()`), and a backend that
-  // ships none decorates nothing at all — which is the honest degradation.
+  // ships none decorates nothing at all — which is the correct degradation.
   // Falling back to another language's keywords would explain `goto` in a
   // file where it means something else.
   //

@@ -11,7 +11,7 @@
 --- data for functions, the referenced `---@class` name when a field's value
 --- already has one, `table`/`any` otherwise) and the one-line summary is a
 --- `TODO` for a human to fill in. Generating a *wrong* confident type would
---- be worse than generating an honest placeholder.
+--- be worse than generating an explicit placeholder.
 ---
 --- The one hard rule: nothing at or below the module table's own declaration
 --- (`local M = {}`) is ever touched. The generated block is inserted

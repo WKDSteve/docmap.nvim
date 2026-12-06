@@ -1,6 +1,6 @@
 -- TESTS/sarif_spec.lua — core/render/sarif.lua
 --
--- A serialiser, so the spec is about shape and honesty rather than analysis:
+-- A serialiser, so the spec is about shape and accuracy rather than analysis:
 -- the levels a consumer keys on, the location a finding without a node must
 -- *not* invent, the determinism an upload depends on, and the stated absence
 -- of line numbers.

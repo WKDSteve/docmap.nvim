@@ -39,7 +39,7 @@
 ---
 --- A scope is not a node. It has no summary, no coverage, no edges and no
 --- id — a Rust `mod x { … }` grouped here is still read as part of its file,
---- which is the honest state of the "one file, many modules" question. What
+--- which is the correct state of the "one file, many modules" question. What
 --- this closes is attribution: the members are attributed to the thing that
 --- owns them instead of lying side by side with their neighbours.
 

@@ -1,7 +1,7 @@
 // Package widgets is the fixture for Go call edges.
 //
 // Everything here is real, compiling Go on purpose. The resolver's hardest
-// case — one name declared in two files of one directory — is only honest if
+// case — one name declared in two files of one directory — is only accurate if
 // the language actually permits it, and it does: `widgets` and `widgets_test`
 // are two packages living in the same directory.
 package widgets

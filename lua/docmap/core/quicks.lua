@@ -27,7 +27,7 @@
 --- ## What is deliberately not here
 ---
 --- **Purity** ("N% of your functions are pure"). Not derivable: nothing in the
---- IR records side effects, and the honest approximations — "returns a value
+--- IR records side effects, and the correct approximations — "returns a value
 --- and calls no `vim.*`/`io.*`/`os.*`" — are exactly the kind of confident
 --- guess the paragraph above rules out. It is buildable as a real scan-time
 --- metric next to `complexity` and `shape`, where the parse tree exists; until

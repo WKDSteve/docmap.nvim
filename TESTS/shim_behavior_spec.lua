@@ -20,7 +20,7 @@
 -- wherever PUC Lua or one of its two rocks is missing, which is most
 -- machines, and three real defects have already walked through that gap.
 --
--- **What this deliberately does not answer**, because honesty about a gate's
+-- **What this deliberately does not answer**, because accuracy about a gate's
 -- reach is the whole lesson of this corner of the tree:
 --
 --   * `vim.json.decode`. Decoding is still dkjson's, and no fake for it here

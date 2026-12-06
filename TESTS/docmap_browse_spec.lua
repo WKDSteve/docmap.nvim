@@ -1338,7 +1338,7 @@ return function(H)
       press("X")
       eq(wins(), in_empty_trail, "browse: L/X with nothing saved open no picker")
 
-      -- `f` is the counter-example that keeps the three assertions above honest:
+      -- `f` is the counter-example that keeps the three assertions above accurate:
       -- they pass just as well on a key that is not bound at all. This one has
       -- to open something, in a mode where the trail keys refuse to.
       press("f")

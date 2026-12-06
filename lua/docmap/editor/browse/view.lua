@@ -423,7 +423,7 @@ end
 ---matched — a real, actionable "this is dead weight or untested", the
 ---same reading the `telemetry` mode's own `○` gives a cold function.
 ---Absence of a match is never claimed as certainty, only as "nothing
----recorded a send to it yet" — the identical honest-limits posture the
+---recorded a send to it yet" — the identical limits posture the
 ---telemetry join already states for its own "no data" case.
 ---@param ir Docmap.IR
 ---@param st table
@@ -488,7 +488,7 @@ end
 ---
 ---A function with no telemetry data at all (unmatched key, or telemetry
 ---never enabled here) is listed too, undecorated except a trailing "no
----telemetry data" — the Honest Limits section this join's own module is
+---telemetry data" — the Limits section this join's own module is
 ---built around is explicit that absence of data must never render as if it
 ---were evidence.
 ---

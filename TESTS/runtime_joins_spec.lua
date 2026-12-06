@@ -124,7 +124,7 @@ return function(H)
     eq(by_id["cold.lua"].calls, 0, "rank: and a measured zero is carried as zero")
   end
 
-  -- 3. The wording, which is the honest-limit requirement.
+  -- 3. The wording, which is the limit requirement.
   do
     local ir = fake_ir()
     local counts = { ["hot.lua"] = 5, ["cold.lua"] = 5 }

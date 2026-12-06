@@ -3,7 +3,7 @@
 --- glossary follows.
 ---
 --- Claimed by `.c` and `.h` only: C++ has its own backend and its own keywords, and a `const` or `static` that means
---- something else there must not be explained with C's answer (a missing decoration is the honest degradation).
+--- something else there must not be explained with C's answer (a missing decoration is the correct degradation).
 --- Keywords plus the library functions a reader meets constantly and cannot guess the contract of (`malloc`,
 --- `free`, `strncpy`, `memcpy`, `printf`). Preprocessor directives start with `#`, which the word tokenizer does
 --- not see; `define`, `ifdef`, `ifndef` and `include` are explained as the words after it.

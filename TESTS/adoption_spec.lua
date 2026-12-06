@@ -168,7 +168,7 @@ return function(H)
   -- JavaScript when a function is opened, so a rendered artifact contains
   -- the `tagBadge(...)` calls and never a `data-kw="deprecated"` string. The
   -- card itself was exercised in a browser instead; what a headless run can
-  -- honestly check is that every badge goes through the one helper.
+  -- check is that every badge goes through the one helper.
   for _, name in ipairs({ "deprecated", "async", "nodiscard", "internal", "since" }) do
     ok(
       html:find('tagBadge("' .. name .. '"', 1, true),

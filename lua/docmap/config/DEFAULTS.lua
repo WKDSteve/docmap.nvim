@@ -30,7 +30,7 @@
 --- Not annotated `Docmap.Opts`: that class requires `root`, and this is
 --- deliberately a partial table. Typing it as the full class would either need
 --- a fake `root` or a `---@diagnostic disable`, and both are worse than an
---- honest partial.
+--- accurate partial.
 ---@type table<string, any>
 local DEFAULTS = {
   lua_root = "lua",

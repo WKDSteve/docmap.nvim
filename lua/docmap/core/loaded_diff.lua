@@ -7,7 +7,7 @@
 --- file, or genuinely lazy), loaded but not declared (generated, wrapped
 --- with an extra key, a typo'd export).
 ---
---- **The one honest limit that shapes everything here**, inherited
+--- **The one limit that shapes everything here**, inherited
 --- directly from `runtime-analysis.loaded`'s own: `package.loaded`
 --- reflects *this* process. Analyzing a tree that is not itself a live
 --- plugin in the session running `:DocBrowse`/`:DocMap` sees nothing

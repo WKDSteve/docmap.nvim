@@ -264,7 +264,7 @@ end
 ---`fn.internal` is authoritative where the backend filled it. An older map
 ---carries no such field, so the shape of the declared name decides: a
 ---qualified name (`M.compare`) is surface, a bare one (`node_set`) is a
----file-local helper. That guess is the honest limit of the rule — a table
+---file-local helper. That guess is the limit of the rule — a table
 ---returned from a factory (`local api = {}; function api.x() end; return api`)
 ---has qualified names too, and so does a method on a table that is never
 ---exported, so both read as surface here.

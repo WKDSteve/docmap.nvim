@@ -246,7 +246,7 @@ end
 ---**A name two siblings both declare is dropped, not arbitrated.** Real Go
 ---would not compile, so the case means the directory is not one package —
 ---`foo` beside `foo_test`, or a build-tagged variant — and there is no
----honest way to pick. Dropping matches what this module already does with
+---accurate way to pick. Dropping matches what this module already does with
 ---every other ambiguity: fewer edges beats a confident wrong one.
 ---
 ---Only the *bare* name is indexed. A Go method is stored as `Widget.Go` and

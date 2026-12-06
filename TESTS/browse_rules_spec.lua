@@ -74,7 +74,7 @@ return function(H)
     eq(results, fake_results, "load: the fake module's results, unchanged")
   end
 
-  -- Rules mode, no gate configured at all: an honest message, not an empty
+  -- Rules mode, no gate configured at all: an explicit message, not an empty
   -- list or an error -- the same posture Telemetry takes for no namespace.
   do
     local ir = fake_ir()

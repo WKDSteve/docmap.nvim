@@ -2868,7 +2868,7 @@ function uv.os_homedir()
 end
 
 ---Approximated with `os.clock()` (process CPU time) — see this file's
----header for why that is an honest, disclosed substitution rather than a
+---header for why that is an explicit, disclosed substitution rather than a
 ---silent one, and what it costs (cosmetic drift in scan-stage timing only).
 ---A whole number, as libuv's is: `lib.nvim.fs.write.atomic` formats it with `%d` into a temp name, which Lua 5.4
 ---refuses for a float with a fraction.

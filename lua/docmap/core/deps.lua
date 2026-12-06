@@ -35,7 +35,7 @@ local MODULE_CHARS = "[%w%._%-]+"
 -- the orphan check kept reporting that module as referenced by nothing.
 --
 -- `pcall(require, mod)` with a *variable* stays invisible, deliberately.
--- There is no literal to resolve, so the only honest options are no edge or a
+-- There is no literal to resolve, so the only accurate options are no edge or a
 -- guessed one; the same reasoning that drops `require("lib." .. key)` below
 -- applies here. `health.lua`'s own DEPS loop is exactly that case.
 local REQUIRE = "require%s*[%(,]?%s*['\"](" .. MODULE_CHARS .. ")['\"]"

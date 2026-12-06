@@ -11,7 +11,7 @@
 --      whose button exists and whose state validator rejects it silently
 --      falls back to Test coverage, which looks like a click that did
 --      nothing.
---   2. **The honest limits disappearing.** "No caller here" is not "unused",
+--   2. **The limits disappearing.** "No caller here" is not "unused",
 --      and `internal` is a declared fact rather than an inferred one. Both
 --      sentences are the feature as much as the table is — a surface panel
 --      that overstates what it knows is worse than no panel.
@@ -81,7 +81,7 @@ return function(H)
   end
   ok(seen >= 3, ("api panel: `api` is accepted everywhere it is checked (%d)"):format(seen))
 
-  -- 2. The honest limits are in the page, verbatim enough to notice removal.
+  -- 2. The limits are in the page, verbatim enough to notice removal.
   ok(
     html:find("No caller here does not mean unused", 1, true),
     "api panel: says what a zero in its own column does not mean"

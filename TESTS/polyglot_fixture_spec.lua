@@ -65,7 +65,7 @@ return function(H)
   -- child came first.
   eq(by_id["."].language, nil, "polyglot: the synthetic root claims no language")
 
-  -- Coverage honesty, both directions. `tools/build.ts` sits outside every
+  -- Coverage accuracy, both directions. `tools/build.ts` sits outside every
   -- source root; `NOTES.md` sits inside one and belongs to no backend.
   eq(
     ir.meta.outside and ir.meta.outside.ts,
@@ -86,7 +86,7 @@ return function(H)
   )
 
   -- Function-level facts need the ECMA parser, which CI does not install.
-  -- Asserted when it happens to be there, skipped honestly when not — the
+  -- Asserted when it happens to be there, skipped when not — the
   -- same split `lang_js_spec.lua` uses.
   local names = {}
   for _, id in ipairs(ir.order) do

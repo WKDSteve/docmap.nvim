@@ -211,7 +211,7 @@ M.keywords = {
 ---`lua.org` for `vim.split` would be a link that looks right and answers
 ---nothing. The layering stays visible instead of being either conflated or
 ---obeyed into uselessness. A host-API glossary of its own is the real
----answer if a second host ever appears; one table with an honest label is
+---answer if a second host ever appears; one table with an explicit label is
 ---the right size for one host.
 ---@type table<string, Docmap.Glossary.Entry>
 M.stdlib = {

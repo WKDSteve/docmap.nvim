@@ -104,7 +104,7 @@ return function(H)
         -- spec just required it) and lives under the `docmap.` prefix
         -- `main = "docmap"` wraps — calling its own already-defined
         -- `_reset_for_test` through the wrapped table is exactly the kind of
-        -- already-loaded call `M.setup`'s own honest-limits note describes.
+        -- already-loaded call `M.setup`'s own limits note describes.
         local inst = telemetry_self.setup({ telemetry_self_namespace = ns })
         ok(inst ~= nil, "setup (e2e): a real instance")
 

@@ -299,7 +299,7 @@ end
 ---than tripling that part of the payload.
 ---
 ---A backend with no `extensions` or no `glossary` contributes nothing. That
----is the honest degradation: no decoration at all, rather than another
+---is the correct degradation: no decoration at all, rather than another
 ---language's keywords explaining a word that means something else here.
 ---@return table<string, Docmap.Glossary>
 function M.glossaries()

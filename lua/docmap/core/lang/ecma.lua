@@ -14,7 +14,7 @@
 --- `export` or `export default`. Not covered, and not silently guessed at:
 --- class methods, object-literal methods, `module.exports = {...}` (the
 --- CommonJS export-object idiom), and generator/IIFE forms. A file using
---- only those contributes no functions, the same honest degradation
+--- only those contributes no functions, the same accurate degradation
 --- `functions.lua` gives a Lua file it cannot parse a def out of.
 ---
 --- Imports: ESM `import ... from "..."` (default, named, namespace) and
@@ -49,7 +49,7 @@
 --- `extract_requires` below does not yet record which names an import
 --- bound — a real, separate task, not a small extension of this one. A
 --- member-expression call (`obj.method()`) is captured too, but matches no
---- resolver branch and is silently dropped, the same honest degradation an
+--- resolver branch and is silently dropped, the same accurate degradation an
 --- unknown Lua receiver already gets.
 ---
 --- Symbols (`extract_symbols`) are real too: module-scope `const`/`let`/`var`
@@ -156,7 +156,7 @@ end
 ---Deliberately narrow: `@param`/`@returns`/`@return`/`@deprecated`/
 ---`@internal`/`@private` only. `@see`/`@overload`/`@todo`/`@bug`/`@test`/
 ---`@example`/`@since`/`@generic` are real JSDoc-adjacent conventions with
----no parser here yet — left empty/nil/false, the same honest gap
+---no parser here yet — left empty/nil/false, the same accurate gap
 ---`core/plugins.lua` leaves `dependencies` at `{}` for a spec it cannot
 ---read, not a silent wrong answer.
 ---@param text string Raw comment text, including `/**`/`*/`.
@@ -577,7 +577,7 @@ end, { size = 8 })
 ---head is neither — the shape a class instance's `obj.method()` is, with
 ---no owning-scope model behind it yet (see this file's own header) —
 ---simply matches nothing in `calls.lua`'s resolver and is silently
----dropped, the same honest degradation an unknown Lua receiver already
+---dropped, the same accurate degradation an unknown Lua receiver already
 ---gets there.
 ---@param root TSNode
 ---@param src string
@@ -743,7 +743,7 @@ end
 ---`module.exports = someIdentifier` and a spread of another object are not
 ---followed, for the reason `deps.lua` gives about computed requires: tracing
 ---an identifier back to its assignment is a guess, and a guessed map is
----worse than an honest gap. Shapes verified against a real parse:
+---worse than an explicit gap. Shapes verified against a real parse:
 ---`expression_statement` → `assignment_expression`, left a `member_expression`
 ---spelling `module.exports`, right an `object` holding `method_definition`
 ---(shorthand) and `pair` nodes whose value is a `function_expression` or an

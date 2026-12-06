@@ -76,7 +76,7 @@ return function(H)
       ok(entries[1].kind == "endpoint", 'endpoints mode: entry kind is "endpoint"')
     end
 
-    -- An empty tree gets an honest message, not a silently empty list.
+    -- An empty tree gets an explicit message, not a silently empty list.
     do
       local ir = { order = { "a" }, nodes = { a = { id = "a", endpoints = {} } } }
       local entries = view.entries(ir, { mode = "endpoints" })

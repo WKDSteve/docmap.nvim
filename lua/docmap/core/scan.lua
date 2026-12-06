@@ -39,7 +39,7 @@ M.MAX_LINKED_DIRS = 10000
 ---*which* engine it is looking at. A rolling release has no version number
 ---to give -- the tag is literally `standalone-latest` -- and the schema is
 ---the thing that actually decides whether two artifacts are comparable, so
----it is the honest answer to that question rather than a semver nobody
+---it is the correct answer to that question rather than a semver nobody
 ---bumps.
 M.SCHEMA = 6
 
@@ -836,7 +836,7 @@ function M.scan(opts)
     -- Several roots need something above them, because `ir.root` is one id
     -- and every consumer reads it as one: the tree view renders from it, the
     -- hierarchy centres on it, `check.lua` exempts it. Giving them a real
-    -- parent is cheaper and more honest than teaching a dozen consumers that
+    -- parent is cheaper and more accurate than teaching a dozen consumers that
     -- "the root" is sometimes a list -- and the parent is not invented, it
     -- is the repository directory these subtrees actually sit in.
     root_id = "."
@@ -1024,7 +1024,7 @@ function M.scan(opts)
       title = opts.title or (#sources == 1 and sources[1] or index[root_id].name),
       -- Stays a string, always: nothing reads it, and a field that is
       -- sometimes a string and sometimes a list is worse than one that is
-      -- always the honest single answer -- with several roots the scan
+      -- always the correct single answer -- with several roots the scan
       -- really did start at the repository directory.
       source = #sources == 1 and sources[1] or root_id,
       -- Emitted only when there is more than one, so a single-root map is

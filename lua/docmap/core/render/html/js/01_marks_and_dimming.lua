@@ -298,7 +298,7 @@ return [[
   }
 
   // Paints mark state onto whatever is currently in the DOM, and keeps the
-  // toolbar counter honest. Called after every redraw rather than having each
+  // toolbar counter accurate. Called after every redraw rather than having each
   // renderer remember to emit an `on` class — one place to be right.
   function syncMarks(){
     document.querySelectorAll("[data-mark]").forEach(function(el){
@@ -957,7 +957,7 @@ return [[
   // (`lang_registry.glossaries()` keys on `backend.extensions`), so this
   // table stays a list of spelling differences rather than a second language
   // registry that drifts from the first. An info string with no entry and no
-  // matching extension gets no decoration at all, which is the same honest
+  // matching extension gets no decoration at all, which is the same accurate
   // degradation `snipBodyHTML` already applies to a backend that ships no
   // glossary.
   var FENCE_EXT = {

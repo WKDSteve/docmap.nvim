@@ -84,7 +84,7 @@ local function answer(ctx, ref, out_dir, dproc, sproc)
   end
 
   -- The parent artifact is a convenience, not a requirement: without it the
-  -- `-` side simply contributes nothing, which is the honest result for a
+  -- `-` side simply contributes nothing, which is the correct result for a
   -- revision that predates the map. So a failure here is a notice, not an
   -- abort.
   local before

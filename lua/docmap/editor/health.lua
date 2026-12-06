@@ -327,7 +327,7 @@ function M.check()
   -- What this plugin puts in the user's editor beyond the commands.
   --
   -- "Does this plugin install anything global?" is a fair question to be able
-  -- to answer without grepping, and for an autocommand the honest answer is
+  -- to answer without grepping, and for an autocommand the correct answer is
   -- not derivable at runtime: `nvim_get_autocmds` shows what happens to be
   -- installed *now*, which for four autocmds created lazily by four different
   -- lifecycles is almost never the full set. So this reads the manifest in
@@ -500,7 +500,7 @@ function M.check()
   --
   -- `coverage.resolve` treats a missing `tests_dir` as "nothing is tested" by
   -- design — every function is simply left `tested = false`, which is the
-  -- honest result for a tree with no tests. But it is indistinguishable from
+  -- accurate result for a tree with no tests. But it is indistinguishable from
   -- a tree whose tests are somewhere else: the Analysis tab then reports 0%
   -- test coverage for the whole map, and that reads as a badly tested
   -- repository rather than as a wrong path. Nothing else on the page says

@@ -67,7 +67,7 @@
 --- subject of the sentence, not a pointer", and inventing one (a magic
 --- comment, an ignore directive) would be asking every reader to learn a
 --- convention so that a checker can stay quiet. This is known to bite
---- release notes and migration guides; the honest workaround is to write
+--- release notes and migration guides; the correct workaround is to write
 --- about a removed name without putting it in backticks. Found the moment
 --- this shipped: the feature log entry for this feature
 --- tripped it, quoting the very reference the check had just caught.

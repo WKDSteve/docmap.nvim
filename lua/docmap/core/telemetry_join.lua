@@ -12,7 +12,7 @@
 --- telemetry")` — absent entirely, or telemetry simply never enabled for this
 --- namespace, is not an error; every caller of `M.load` must treat `nil` as
 --- "no data", never as evidence of anything. Stated plainly in the design
---- doc's own Honest Limits section: absence of runtime data is not evidence
+--- doc's own Limits section: absence of runtime data is not evidence
 --- of death.
 ---
 --- **Key-matching is "record it, don't guess it".** A telemetry key is

@@ -161,7 +161,7 @@ end
 ---
 ---`nil` when there are several: that is a real answer, not a shortfall.
 ---A tool that takes one directory — LuaLS, a `@module` prefix, a watcher
----root — has no honest way to pick among three, and picking the first
+---root — has no accurate way to pick among three, and picking the first
 ---silently would make it right about a third of the tree and wrong about the
 ---rest. Every caller here handles the `nil` by widening (watch the
 ---repository root) or by declining (no single prefix), which is what they
@@ -213,7 +213,7 @@ end
 ---breaks the map, which is the worse trade.
 ---
 ---`{"."}` when nothing answers: the repository root, which always exists.
----An honest empty map for a tree this tool cannot read beats an assertion
+---An explicit empty map for a tree this tool cannot read beats an assertion
 ---naming a directory the user never had — and `scan.lua`'s `VENDOR_DIRS`
 ---is what keeps that fallback from walking into `node_modules`.
 ---**`languages` is asked here too, not only during the walk.** Detection is

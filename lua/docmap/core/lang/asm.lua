@@ -124,7 +124,7 @@ M.block_comments = { { "/*", "*/" } }
 ---No glossary. An assembly keyword glossary is an instruction-set
 ---transcription, and there are three instruction sets in scope here that
 ---disagree — `mov` alone means the opposite operand order in GAS and NASM.
----`Docmap.LangBackend.glossary` calls the absent case the honest
+---`Docmap.LangBackend.glossary` calls the absent case the correct
 ---degradation for exactly this shape of problem: no decoration at all,
 ---rather than one architecture's meaning shown over another's code.
 M.glossary = nil

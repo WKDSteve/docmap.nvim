@@ -125,7 +125,7 @@ function M.resolve(word, gl)
     end
     -- A colon call whose method the namespace does not have is not a
     -- keyword either; the receiver is a name this glossary knows nothing
-    -- about, so there is nothing honest left to say.
+    -- about, so there is nothing accurate left to say.
     local _ = receiver
     return nil
   end

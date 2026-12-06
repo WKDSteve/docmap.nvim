@@ -71,7 +71,7 @@ function M.run(ctx)
       filename = ctx.cfg.root .. "/" .. (r.source or ""),
       -- Line 1, like `churn`: the join is per function name, and the IR
       -- carries a line only for functions it parsed a signature for. Pointing
-      -- at the file is honest; pointing at a guessed line is not.
+      -- at the file is accurate; pointing at a guessed line is not.
       lnum = 1,
       text = ("%s%s · %d calls, %d this week (yours) · no spec names it"):format(
         (r.module or r.id) .. "." .. r.fn,

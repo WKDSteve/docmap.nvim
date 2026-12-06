@@ -1,6 +1,6 @@
 -- TESTS/consumer_require_spec.lua — check.lua's `consumer-require-missing`
 --
--- The check half of IDEAS.md §1.7, and the only half that can honestly be a
+-- The check half of IDEAS.md §1.7, and the only half that can be a
 -- check: "nobody requires this module" is a floor, not a fact, so it stays a
 -- report. "A consumer requires something I do not have" is a positive claim
 -- about data that exists in writing.

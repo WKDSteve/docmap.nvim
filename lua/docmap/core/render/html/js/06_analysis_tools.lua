@@ -497,7 +497,7 @@ return [[
     // count says how much was excluded, and the sentence after it says what
     // being excluded depended on. A tree with two marked functions out of
     // 776 -- this repository, measured -- is nearer to the zero case than to
-    // a curated surface, and no cut-off would have said so honestly.
+    // a curated surface, and no cut-off would have said so.
     var caveat = ' ' + rich(marked === 0 ? t("page.an.api.marked.none") : t("page.an.api.marked", { count: marked })) +
       ' ' + rich(t("page.an.api.internal"));
     parts.push('<p class="nsub">' + esc(t("page.an.api.sub", { count: totalRows, documented: documented,

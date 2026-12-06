@@ -198,7 +198,7 @@ return function(H)
     end
   end
 
-  -- Traffic mode, no repository resolved at all: an honest message, not an
+  -- Traffic mode, no repository resolved at all: an explicit message, not an
   -- empty list or an error -- the same posture Rules takes for no gate.
   do
     local ir = fake_ir()

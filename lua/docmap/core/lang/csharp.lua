@@ -46,7 +46,7 @@
 --- names a *namespace*, not a file — unlike Java's `import a.b.C`, which
 --- names a class and therefore a compilation unit. So a `using` recorded here
 --- almost never resolves to a node in the scanned tree, and the Deps view of
---- a C# project is mostly external edges. That is the honest reading: the
+--- a C# project is mostly external edges. That is the correct reading: the
 --- edge C# actually has at file level is a type reference, which needs the
 --- resolution pass this pipeline does not run. Recorded as written, the same
 --- way C records `#include <stdio.h>`.

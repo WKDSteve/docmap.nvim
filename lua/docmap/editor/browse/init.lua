@@ -1697,7 +1697,7 @@ end
 ---Exported deliberately narrowly: a copy of the specs, not `KEYS` itself, so a
 ---caller cannot mutate the defaults every later browser will be built from.
 ---`run` travels with each entry because it is what distinguishes a bound key
----from a documented-but-native one (`j`/`k`), which any honest description has
+---from a documented-but-native one (`j`/`k`), which any accurate description has
 ---to state — but calling it from outside a live browser is not supported and
 ---will fail on the state it expects.
 ---

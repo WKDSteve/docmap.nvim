@@ -54,7 +54,7 @@ end
 ---`undocumented-param` and `param-name-mismatch` each check one half of.
 ---
 ---Vacuously true for a language with no per-parameter convention, which is
----the honest answer rather than a lenient one: there is no set of parameter
+---the correct answer rather than a lenient one: there is no set of parameter
 ---documentation this function could have written that would satisfy a rule
 ---its language does not have.
 ---@param fn Docmap.FunctionInfo
@@ -187,7 +187,7 @@ end
 ---
 ---`judges_params` says which of the two the row is, so a caller can render
 ---the difference rather than hiding it. Keeping them separate costs a field
----and answers both questions honestly; collapsing them would answer neither.
+---and answers both questions; collapsing them would answer neither.
 ---@param ir Docmap.IR
 ---@return { language: string, documented: integer, summarised: integer, total: integer, judges_params: boolean }[] # Largest first, ties by name, so the order is deterministic across runs.
 function M.by_language(ir)

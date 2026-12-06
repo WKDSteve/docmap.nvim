@@ -93,7 +93,7 @@ M.REFERENCE = {
 ---
 ---**Recognised, not merely valid.** LuaCATS has more tags than this; what is
 ---here is what some part of this pipeline actually does something with, which
----is the only list that can be honest about what the map shows. `@raises`,
+---is the only list that can be accurate about what the map shows. `@raises`,
 ---`@stability` and the rest of `annotation_tags.md`'s "not implemented"
 ---section are absent for that reason and belong here the day they are read.
 ---@type Docmap.Tags.Entry[]

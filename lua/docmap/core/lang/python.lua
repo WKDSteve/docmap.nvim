@@ -725,7 +725,7 @@ end
 ---`./x` and `from ..pkg import y` really is `../pkg`, which is the
 ---vocabulary `deps.resolve_relative` already speaks. An absolute import is
 ---still recorded with its bindings: `core/calls.lua` turns a call through it
----into a `calls_external` entry, which is the honest answer for `os.path`.
+---into a `calls_external` entry, which is the correct answer for `os.path`.
 ---@param node TSNode
 ---@param src string
 ---

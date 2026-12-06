@@ -259,7 +259,7 @@ return function(H)
       eq(by_key["a#unmatched_key"], nil, "by_key: an unresolved telemetry key is not a row at all")
     end
 
-    -- Telemetry mode, no namespace configured at all: an honest message, not
+    -- Telemetry mode, no namespace configured at all: an explicit message, not
     -- an empty list or an error.
     do
       local ir = fake_ir()
@@ -270,7 +270,7 @@ return function(H)
 
     -- Telemetry mode with a namespace nothing was ever recorded for — the
     -- ordinary case for most trees, most of the time, and it must render as
-    -- "no data" rather than a graveyard of ✕ badges — the Honest Limits rule
+    -- "no data" rather than a graveyard of ✕ badges — the Limits rule
     -- this whole join is built around.
     do
       local ir = fake_ir()

@@ -98,7 +98,7 @@ local NOT_SOURCE = { ["@types"] = true, spec = true, tests = true }
 ---
 ---Neovim plugins almost always have the `lua/<plugin>` shape, and scanning
 ---`lua` itself instead would put a meaningless extra root node above every
----real module. Several candidates, or none, and `lua` is the honest answer
+---real module. Several candidates, or none, and `lua` is the correct answer
 ---rather than picking one arbitrarily.
 ---@param root string
 ---@return string?

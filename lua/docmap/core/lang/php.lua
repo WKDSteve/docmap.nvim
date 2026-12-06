@@ -536,7 +536,7 @@ function M.scan_file(path)
   ---A `require`/`include` target, made relative-resolvable.
   ---
   ---Only a literal path is recorded. `require $class . '.php'` is a
-  ---computed target and there is nothing honest to write down for it — the
+  ---computed target and there is nothing accurate to write down for it — the
   ---same position `deps.lua` takes on a `require` with no literal in it.
   ---`__DIR__ . '/x.php'` is the idiomatic form and its literal half is what
   ---matters, so the concatenation is read through.

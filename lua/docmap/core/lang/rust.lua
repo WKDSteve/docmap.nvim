@@ -6,7 +6,7 @@
 --- here the way C++ and Python answered their own owning-scope problems:
 --- **by qualifying the name**, not by changing the IR. A function inside an
 --- inline module is recorded as `x::helper`, an inherent method as
---- `Widget::new`, a trait method as `Doer::go`. That is honest, it costs
+--- `Widget::new`, a trait method as `Doer::go`. That is accurate, it costs
 --- nothing, and it is what a reader searching for the name would type.
 ---
 --- It is not the *full* answer, and the difference is worth stating: the IR
@@ -138,7 +138,7 @@ function M.detect_source(root)
     return "src"
   end
   -- A Cargo workspace: no `src/` at the root, one per member. The root is
-  -- the honest answer there — the map should hold every member, and naming
+  -- the correct answer there — the map should hold every member, and naming
   -- one of them would silently drop the rest.
   for _, entry in ipairs(safe_fs.entries(root, root)) do
     local name, kind = entry.name, entry.type

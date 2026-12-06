@@ -49,7 +49,7 @@
 --- built-in shapes. That is the common case by construction (a thin wrapper
 --- around `vim.keymap.set` keeps its argument order; the config measured
 --- above does exactly this via `vim.g.__map_helper`), and a wrapper that
---- reorders its arguments is honestly out of scope rather than quietly
+--- reorders its arguments is out of scope rather than quietly
 --- mis-parsed.
 ---
 --- **Not followed:** `local map = require(...)` / `vim.g.__map_helper` is

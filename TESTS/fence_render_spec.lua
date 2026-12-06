@@ -2,7 +2,7 @@
 --
 -- The sibling `prose_render_spec.lua` opens by stating what it cannot do:
 -- `prose()` runs in the browser, so "no Lua spec can see a `<code>` element",
--- and it settles for asserting the *routing* instead. That was the honest
+-- and it settles for asserting the *routing* instead. That was the correct
 -- answer for what it could reach. This file goes the other way, because it
 -- can: the artifact's JavaScript is plain text in `html.lua`, `node` is a
 -- normal thing to have, and the fence renderer is a pure string-to-string

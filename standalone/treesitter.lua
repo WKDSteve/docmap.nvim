@@ -5,7 +5,7 @@
 --- `vim_shim.lua` ships an *inert* treesitter stub: queries parse into
 --- something that yields nothing, so every check and renderer that does not
 --- need per-function facts still runs under plain `lua`, and everything that
---- does honestly reports absence. That was the parser-less MVP's boundary.
+--- does reports absence. That was the parser-less MVP's boundary.
 --- This module is what removes it — the same `core/*.lua` files, unmodified,
 --- running against a real parser with no Neovim in the process.
 ---
@@ -60,7 +60,7 @@
 ---     byte, and taking whole lines instead would put the code back in.
 ---
 --- The last two were added **after a release build failed on them**, which is
---- the honest note to leave: the `standalone` gate skips on any machine
+--- the correct note to leave: the `standalone` gate skips on any machine
 --- without PUC Lua on `PATH`, so this whole file is one where local green
 --- means less than it looks.
 ---

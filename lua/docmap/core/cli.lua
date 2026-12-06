@@ -288,7 +288,7 @@ end
 ---retrieval `:DocMap diff` uses, so a CI job needs the base revision fetched
 ---and nothing generated for it. The new side is a fresh scan, not the
 ---committed map: the gate judges the code, and `--check` is what keeps the
----committed map honest. Exit `0` for no breaking change, `1` for at least one,
+---committed map accurate. Exit `0` for no breaking change, `1` for at least one,
 ---`2` when there is no verdict: `<ref>` unknown, the map absent there or not a
 ---readable artifact, or an `out_dir` that is not a plain relative path.
 ---@param opts Docmap.Opts

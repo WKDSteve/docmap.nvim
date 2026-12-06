@@ -85,7 +85,7 @@ return function(H)
   end
 
   -- entries: nil rows (runtime-analysis.nvim not installed at all) render
-  -- an honest "no data" message, not a silently empty list. Forced by
+  -- an explicit "no data" message, not a silently empty list. Forced by
   -- monkey-patching `docmap.core.loaded_diff` itself -- the same
   -- technique browse_endpoints_spec.lua uses on `runtime-analysis.history`
   -- -- since a real checkout of runtime-analysis.nvim is genuinely present
@@ -179,7 +179,7 @@ return function(H)
     package.loaded["__browse_loaded_spec_fixture2"] = nil
   end
 
-  -- No discrepancies at all: an honest, distinct message from "no data".
+  -- No discrepancies at all: an explicit, distinct message from "no data".
   if ok_ra then
     package.loaded["__browse_loaded_spec_clean"] = {
       make = function() end,

@@ -93,7 +93,7 @@ return function(H)
     eq(q.basis, nil, "quicks artifact: no basis in module_map.json")
     eq(q.detail, nil, "quicks artifact: no detail in module_map.json")
 
-    -- The half that makes the other half honest.
+    -- The half that makes the other half accurate.
     ok(q.id ~= nil, "quicks artifact: the verdict is still identifiable")
     ok(q.value ~= nil, "quicks artifact: the measured number survives")
     ok(q.polarity ~= nil, "quicks artifact: and which side of the threshold it fell on")

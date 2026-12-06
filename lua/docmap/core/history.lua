@@ -21,7 +21,7 @@
 --- resolved against `ir_before` and the new side against `ir_after`, and the
 --- results are merged. Both are optional — a first commit has no parent, and
 --- an artifact that predates function scanning has no functions to resolve
---- against (see "Honest degradation" below).
+--- against (see "Accurate degradation" below).
 ---
 --- Getting those IRs is cheap and needs no extra generation step, because
 --- the artifact is committed: `git show <ref>:docs/map/module_map.json` is
@@ -35,7 +35,7 @@
 --- to answer where behaviour radiates. `docmap.check`'s documentation drift
 --- findings already cover the other half.
 ---
---- ## Honest degradation
+--- ## Accurate degradation
 ---
 --- Three cases produce a changed file with no function attribution, and all
 --- three are legitimate rather than errors: the path is not a scanned node

@@ -32,7 +32,7 @@
 --- module is a *build target*, not a file or a directory. There is no
 --- import-by-path at all — `import Foundation` names a module somebody else
 --- built — so nothing in a Swift file names another Swift file, and the only
---- honest module name is where the file sits.
+--- accurate module name is where the file sits.
 
 local M = {}
 

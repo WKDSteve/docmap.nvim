@@ -28,7 +28,7 @@
 --- What this deliberately does not do is *join* the two. `util.h`'s `add`
 --- and `util.c`'s `add` are two entries on two nodes, and the map shows the
 --- include edge between them. Joining them needs the edge kind Phase 5
---- describes; this is the honest version that fits today's schema, not a
+--- describes; this is the correct version that fits today's schema, not a
 --- substitute for it.
 ---
 --- **There is no module system**, which Phase 5 also called the hardest fit.

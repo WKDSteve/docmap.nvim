@@ -10,7 +10,7 @@
 --
 -- **Both artifacts are written here rather than scanned**, because a tag
 -- file *is* a committed `module_map.json` — the check's whole input is
--- another project's artifact, so a fixture that writes one is the honest
+-- another project's artifact, so a fixture that writes one is the correct
 -- shape rather than a stand-in for a real repository.
 --
 -- Measured before this existed: 18 external requires under `lib` from

@@ -96,7 +96,7 @@ return function(H)
   ---Install a fake `runtime-analysis.loaded` for the duration of `fn`.
   ---The same technique browse_loaded_spec.lua and browse_endpoints_spec.lua
   ---already use for this dependency: it is optional by design, so the probe
-  ---goes through `package.loaded` and a stub is the honest way to exercise
+  ---goes through `package.loaded` and a stub is the correct way to exercise
   ---both branches without requiring it to be installed.
   ---@param stub table|nil
   ---@param fn fun()

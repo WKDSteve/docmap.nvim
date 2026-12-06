@@ -35,7 +35,7 @@ return function(H)
     eq(n + 1, snippet.MAX_LINES, "snippet.extract: ... and keeps every one of them")
   end
 
-  -- Over the cap: truncated, with an honest count of what was cut — the
+  -- Over the cap: truncated, with an explicit count of what was cut — the
   -- same "N more, not carried into the artifact" shape docs.lua already
   -- uses for an overflowing reference list.
   do

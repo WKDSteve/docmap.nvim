@@ -659,7 +659,7 @@ function M.scan_file(path)
   local plugins = require("docmap.core.plugins").extract(root, src)
   -- Call-based route registrations (`core/endpoints.lua`) are an
   -- Express/Fastify/Koa-shaped JS/TS convention with no Lua equivalent —
-  -- always empty here, the same honest `{}` `plugins` above would be for a
+  -- always empty here, the same accurate `{}` `plugins` above would be for a
   -- file that declares no lazy.nvim spec, not a placeholder pretending to
   -- be resolved.
   local endpoints = {}

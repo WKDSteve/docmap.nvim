@@ -185,7 +185,7 @@ return [[
   // `hboxes` keys are not all node ids — `boxSpec` resolves four kinds: a
   // node id, an `ext:<module>` box for something outside this map, a class
   // name (Types/Inheritance), and an `fnKey` (Calls). Only two of the four
-  // can answer, and the other two are answered honestly rather than guessed:
+  // can answer, and the other two are answered rather than guessed:
   //
   //   * `ext:` is by definition not part of this map, so it has no language
   //     *here*, whatever it is written in.

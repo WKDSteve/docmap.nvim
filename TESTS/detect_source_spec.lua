@@ -89,7 +89,7 @@ return function(H)
     "detect_source: node_modules is not evidence of this project's own language"
   )
 
-  -- Nothing recognised: the root, which always exists. An honest empty map
+  -- Nothing recognised: the root, which always exists. An explicit empty map
   -- rather than an assertion naming a directory the user never had.
   eq(
     detected(tree("python", { "app/main.py", "README.md" })),

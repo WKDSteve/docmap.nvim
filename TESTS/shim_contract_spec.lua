@@ -229,7 +229,7 @@ return function(H)
   -- one exact shape, and `start`/`end_` are two of them because a release
   -- build failed on them.
   --
-  -- `ts_binding` is a declaration, and the honest label for it is *read off
+  -- `ts_binding` is a declaration, and the correct label for it is *read off
   -- the real binding once*, not *checked here* — enumerating it needs the
   -- `lua_tree_sitter` rock, which this spec does not require on purpose.
   -- ---------------------------------------------------------------------

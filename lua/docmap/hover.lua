@@ -168,7 +168,7 @@ end
 --- 1.11 ms after, paid once per directory; a cached hit ask went from 17 us
 --- to 68 us.
 ---
---- **What a cached miss costs in honesty.** The answer goes stale if a map
+--- **What a cached miss costs in accuracy.** The answer goes stale if a map
 --- *appears* where there was none — generated during the session, a branch
 --- checked out that carries one, or a project installed that states a
 --- different `out_dir`. It is a snapshot artifact that nothing regenerates on

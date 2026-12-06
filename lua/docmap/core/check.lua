@@ -1472,7 +1472,7 @@ end
 ---second attempt this check would fire on the most common shape of example
 ---there is, which is the definition of a check nobody keeps.
 ---
----**Honest about its evidence.** No tree in this ecosystem uses `@example` —
+---**Accurate about its evidence.** No tree in this ecosystem uses `@example` —
 ---measured before writing it: zero blocks in this repository, and none in
 ---the thirty-odd sibling plugins. So the false-positive question is settled
 ---against fixtures and reasoning, not against real usage, and this check has
@@ -1514,7 +1514,7 @@ end
 ---library does not have.
 ---
 ---The check half of the endpoint-coverage idea, and the *only* half
----that can honestly be a check.
+---that can be a check.
 ---
 ---## Why the obvious one was not built
 ---

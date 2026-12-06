@@ -112,7 +112,7 @@ end
 ---A full fix needs `bucket()` widened, plus `RUNTIME_ANALYSIS_NVIM_DIR` set
 ---for the *build's* manifest-measuring step, not just at run time — left
 ---for a following change rather than guessed at here. Until then this
----degrades exactly the way an absent checkout always has: honestly, with a
+---degrades exactly the way an absent checkout always has: openly, with a
 ---stated reason, never a wrong answer.
 ---
 ---`ensure()` above is the wrong shape for this regardless — `lib.nvim`/

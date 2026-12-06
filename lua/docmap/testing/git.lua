@@ -1,7 +1,7 @@
 ---@module 'docmap.testing.git'
 --- The few read-only git questions the testing provider asks, behind one
 --- runner so a missing git, a non-repository and a failed command all collapse
---- into the same honest answer: `nil`, "I do not know".
+--- into the same accurate answer: `nil`, "I do not know".
 ---
 --- Argument vectors only (no shell), and every revision or path that came from
 --- a caller is placed after `--` or validated first, so a hostile `since`

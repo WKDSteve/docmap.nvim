@@ -15,7 +15,7 @@
 --- = false` turns it off — the same `~= false` opt-out shape
 --- `opts.which_key` already uses in `editor/browse/init.lua`.
 ---
---- **Honest limit, inherited from `runtime-analysis.telemetry.auto()`
+--- **Limit, inherited from `runtime-analysis.telemetry.auto()`
 --- itself.** Only modules already in `package.loaded["docmap.*"]`
 --- at the moment this runs are wrapped — `M.setup` is called from the end
 --- of `usrcmds.setup()`, after that function's own `config`/`registry`/

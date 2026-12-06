@@ -39,7 +39,7 @@ end
 ---shrugged**, which is the whole defect this list exists for: on a machine
 ---without PUC Lua the `standalone` gate prints *skipped* and green still
 ---read as five-for-five. Three real defects reached a release behind that
----sentence, so the count is now honest about what actually ran.
+---sentence, so the count is now accurate about what actually ran.
 ---@type string[]
 local skipped = {}
 
@@ -501,7 +501,7 @@ function GATES.standalone()
   end
   if not rules_dir then
     -- On a developer's machine a missing sibling checkout is the normal state
-    -- and skipping is honest. In CI the checkout is a step of the job, so its
+    -- and skipping is accurate. In CI the checkout is a step of the job, so its
     -- absence is the job being wrong, and a skip there would be the silent
     -- green this whole gate exists to prevent. (rules.nvim is public, so the
     -- job checks it out with the default token; no opt-out remains.)

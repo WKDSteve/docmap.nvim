@@ -24,7 +24,7 @@
 --- than an empty string, so a check added without a catalog entry looks
 --- obviously unfinished instead of silently producing a blank row. The spec
 --- fails on it too — that is the gate — but the runtime behaviour still has
---- to be honest, because a catalog is exactly the kind of table that gains
+--- to be accurate, because a catalog is exactly the kind of table that gains
 --- an entry later than the code it describes.
 ---
 --- **`message` still wins when present**, and that is not a transition

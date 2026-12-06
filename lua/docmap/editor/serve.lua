@@ -360,7 +360,7 @@ function M.start(cfg)
 
   -- `opts.serve_port` overrides the OS-assigned port for the one case the default cannot serve: a URL that has
   -- to survive a restart, because it is bookmarked or written into another tool's configuration. A fixed port can
-  -- be taken, and then the bind fails and says so -- which is the honest outcome, and better than silently landing
+  -- be taken, and then the bind fails and says so -- which is the correct outcome, and better than silently landing
   -- somewhere else than the URL the reader already saved.
   local port_wanted = tonumber(cfg and cfg.serve_port) or 0
   if port_wanted < 0 or port_wanted > 65535 or port_wanted % 1 ~= 0 then

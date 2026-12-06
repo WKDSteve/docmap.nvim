@@ -107,7 +107,7 @@ return function(H)
   -- A name two files of one directory declare is dropped rather than
   -- arbitrated. `shared` is in helper.go (package widgets) and again in
   -- widget_test.go (package widgets_test) — which real Go compiles, and
-  -- which means the directory is not one scope. There is no honest pick, and
+  -- which means the directory is not one scope. There is no accurate pick, and
   -- a confident wrong edge is the failure `calls_heuristic` stays opt-in for.
   eq(
     calls["./widget.go#Shaky"],

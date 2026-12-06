@@ -405,7 +405,7 @@ function M.setup(opts)
   -- Self-instrumentation: on by default, `opts.telemetry = false` to opt
   -- out, a no-op without runtime-analysis.nvim installed — see
   -- `docmap.core.telemetry_self`'s own doc-comment for the full
-  -- reasoning and its honest limits. After `registry`/`config` above have
+  -- reasoning and its limits. After `registry`/`config` above have
   -- already required their own dependencies, so this catches more of the
   -- tree than calling it first would.
   require("docmap.core.telemetry_self").setup(setup_cfg)

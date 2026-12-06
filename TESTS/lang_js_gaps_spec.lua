@@ -92,7 +92,7 @@ return function(H)
 
   -- Only the direct form. Following an identifier back to its assignment is
   -- the kind of guess `deps.lua` already refuses to make about computed
-  -- requires, and a guessed map is worse than an honest gap.
+  -- requires, and a guessed map is worse than an explicit gap.
   do
     local fns = functions_of(table.concat({
       "const api = { read(p) { return p; } };",
