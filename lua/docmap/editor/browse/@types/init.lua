@@ -95,6 +95,7 @@
 ---@field pin Docmap.Browse.Pin? The pin behind a Trail row. Its presence is what makes `<CR>` restore a whole view (mode and axes) rather than just re-center — see `browse.enter`.
 ---@field pin_index integer? 1-based position in the trail, for `d`.
 ---@field detail string? One-line hint shown when the row has no richer detail.
+---@field detail_lines string[]? For a `kind="message"` row: what the detail pane shows instead of the centered node (a message too long for the list column, such as why a traffic digest was refused).
 ---@field telemetry_row Docmap.TelemetryJoin.Row? The join row behind a `kind="telemetry"` entry — `nil` for a function `runtime-analysis.telemetry` has no data for, distinct from a row with `calls = 0`.
 ---@field spec Docmap.EndpointSpec? The route behind a `kind="endpoint"` entry -- what the row renders (method, path, handler) and what `gs` sends. Carried on the entry so neither the detail pane nor the send path has to find the node again.
 ---@field endpoint_sends RA.History.Entry[]? The static x runtime join behind a `kind="endpoint"` entry with `runtime-analysis.nvim` — `nil` when no history data exists for this project at all, an empty list when history exists but never matched this route.

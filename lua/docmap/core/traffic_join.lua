@@ -62,6 +62,82 @@ function M.repo(opts)
   return nil
 end
 
+---Text from the file as one line of plain text: control characters (a line break would end a buffer line, an
+---escape would reach the terminal) become spaces, and it is cut at 200 characters. Not a string: nil.
+---@param v any
+---@return string?
+local function one_line(v)
+  if type(v) ~= "string" then
+    return nil
+  end
+  local s = v:gsub("%c", " ")
+  if #s > 200 then
+    s = s:sub(1, 200)
+  end
+  return s
+end
+
+---A count from the file: a finite number >= 0, else 0.
+---@param v any
+---@return integer
+local function count(v)
+  if type(v) ~= "number" or v ~= v or v < 0 or v == math.huge then
+    return 0
+  end
+  return math.floor(v)
+end
+
+---The digest as the views show it, whatever the file held: every text one line, every count a number, the windows
+---d7/d30/d90 of views and clones always there, referrers and pages without the entries that have no name. The file
+---is data written by another program (or by hand): the list and the detail must not break on a field of it.
+---@param d table a decoded digest (schema and repo already checked)
+---@return GHStats.Digest
+function M.normalize(d)
+  local out = {
+    schema = d.schema,
+    repo = d.repo,
+    generated = one_line(d.generated),
+    fetched = one_line(d.fetched),
+    referrers = {},
+    paths = {},
+    daily = type(d.daily) == "table" and d.daily or {},
+  }
+  if type(d.span) == "table" then
+    out.span = { from = one_line(d.span.from) or "?", to = one_line(d.span.to) or "?" }
+  end
+  for _, metric in ipairs({ "views", "clones" }) do
+    local m = type(d[metric]) == "table" and d[metric] or {}
+    local o = {}
+    for _, window in ipairs({ "d7", "d30", "d90" }) do
+      local w = type(m[window]) == "table" and m[window] or {}
+      o[window] = { count = count(w.count), uniques = count(w.uniques) }
+    end
+    if type(m.trend) == "number" and m.trend == m.trend and math.abs(m.trend) ~= math.huge then
+      o.trend = m.trend
+    end
+    out[metric] = o
+  end
+  for _, r in ipairs(type(d.referrers) == "table" and d.referrers or {}) do
+    local name = type(r) == "table" and one_line(r.referrer)
+    if name then
+      out.referrers[#out.referrers + 1] =
+        { referrer = name, count = count(r.count), uniques = count(r.uniques) }
+    end
+  end
+  for _, p in ipairs(type(d.paths) == "table" and d.paths or {}) do
+    local path = type(p) == "table" and one_line(p.path)
+    if path then
+      out.paths[#out.paths + 1] = {
+        path = path,
+        title = one_line(p.title),
+        count = count(p.count),
+        uniques = count(p.uniques),
+      }
+    end
+  end
+  return out
+end
+
 ---@internal
 ---@param path string
 ---@param repo string
@@ -101,7 +177,7 @@ local function read_digest_file(path, repo)
     return nil
   end
 
-  return decoded
+  return M.normalize(decoded)
 end
 
 ---The digest file `root.json` names for `repo` (DIGEST.md, "How a reader finds them", step 2), or nil: no

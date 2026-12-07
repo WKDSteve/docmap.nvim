@@ -220,6 +220,8 @@ return function(H)
         and entries[1].label:find(":GithubStats fetch", 1, true) == nil,
       "traffic mode: the message says refused, not 'run a fetch': " .. entries[1].label
     )
+    local detail = table.concat(view.detail(fake_ir(), { mode = "traffic" }, entries[1]), " ")
+    ok(detail:find("schema 99", 1, true) ~= nil, "traffic mode: the detail says why: " .. detail)
 
     local big_dir = vim.fn.tempname()
     local restore_big = stub_digest_module(big_dir, nil, true)
@@ -234,6 +236,46 @@ return function(H)
       type(big_refused) == "string" and big_refused:find("too large", 1, true) ~= nil,
       "load: the refusal says too large: " .. tostring(big_refused)
     )
+  end
+
+  -- traffic_join.load: a hostile digest is read as one the views can show -- a referrer with a line break or an
+  -- escape becomes one line, a count that is no number becomes 0, a missing metric has its windows, an entry with
+  -- no name is left out -- and the list and the detail of every row render without an error.
+  do
+    local dir = vim.fn.tempname()
+    local digest = fake_digest("me/demo")
+    digest.clones = nil
+    digest.fetched, digest.generated = nil, nil
+    digest.referrers = {
+      { referrer = "two\nlines\27[31m", count = "7", uniques = -1 },
+      { count = 3 },
+      "not a table",
+    }
+    digest.paths = { { path = "../../etc/passwd", title = { "x" }, count = { 1 }, uniques = -5 } }
+    local restore = stub_digest_module(dir, digest)
+    local loaded = traffic_join.load("me/demo", {})
+    local ir = fake_ir()
+    local st = { mode = "traffic", opts = { traffic = { repo = "me/demo" } } }
+    local entries = view.entries(ir, st)
+    restore()
+    ok(loaded ~= nil, "load: the hostile digest is read")
+    if loaded then
+      eq(#loaded.referrers, 1, "load: referrers without a name are left out")
+      eq(
+        loaded.referrers[1].referrer:find("[%c]"),
+        nil,
+        "load: no control character left in a referrer"
+      )
+      eq(loaded.referrers[1].count, 0, "load: a count that is a string is 0")
+      eq(loaded.clones.d7.count, 0, "load: a missing metric has its windows")
+      eq(loaded.paths[1].count, 0, "load: a count that is a table is 0")
+      eq(loaded.paths[1].title, nil, "load: a title that is no string is dropped")
+    end
+    for _, e in ipairs(entries) do
+      eq(e.label:find("\n", 1, true), nil, "traffic mode: no line break in a label")
+      local okd, lines = pcall(view.detail, ir, st, e)
+      ok(okd, "traffic mode: the detail renders: " .. tostring(lines))
+    end
   end
 
   -- traffic_join.load: step 2 of DIGEST.md's chain -- `root.json` at the default place names a `digest_dir` that

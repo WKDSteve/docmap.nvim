@@ -774,7 +774,15 @@ local function traffic_entries(_ir, st)
     return {
       {
         kind = "message",
-        label = ("(traffic digest for %q refused: %s)"):format(repo, refused),
+        -- The list column is narrow: the label says what, the detail pane says why.
+        label = "(traffic digest refused, see the detail)",
+        detail_lines = {
+          ("traffic digest of %s refused"):format(repo),
+          "",
+          refused,
+          "",
+          "github_stats.nvim wrote it (or someone edited it); docmap.nvim shows no traffic from it.",
+        },
       },
     }
   end
@@ -1196,6 +1204,11 @@ function M.detail(ir, st, entry)
     return history_function_detail(ir, st, entry)
   end
 
+  if entry and entry.kind == "message" and type(entry.detail_lines) == "table" then
+    -- A message too long for the list column says the rest here (a refused traffic digest).
+    return entry.detail_lines
+  end
+
   if not entry or entry.kind == "message" then
     -- In History mode the fallback subject is the commit, not the centered
     -- node — the node has nothing to do with what is on screen there.
@@ -1356,7 +1369,7 @@ function M.detail(ir, st, entry)
       if digest.span then
         out[#out + 1] = ("span: %s … %s"):format(digest.span.from, digest.span.to)
       end
-      out[#out + 1] = ("data as of: %s"):format(digest.fetched or digest.generated)
+      out[#out + 1] = ("data as of: %s"):format(digest.fetched or digest.generated or "?")
     elseif row.section == "referrer" then
       local r = assert(row.referrer)
       out[#out + 1] = "referrer"
