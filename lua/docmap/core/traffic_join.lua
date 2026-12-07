@@ -63,7 +63,8 @@ function M.repo(opts)
 end
 
 ---Text from the file as one line of plain text: control characters (a line break would end a buffer line, an
----escape would reach the terminal) become spaces, and it is cut at 200 characters. Not a string: nil.
+---escape would reach the terminal) become spaces, and it is cut at 200 bytes, never inside a UTF-8 character. Not a
+---string: nil.
 ---@param v any
 ---@return string?
 local function one_line(v)
@@ -72,19 +73,27 @@ local function one_line(v)
   end
   local s = v:gsub("%c", " ")
   if #s > 200 then
-    s = s:sub(1, 200)
+    local cut = 200
+    -- Back off over continuation bytes (10xxxxxx) to the lead byte, and cut before it.
+    while cut > 0 and s:byte(cut + 1) and s:byte(cut + 1) >= 0x80 and s:byte(cut + 1) < 0xC0 do
+      cut = cut - 1
+    end
+    s = s:sub(1, cut)
   end
   return s
 end
 
----A count from the file: a finite number >= 0, else 0.
+-- The largest count shown: far above any real traffic, and still exact as a float and printable with `%d`.
+local COUNT_MAX = 2 ^ 53
+
+---A count from the file: a number >= 0 (saturating at COUNT_MAX, DIGEST.md "Rules for readers"), else 0.
 ---@param v any
 ---@return integer
 local function count(v)
-  if type(v) ~= "number" or v ~= v or v < 0 or v == math.huge then
+  if type(v) ~= "number" or v ~= v or v < 0 then
     return 0
   end
-  return math.floor(v)
+  return math.floor(math.min(v, COUNT_MAX))
 end
 
 ---The digest as the views show it, whatever the file held: every text one line, every count a number, the windows
@@ -203,15 +212,41 @@ local function from_root(digest_mod, repo)
   if not ok or type(root) ~= "table" or root.schema ~= SCHEMA then
     return nil
   end
-  local stem = type(root.repos) == "table" and root.repos[repo]
-  if type(root.digest_dir) ~= "string" or root.digest_dir == "" or type(stem) ~= "string" then
+  return M.listed_file(root, repo)
+end
+
+-- Names Windows treats as devices whatever the extension (`CON.json` is the console).
+local DEVICE_NAMES = { con = true, prn = true, aux = true, nul = true }
+for i = 1, 9 do
+  DEVICE_NAMES["com" .. i] = true
+  DEVICE_NAMES["lpt" .. i] = true
+end
+
+---@internal
+---The digest file a decoded `root.json` names for `repo`, or nil when it names none that may be read. The same rule
+---as docmap-desktop's reader: `digest_dir` must be absolute and local -- a relative one would resolve against the
+---working directory (the open project, a place root.json has no claim on), and a `//host/share` or `\\host\share`
+---one makes Windows open a network session to a host a data file named. The stem is a file name, never a path out
+---of the digest folder and never a device name.
+---@param root table decoded root.json (schema already checked)
+---@param repo string
+---@return string?
+function M.listed_file(root, repo)
+  local dir, stem = root.digest_dir, type(root.repos) == "table" and root.repos[repo]
+  if type(dir) ~= "string" or dir == "" or type(stem) ~= "string" then
     return nil
   end
-  -- The stem comes from a file: a name, never a path out of the digest folder.
+  local absolute = dir:match("^/") or dir:match("^%a:[/\\]")
+  if not absolute or dir:match("^[/\\][/\\]") then
+    return nil
+  end
   if not stem:match("^[%w%._%%%-]+$") or stem == "." or stem == ".." then
     return nil
   end
-  return (root.digest_dir:gsub("[/\\]+$", "")) .. "/digest/" .. stem .. ".json"
+  if DEVICE_NAMES[(stem:match("^[^.]*") or ""):lower()] then
+    return nil
+  end
+  return (dir:gsub("[/\\]+$", "")) .. "/digest/" .. stem .. ".json"
 end
 
 ---Read `repo`'s digest straight off disk through the installed

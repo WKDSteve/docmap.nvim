@@ -311,6 +311,83 @@ return function(H)
     eq(escaped, nil, "load: a stem with a path in root.json is not followed")
   end
 
+  -- root.json names only an absolute, local digest_dir and a plain stem (docmap-desktop's rule): a relative one
+  -- would resolve against the working directory, the open project.
+  do
+    local default_dir = vim.fn.tempname()
+    local project = vim.fn.tempname()
+    local restore = stub_digest_module(default_dir, nil, true)
+    package.loaded["github_stats.digest"].root_path = function()
+      return default_dir .. "/root.json"
+    end
+    vim.fn.mkdir(default_dir, "p")
+    fs_json.write(default_dir .. "/root.json", {
+      schema = 1,
+      digest_dir = "planted",
+      repos = { ["me/demo"] = stem_of("me/demo") },
+    })
+    vim.fn.mkdir(project .. "/planted/digest", "p")
+    fs_json.write(
+      project .. "/planted/digest/" .. stem_of("me/demo") .. ".json",
+      fake_digest("me/demo")
+    )
+    local cwd = vim.fn.getcwd()
+    vim.fn.chdir(project)
+    local planted = traffic_join.load("me/demo", {})
+    vim.fn.chdir(cwd)
+    restore()
+    eq(planted, nil, "load: a relative digest_dir in root.json is not followed into the project")
+
+    local function listed(dir, stem)
+      return traffic_join.listed_file(
+        { digest_dir = dir, repos = { ["me/demo"] = stem } },
+        "me/demo"
+      )
+    end
+    eq(
+      listed("C:/d", "me_demo"),
+      "C:/d/digest/me_demo.json",
+      "listed_file: a drive path is followed"
+    )
+    eq(
+      listed("/home/me/d/", "me_demo"),
+      "/home/me/d/digest/me_demo.json",
+      "listed_file: a POSIX path is followed"
+    )
+    eq(listed("d", "me_demo"), nil, "listed_file: a relative digest_dir is not")
+    eq(listed("//host/share", "me_demo"), nil, "listed_file: a //host path is not")
+    eq(listed([[\\host\share]], "me_demo"), nil, "listed_file: a UNC path is not")
+    eq(listed("C:/d", "CON"), nil, "listed_file: a device name as the stem is not")
+    eq(
+      listed("C:/d", "lpt1.x"),
+      nil,
+      "listed_file: ... with an extension and in lower case neither"
+    )
+    eq(listed("C:/d", "../x"), nil, "listed_file: a stem with a path is not")
+  end
+
+  -- normalize: a count beyond any real traffic saturates instead of wrapping when printed, and a long text is cut
+  -- before a UTF-8 character, not inside it.
+  do
+    local d = traffic_join.normalize({
+      schema = 1,
+      repo = "me/demo",
+      views = { d7 = { count = 1e300, uniques = 2 ^ 70 } },
+      referrers = { { referrer = string.rep("a", 199) .. "ä" .. "tail", count = 1 } },
+    })
+    local label = ("%d %d"):format(d.views.d7.count, d.views.d7.uniques)
+    ok(
+      not label:find("-", 1, true),
+      "normalize: a huge count prints as a large positive number: " .. label
+    )
+    local name = d.referrers[1].referrer
+    eq(#name, 199, "normalize: the cut stops before the two-byte character")
+    ok(
+      vim.fn.strchars(name) == #name and name:find("[\128-\255]") == nil,
+      "normalize: no half character left"
+    )
+  end
+
   -- Traffic mode, no repository resolved at all: an explicit message, not an
   -- empty list or an error -- the same posture Rules takes for no gate.
   do
