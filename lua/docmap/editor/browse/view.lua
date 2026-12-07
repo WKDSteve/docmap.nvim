@@ -769,7 +769,15 @@ local function traffic_entries(_ir, st)
     }
   end
 
-  local digest = traffic_join.load(repo, st.opts)
+  local digest, refused = traffic_join.load(repo, st.opts)
+  if not digest and refused then
+    return {
+      {
+        kind = "message",
+        label = ("(traffic digest for %q refused: %s)"):format(repo, refused),
+      },
+    }
+  end
   if not digest then
     return {
       {

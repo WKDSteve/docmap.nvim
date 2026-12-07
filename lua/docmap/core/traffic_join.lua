@@ -65,23 +65,33 @@ end
 ---@internal
 ---@param path string
 ---@param repo string
----@return GHStats.Digest?
+---@return GHStats.Digest? digest
+---@return string? refused Why a digest file that is there was not read (too large, not JSON, an unknown schema);
+---nil when there is simply none for `repo`.
 local function read_digest_file(path, repo)
   local uv = vim.uv or vim.loop
   local stat = uv.fs_stat(path)
-  if not stat or stat.size > READ_CAP then
+  if not stat then
     return nil
+  end
+  if stat.size > READ_CAP then
+    return nil,
+      ("the digest file is too large (%d bytes, the limit is %d)"):format(stat.size, READ_CAP)
   end
 
   local ok, decoded = pcall(function()
     return (require("lib.nvim.fs.json").read(path))
   end)
   if not ok or type(decoded) ~= "table" then
-    return nil
+    return nil, "the digest file is not a JSON object"
   end
 
   if type(decoded.schema) ~= "number" or decoded.schema > SCHEMA then
-    return nil
+    return nil,
+      ("the digest has schema %s, this docmap.nvim reads schema %d (update docmap.nvim)"):format(
+        tostring(decoded.schema),
+        SCHEMA
+      )
   end
 
   if decoded.repo ~= repo then
@@ -94,6 +104,40 @@ local function read_digest_file(path, repo)
   return decoded
 end
 
+---The digest file `root.json` names for `repo` (DIGEST.md, "How a reader finds them", step 2), or nil: no
+---`root.json`, an unreadable or oversized one, a newer schema (refused, the chain goes on), or `repo` not listed.
+---@param digest_mod table the probed `github_stats.digest`
+---@param repo string
+---@return string?
+local function from_root(digest_mod, repo)
+  if type(digest_mod.root_path) ~= "function" then
+    return nil
+  end
+  local ok_path, root_path = pcall(digest_mod.root_path)
+  if not ok_path or type(root_path) ~= "string" then
+    return nil
+  end
+  local stat = (vim.uv or vim.loop).fs_stat(root_path)
+  if not stat or stat.size > READ_CAP then
+    return nil
+  end
+  local ok, root = pcall(function()
+    return (require("lib.nvim.fs.json").read(root_path))
+  end)
+  if not ok or type(root) ~= "table" or root.schema ~= SCHEMA then
+    return nil
+  end
+  local stem = type(root.repos) == "table" and root.repos[repo]
+  if type(root.digest_dir) ~= "string" or root.digest_dir == "" or type(stem) ~= "string" then
+    return nil
+  end
+  -- The stem comes from a file: a name, never a path out of the digest folder.
+  if not stem:match("^[%w%._%%%-]+$") or stem == "." or stem == ".." then
+    return nil
+  end
+  return (root.digest_dir:gsub("[/\\]+$", "")) .. "/digest/" .. stem .. ".json"
+end
+
 ---Read `repo`'s digest straight off disk through the installed
 ---`github_stats.nvim`, honoring `opts.traffic.digest_dir` the same way the
 ---plugin's own discovery chain's first step does ("an explicit setting of
@@ -104,6 +148,8 @@ end
 ---installed, `repo` is not tracked (no digest file, or nothing was ever
 ---fetched for it), the file is unreadable or oversized, or its `schema` is
 ---newer than this module understands.
+---@return string? refused With a `nil` digest: why a digest file that is there was refused (oversized, not JSON,
+---a newer schema), so the caller can say so instead of "no data".
 function M.load(repo, opts)
   local digest_mod = require("docmap.core.soft_require").probe("github_stats.digest")
   if not digest_mod then
@@ -123,6 +169,13 @@ function M.load(repo, opts)
     end
     local dir = (override:gsub("[/\\]+$", ""))
     return read_digest_file(dir .. "/digest/" .. stem .. ".json", repo)
+  end
+
+  -- Step 2 of the chain: `root.json` at the default place names where the digests really are, also when
+  -- `digest_dir` is set in a setup() that has not run in this process (a lazy-loaded plugin).
+  local listed = from_root(digest_mod, repo)
+  if listed then
+    return read_digest_file(listed, repo)
   end
 
   local ok, path = pcall(digest_mod.digest_file, repo)

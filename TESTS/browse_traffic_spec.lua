@@ -198,6 +198,77 @@ return function(H)
     end
   end
 
+  -- traffic_join.load: a digest that is there but refused says why (a newer schema, an oversized file), and the
+  -- Traffic list shows that reason instead of "install github_stats.nvim / run :GithubStats fetch".
+  do
+    local dir = vim.fn.tempname()
+    local digest = fake_digest("me/demo")
+    digest.schema = 99
+    local restore = stub_digest_module(dir, digest)
+    local loaded, refused = traffic_join.load("me/demo", {})
+    local entries =
+      view.entries(fake_ir(), { mode = "traffic", opts = { traffic = { repo = "me/demo" } } })
+    restore()
+    eq(loaded, nil, "load: schema 99 is refused")
+    ok(
+      type(refused) == "string" and refused:find("schema 99", 1, true) ~= nil,
+      "load: the refusal names the schema: " .. tostring(refused)
+    )
+    eq(#entries, 1, "traffic mode: one message for a refused digest")
+    ok(
+      entries[1].label:find("refused", 1, true) ~= nil
+        and entries[1].label:find(":GithubStats fetch", 1, true) == nil,
+      "traffic mode: the message says refused, not 'run a fetch': " .. entries[1].label
+    )
+
+    local big_dir = vim.fn.tempname()
+    local restore_big = stub_digest_module(big_dir, nil, true)
+    vim.fn.mkdir(big_dir .. "/digest", "p")
+    local file = assert(io.open(big_dir .. "/digest/" .. stem_of("me/demo") .. ".json", "wb"))
+    file:write(string.rep(" ", 3 * 1024 * 1024))
+    file:close()
+    local big, big_refused = traffic_join.load("me/demo", {})
+    restore_big()
+    eq(big, nil, "load: a 3 MiB digest is refused")
+    ok(
+      type(big_refused) == "string" and big_refused:find("too large", 1, true) ~= nil,
+      "load: the refusal says too large: " .. tostring(big_refused)
+    )
+  end
+
+  -- traffic_join.load: step 2 of DIGEST.md's chain -- `root.json` at the default place names a `digest_dir` that
+  -- the probed module does not know (its setup() did not run here, so `digest_dir()` answers the default).
+  do
+    local default_dir = vim.fn.tempname()
+    local moved_dir = vim.fn.tempname()
+    local restore = stub_digest_module(default_dir, nil, true)
+    package.loaded["github_stats.digest"].root_path = function()
+      return default_dir .. "/root.json"
+    end
+    vim.fn.mkdir(default_dir, "p")
+    fs_json.write(default_dir .. "/root.json", {
+      schema = 1,
+      digest_dir = moved_dir,
+      repos = { ["me/demo"] = stem_of("me/demo") },
+    })
+    vim.fn.mkdir(moved_dir .. "/digest", "p")
+    fs_json.write(moved_dir .. "/digest/" .. stem_of("me/demo") .. ".json", fake_digest("me/demo"))
+    local loaded = traffic_join.load("me/demo", {})
+
+    -- A stem that would leave the digest folder is not followed, even with a valid digest where it points.
+    fs_json.write(moved_dir .. "/outside.json", fake_digest("me/demo"))
+    fs_json.write(default_dir .. "/root.json", {
+      schema = 1,
+      digest_dir = moved_dir,
+      repos = { ["me/demo"] = "../outside" },
+    })
+    os.remove(moved_dir .. "/digest/" .. stem_of("me/demo") .. ".json")
+    local escaped = traffic_join.load("me/demo", {})
+    restore()
+    ok(loaded ~= nil and loaded.repo == "me/demo", "load: root.json's digest_dir is followed")
+    eq(escaped, nil, "load: a stem with a path in root.json is not followed")
+  end
+
   -- Traffic mode, no repository resolved at all: an explicit message, not an
   -- empty list or an error -- the same posture Rules takes for no gate.
   do
