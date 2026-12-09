@@ -1,0 +1,8 @@
+{
+  "$schema": "https://wkdsteve.github.io/wkd/schema/wkd-profile.v1.json",
+  "version": 1,
+  "docs": {
+    "exclude": ["BINDINGS.md", "CONTRIBUTING.md", "DEVELOPMENT.md", "WORKFLOW.md", "README.md", "FEATURE_LOG.md"],
+    "first": ["quickstart.md", "what-you-get.md"]
+  }
+}
