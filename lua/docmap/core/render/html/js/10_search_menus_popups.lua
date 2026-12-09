@@ -403,6 +403,10 @@ return [[
     applyTreeFilter();
   });
   q.addEventListener("keydown", function(ev){
+    // An Enter that confirms an IME composition is not a submit: the browser
+    // reports it with isComposing (or keyCode 229 on the engines that clear
+    // the flag first).
+    if(ev.isComposing || ev.keyCode === 229) return;
     if(ev.key === "Enter" && state.tab === "hierarchy"){
       var match = findBestMatch(this.value);
       if(match) navigate({ center: match });
