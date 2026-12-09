@@ -134,6 +134,15 @@ return [[
   }
 
   function telUnavailableMessage(d){
+    // `reason_code` is the host's stable word for why runtime-analysis cannot be read at all; each code has a
+    // text of its own. A code this page does not know shows the host's `reason` as text (escaped, never
+    // evaluated); no code at all goes on to the comparisons below.
+    var code = d && d.reason_code;
+    if(code === "runtime-analysis-not-found") return rich(t("page.telemetry.not-found"));
+    if(code === "runtime-analysis-load-failed"){
+      return rich(t("page.telemetry.load-failed", { reason: String((d && d.reason) || "") }));
+    }
+    if(code && d.reason) return esc(String(d.reason));
     // `reason` is the host's word for what is missing, compared, never shown.
     var reason = (d && d.reason) || "unknown";
     if(reason === "no namespace") return rich(t("page.telemetry.no-namespace"));
