@@ -18,15 +18,57 @@ local root = vim.fs.dirname(vim.fs.dirname(this))
 -- The pages the browser sheets open are rendered here, each from a fixture tree (a sheet is data and starts no
 -- program): TESTS/sheets/out/<name>.html, next to the screenshots (git-ignored). keyword-page carries tags,
 -- maps-page a small layered tree with markers and uneven documentation (and its own .docmap.json), routes-page a
--- Next.js tree with an `app` and a `pages` directory (its routes need the tsx and typescript parsers; without
--- them the page is rendered all the same, with no route in it), lookup-page one function whose snippet holds
--- every kind of the lookup layer.
+-- Next.js tree with an `app` and a `pages` directory, lookup-page one function whose snippet holds every kind of the
+-- lookup layer.
+-- `parsers` names the grammars a page needs to be what its sheets expect. routes-page without tsx and typescript is
+-- still rendered and still has its routes (they come from the paths), but no import of `next` is read, so its roots
+-- are not Next.js (seen on a machine whose editor had the parsers in a directory this run does not put on the
+-- runtimepath, 2026-12-15). A sheet that opens such a page is then a reported n/a, not an error of the page.
 local PAGES = {
   { name = "keyword-page", fixture = "keyword_page", source = "lua" },
   { name = "maps-page", fixture = "maps_page", source = "lua/app" },
-  { name = "routes-page", fixture = "routes_page", source = "src" },
+  {
+    name = "routes-page",
+    fixture = "routes_page",
+    source = "src",
+    parsers = { "tsx", "typescript" },
+  },
   { name = "lookup-page", fixture = "lookup_page", source = "lua/look" },
 }
+
+---Whether a tree-sitter grammar loads in this editor. `language.add` returns nil and a message for a missing
+---parser in Neovim 0.10 and later, and raised an error before.
+---@param lang string
+---@return boolean
+local function parser_loads(lang)
+  local ok, loaded = pcall(vim.treesitter.language.add, lang)
+  return ok and loaded == true
+end
+
+---The grammars a sheet needs and this editor lacks: those of every page its `open` steps name.
+---@param s table a loaded sheet
+---@param loads? fun(lang: string): boolean whether a grammar loads (default: it does in this editor)
+---@return string[] missing in the order of PAGES, empty when the sheet can run
+local function missing_parsers(s, loads)
+  loads = loads or parser_loads
+  local opened = {}
+  for _, step in ipairs(s.steps or {}) do
+    if type(step.open) == "string" then
+      opened[vim.fs.basename(step.open)] = true
+    end
+  end
+  local missing = {}
+  for _, page in ipairs(PAGES) do
+    if opened[page.name .. ".html"] then
+      for _, lang in ipairs(page.parsers or {}) do
+        if not loads(lang) and not vim.tbl_contains(missing, lang) then
+          missing[#missing + 1] = lang
+        end
+      end
+    end
+  end
+  return missing
+end
 
 -- Once per run: the fixtures do not change between two sheets, and scanning them again for each one is time
 -- taken from the limit of this file.
@@ -58,7 +100,7 @@ vim.env.DOCMAP_SHAPE_HOST_RTP = vim.o.runtimepath
 
 ---@param shard integer which part of the sheets this file runs (1-based)
 ---@param of integer into how many parts the sheets are split
-return function(shard, of)
+local function run(shard, of)
   local files = sheet.files(root .. "/TESTS/sheets")
   describe("test sheets", function()
     -- The file limit (330 s) holds 10 sheets of 30 s; a sheet more than that per file needs a fifth file.
@@ -75,6 +117,16 @@ return function(shard, of)
           -- the luassert chain, not a plain assert(): a plain one counts only from the spec file itself
           assert.is_truthy(s, err)
           if s.engine == "browser" then
+            local missing = missing_parsers(s)
+            if #missing > 0 then
+              print(
+                ("n/a  %s needs the %s parser(s), which do not load in this editor"):format(
+                  s.id,
+                  table.concat(missing, ", ")
+                )
+              )
+              return
+            end
             render_pages()
           end
           local ran, why = pcall(sheet.check, s, { root = root })
@@ -86,3 +138,10 @@ return function(shard, of)
     end
   end)
 end
+
+-- Called as a function by each spec file; `missing_parsers` is there for TESTS/sheets_suite_spec.lua.
+return setmetatable({ missing_parsers = missing_parsers }, {
+  __call = function(_, shard, of)
+    return run(shard, of)
+  end,
+})
