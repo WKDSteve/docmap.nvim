@@ -95,6 +95,8 @@ return function(H)
     'out.mode = tintMode(); state.view = "deps"; out.otherView = String(tintMode());',
     'state.view = "modules"; state.tint = "nonsense"; out.unknown = String(tintMode());',
     'state.tint = "fix"; out.legend = tintLegendText();',
+    -- the density in the language of the page: a decimal comma in German
+    'I18N.configure({ locale: "de" }); out.de = tintOf("r", "fix").tip; I18N.configure({ locale: "en" });',
     "console.log(JSON.stringify(out));",
   }, "\n")
   local tmp = vim.fn.tempname() .. ".js"
@@ -144,6 +146,11 @@ return function(H)
     "tint: three per 1,000 is step 3"
   )
   eq(got["fix:r"], "2|7|7 FIX markers in 3000 lines (2.3 per 1,000)", "tint: FIX over the subtree")
+  eq(
+    got.de,
+    "7 FIX-Marker in 3000 Zeilen (2,3 je 1.000)",
+    "tint: the density has the decimal mark of the page"
+  )
   eq(
     got["debt:a"],
     "2|1|1 TODO/HACK/PERF marker in 1000 lines (1.0 per 1,000)",

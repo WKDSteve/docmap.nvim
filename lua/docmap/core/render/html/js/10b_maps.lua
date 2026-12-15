@@ -111,7 +111,7 @@ return [[
       }
     }
     return { level: lvl, text: String(count),
-             tip: t(spec.tip, { count: count, lines: lines, per: per.toFixed(1) }) };
+             tip: t(spec.tip, { count: count, lines: lines, per: I18N.decimal(per, 1) }) };
   }
 
   // Paints the current tint onto the boxes `reconcile()` just wrote. Called

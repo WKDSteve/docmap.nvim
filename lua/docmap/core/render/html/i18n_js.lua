@@ -118,6 +118,17 @@ function docmapI18n(data){
     return f ? f.format(n) : String(n);
   }
 
+  // A measure with a fixed number of decimals ("2.3", "2,3"): written with the decimal mark of the locale, where
+  // `toFixed` always writes a point.
+  function decimal(n, digits){
+    if(typeof n !== "number" || !isFinite(n)) return String(n);
+    var d = digits || 0;
+    var f = formatter("decimal" + d, function(l){
+      return new Intl.NumberFormat(l, { minimumFractionDigits: d, maximumFractionDigits: d });
+    });
+    return f ? f.format(n) : n.toFixed(d);
+  }
+
   // A calendar day as git writes it with `--date=short` ("2026-11-15"). Read and written in UTC: the day is
   // the author's, and a reader west of Greenwich must not see the day before. Anything else is shown as given.
   function date(day){
@@ -163,6 +174,7 @@ function docmapI18n(data){
     t: t,
     configure: configure,
     number: number,
+    decimal: decimal,
     date: date,
     dateTime: dateTime,
     compare: compare,
