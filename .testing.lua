@@ -7,9 +7,14 @@ return {
   plugin = "docmap",
   -- How the spec files are run: "auto" = sniffed per file, "h" = on the project's own TESTS/harness.lua,
   -- "script" = a self-running script in its own process.
-  -- The test sheet files (TESTS/sheets_spec.lua, TESTS/sheets_<n>_spec.lua) are busted style: one case per test sheet
-  -- (`sheet:<id>`, testing sheets report).
-  dialect = { ["TESTS/sheets_spec.lua"] = "busted", ["TESTS/sheets_?_spec.lua"] = "busted", ["*"] = "h" },
+  -- The test sheet files (TESTS/sheets_spec.lua, TESTS/sheets_<n>_spec.lua, TESTS/sheets_slow_spec.lua) are busted
+  -- style: one case per test sheet (`sheet:<id>`, testing sheets report).
+  dialect = {
+    ["TESTS/sheets_spec.lua"] = "busted",
+    ["TESTS/sheets_?_spec.lua"] = "busted",
+    ["TESTS/sheets_slow_spec.lua"] = "busted",
+    ["*"] = "h",
+  },
   -- Dependencies (directory names) put on the runtimepath: $<NAME>_DIR, .deps/<name>, ../<name>,
   -- stdpath('data')/lazy/<name>.
   deps = { "lib.nvim", "runtime-analysis.nvim", "ui.nvim", "testing.nvim" },

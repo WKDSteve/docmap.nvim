@@ -326,6 +326,7 @@ local specs = {
   "sheets_2_spec.lua",
   "sheets_3_spec.lua",
   "sheets_4_spec.lua",
+  "sheets_slow_spec.lua",
   "sheets_suite_spec.lua",
   "min_version_spec.lua",
   "release_script_spec.lua",

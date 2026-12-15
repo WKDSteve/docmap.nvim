@@ -43,4 +43,26 @@ return function(H)
     {},
     "a sheet over a page that needs no parser runs"
   )
+
+  -- The slow sheets run in TESTS/sheets_slow_spec.lua alone (60 s a case); every other sheet in exactly one part.
+  local files = sheet.files(root .. "/TESTS/sheets")
+  local seen = {}
+  for shard = 1, 4 do
+    for _, path in ipairs(suite.pick(files, shard, 4)) do
+      local name = vim.fs.basename(path)
+      H.ok(not suite.SLOW[name], "a slow sheet is in part " .. shard .. ": " .. name)
+      H.ok(not seen[name], "a sheet is in two parts: " .. name)
+      seen[name] = true
+    end
+  end
+  local slow = vim.tbl_map(vim.fs.basename, suite.pick(files, "slow"))
+  same(
+    slow,
+    { "check-self-and-lib.sheet.lua" },
+    "the slow file runs check-self-and-lib and nothing else"
+  )
+  for _, path in ipairs(files) do
+    local name = vim.fs.basename(path)
+    H.ok(seen[name] or suite.SLOW[name], "a sheet runs in no file: " .. name)
+  end
 end
