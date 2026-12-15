@@ -1,5 +1,5 @@
 -- TESTS/sheets/search-enter-ime.sheet.lua -- the Enter of the search box does not commit during an IME composition.
--- A browser sheet over the page TESTS/sheets_spec.lua renders from TESTS/fixtures/maps_page. In the Hierarchy tab
+-- A browser sheet over the page TESTS/sheets_suite.lua renders from TESTS/fixtures/maps_page. In the Hierarchy tab
 -- Enter commits the best match as a pushed history entry; the Enter that only confirms an IME composition
 -- (`isComposing`, or keyCode 229 on engines that clear the flag first) must not.
 local FIRE = "(opts => document.getElementById('q').dispatchEvent(new KeyboardEvent('keydown',"

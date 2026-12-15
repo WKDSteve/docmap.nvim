@@ -1,5 +1,5 @@
 -- TESTS/sheets/coupling-view.sheet.lua -- the Coupling view of the Hierarchy, in a real window.
--- A browser sheet over the page TESTS/sheets_spec.lua renders from TESTS/fixtures/maps_page: a small tree whose
+-- A browser sheet over the page TESTS/sheets_suite.lua renders from TESTS/fixtures/maps_page: a small tree whose
 -- modules require each other a little, so every dot is a leaf. The sheet checks what a spec cannot: that the
 -- plot is drawn, that the keyboard walks it and that a dot leads to its module.
 local DOTS = "[...document.querySelectorAll('#halt-body .cq-dot')]"

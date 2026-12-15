@@ -1,5 +1,5 @@
 -- TESTS/sheets/routes-view.sheet.lua -- the Routes view of the Hierarchy, in a real window.
--- A browser sheet over the page TESTS/sheets_spec.lua renders from TESTS/fixtures/routes_page: a Next.js tree with
+-- A browser sheet over the page TESTS/sheets_suite.lua renders from TESTS/fixtures/routes_page: a Next.js tree with
 -- an `app` directory (a group, a dynamic segment, both catch-all forms, a slot, an interceptor, a handler) and a
 -- `pages` directory. Its routes need the tsx and typescript parsers of the editor that renders the page. The sheet
 -- checks what a spec cannot: that the route trees are drawn as trees in the zooming diagram, that a click

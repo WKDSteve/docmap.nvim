@@ -1,5 +1,5 @@
 -- TESTS/sheets/layers-view.sheet.lua -- the Layers view of the Hierarchy, in a real window.
--- A browser sheet over the page TESTS/sheets_spec.lua renders from TESTS/fixtures/maps_page, whose .docmap.json
+-- A browser sheet over the page TESTS/sheets_suite.lua renders from TESTS/fixtures/maps_page, whose .docmap.json
 -- declares two rules (`app.core` may not reach `app.ui`, `app.util` may not reach `app.core`) and whose
 -- `app.core.store` breaks the first. The sheet checks what a spec cannot: that the bands are drawn in the zooming
 -- diagram in the right order, that the broken require is a visible arrow over the boxes, that pointing at a box

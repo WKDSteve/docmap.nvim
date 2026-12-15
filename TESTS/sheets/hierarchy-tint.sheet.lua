@@ -1,5 +1,5 @@
 -- TESTS/sheets/hierarchy-tint.sheet.lua -- the tint of the Modules view, in a real window.
--- A browser sheet over the page TESTS/sheets_spec.lua renders from TESTS/fixtures/maps_page (12 functions, 7 of
+-- A browser sheet over the page TESTS/sheets_suite.lua renders from TESTS/fixtures/maps_page (12 functions, 7 of
 -- them documented; two FIX markers and one TODO in core/store.lua, one PERF in util/text.lua). The numbers below
 -- are that fixture's: lua/app/core holds 5 functions with 1 documented (20%), lua/app/ui 3 of 3.
 local function box(id)

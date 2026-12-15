@@ -1,5 +1,5 @@
 -- TESTS/sheets/edge-hover.sheet.lua -- the card of a weighted edge, in a real window.
--- A browser sheet over the page TESTS/sheets_spec.lua renders from TESTS/fixtures/maps_page, whose `lua/app` calls
+-- A browser sheet over the page TESTS/sheets_suite.lua renders from TESTS/fixtures/maps_page, whose `lua/app` calls
 -- into `app.core` and `app.ui`. The module calls of the Hierarchy draw one weighted arrow per pair of modules, and the
 -- number of calls is one hover away: the pointer on an arrow shows a card ("N calls a → b", and the calls back when
 -- the pair calls both ways), leaving it hides the card. The hover target is a wide invisible stroke over the arrow

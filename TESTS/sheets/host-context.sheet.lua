@@ -1,5 +1,5 @@
 -- TESTS/sheets/host-context.sheet.lua -- the page tells an embedding host which node and function the reader chose.
--- A browser sheet over the page TESTS/sheets_spec.lua renders from TESTS/fixtures/lookup_page (module `lua/look`,
+-- A browser sheet over the page TESTS/sheets_suite.lua renders from TESTS/fixtures/lookup_page (module `lua/look`,
 -- function `M.start`). The page is top level here, so `window.parent` is replaced by a collector, which makes
 -- `postContext` believe it is embedded.
 local GET = "window.__ctx"

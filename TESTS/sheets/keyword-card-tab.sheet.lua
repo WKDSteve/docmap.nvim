@@ -1,6 +1,6 @@
 -- TESTS/sheets/keyword-card-tab.sheet.lua -- the keyword card of the generated page, reached with the keyboard.
 -- The card is HTML/JS of the page (`#kwpop`, `[data-kw]` spans with tabindex=0, focusin/Escape handlers), so this
--- is a browser sheet: a real chromium opens the page that TESTS/sheets_spec.lua renders from the fixture module
+-- is a browser sheet: a real chromium opens the page that TESTS/sheets_suite.lua renders from the fixture module
 -- TESTS/fixtures/keyword_page (a `@nodiscard` function: its badge is a keyword span), opens a function and
 -- works the card with Tab / Escape.
 return {

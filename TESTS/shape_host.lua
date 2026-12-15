@@ -5,7 +5,7 @@
 -- Run from the repo root. Started as the app `shape-host` of `.testing.lua` (`sheets.apps`): each sheet that names
 -- it gets a host of its own on a free port (`0`), and its first stdout line, the URL, fills in `${host}` of the
 -- sheet. So two runs on one machine (two worktrees, a runner and a hand run) never share a port. The runtimepath of
--- the editor that runs the sheets comes in through `$DOCMAP_SHAPE_HOST_RTP` (TESTS/sheets_spec.lua sets it); without
+-- the editor that runs the sheets comes in through `$DOCMAP_SHAPE_HOST_RTP` (TESTS/sheets_suite.lua sets it); without
 -- it the dependencies are looked up like testing.nvim does: `$<NAME>_DIR`, then `../<name>`.
 --
 -- A file page cannot compare maps: it has nobody to ask for the commits or for the comparison. The sheets

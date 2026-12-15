@@ -7,15 +7,16 @@ return {
   plugin = "docmap",
   -- How the spec files are run: "auto" = sniffed per file, "h" = on the project's own TESTS/harness.lua,
   -- "script" = a self-running script in its own process.
-  -- TESTS/sheets_spec.lua is busted style: one case per test sheet (`sheet:<id>`, testing sheets report).
-  dialect = { ["TESTS/sheets_spec.lua"] = "busted", ["*"] = "h" },
+  -- The test sheet files (TESTS/sheets_spec.lua, TESTS/sheets_<n>_spec.lua) are busted style: one case per test sheet
+  -- (`sheet:<id>`, testing sheets report).
+  dialect = { ["TESTS/sheets_spec.lua"] = "busted", ["TESTS/sheets_?_spec.lua"] = "busted", ["*"] = "h" },
   -- Dependencies (directory names) put on the runtimepath: $<NAME>_DIR, .deps/<name>, ../<name>,
   -- stdpath('data')/lazy/<name>.
   deps = { "lib.nvim", "runtime-analysis.nvim", "ui.nvim", "testing.nvim" },
   -- "none" = all specs in one nvim, "file" = one nvim per spec file
   -- (nothing leaks from one file into the next).
   isolated = "none",
-  -- The browser sheets have limits of their own (the `@timeout` header of TESTS/sheets_spec.lua); every other spec
+  -- The browser sheets have limits of their own (the `@timeout` header of each TESTS/sheets*_spec.lua); every other spec
   -- keeps the defaults (10 s a case, 60 s a file), so a real hang there is reported early.
   -- Guards (safety nets, see testing.nvim docs/GUARDS.md).
   guards = {

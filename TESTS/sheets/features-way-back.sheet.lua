@@ -1,6 +1,6 @@
 -- TESTS/sheets/features-way-back.sheet.lua -- the theme sub-tabs of the Features tab and the way back from a
 -- module or a function to its feature descriptions, in a real window.
--- A browser sheet over the page TESTS/sheets_spec.lua renders from TESTS/fixtures/maps_page, whose docs/FEATURES
+-- A browser sheet over the page TESTS/sheets_suite.lua renders from TESTS/fixtures/maps_page, whose docs/FEATURES
 -- holds two theme files: CORE.md ("The store" naming core/store.lua with M.load and M.save, "Words" naming
 -- app.util.text) and UI.md ("The window title" naming ui/window.lua and core/store.lua with M.load). So
 -- core/store.lua is described by two features, M.load by two, M.save by one.

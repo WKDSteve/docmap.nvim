@@ -1,5 +1,5 @@
 -- TESTS/sheets/interface-language.sheet.lua -- the interface language of the page, in a real window.
--- A browser sheet over the page TESTS/sheets_spec.lua renders from TESTS/fixtures/maps_page. That tree has 6
+-- A browser sheet over the page TESTS/sheets_suite.lua renders from TESTS/fixtures/maps_page. That tree has 6
 -- findings, among them a `missing-readme` for lua/app/util, and the page embeds every shipped catalog; German is
 -- embedded and not offered yet (core/render/html.lua, PAGE_OFFERED), so it is reached by `lang=` only.
 local function text(sel)

@@ -1,5 +1,5 @@
 -- TESTS/sheets/here-opens-function.sheet.lua -- the link `:DocMap here` builds opens the tree at one function.
--- A browser sheet over the page TESTS/sheets_spec.lua renders from TESTS/fixtures/lookup_page: its module
+-- A browser sheet over the page TESTS/sheets_suite.lua renders from TESTS/fixtures/lookup_page: its module
 -- `lua/look` holds `M.start`. The fragment is `find.fragment` of a function hit: the node in `id`, the function
 -- key (`<node>#<name>`) in `fn`.
 local KEY = "lua/look#M.start"

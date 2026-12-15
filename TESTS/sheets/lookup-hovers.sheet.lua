@@ -1,6 +1,6 @@
 -- TESTS/sheets/lookup-hovers.sheet.lua -- the cards of the lookup layer the IR answers, in a real window and
 -- from the keyboard.
--- A browser sheet over the page TESTS/sheets_spec.lua renders from TESTS/fixtures/lookup_page: `M.start` of
+-- A browser sheet over the page TESTS/sheets_suite.lua renders from TESTS/fixtures/lookup_page: `M.start` of
 -- lua/look/init.lua calls `store.load` and the deprecated `store.old_load`, requires `look.store` (in the tree)
 -- and `look.gone` (declared by no file), and calls `dkjson.encode` (outside the map); its parameter is a
 -- `Look.Opts`, and the map carries no class details. The tree has one warning, `require-not-declared`.

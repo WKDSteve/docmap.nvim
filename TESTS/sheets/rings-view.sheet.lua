@@ -1,5 +1,5 @@
 -- TESTS/sheets/rings-view.sheet.lua -- the Rings view of the Hierarchy, in a real window.
--- A browser sheet over the page TESTS/sheets_spec.lua renders from TESTS/fixtures/maps_page: `app` requires
+-- A browser sheet over the page TESTS/sheets_suite.lua renders from TESTS/fixtures/maps_page: `app` requires
 -- `app.core` and `app.ui`, those reach three more modules, and `app.util.orphan` is required by nothing. The sheet
 -- checks what a spec cannot: that the rings are drawn in the zooming diagram, that pointing at a box shows its
 -- chain, that the entry can be chosen and that the unreachable ring leads to the finding.
