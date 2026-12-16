@@ -8,7 +8,7 @@ luacov.report.out
 .tests/
 
 # Dependency checkouts fetched by CI / the headless runners (see
-# docs/TESTS/run.lua and scripts/gen_map.lua).
+# scripts/test.sh and scripts/gen_map.lua).
 .deps/
 
 # Editor / OS

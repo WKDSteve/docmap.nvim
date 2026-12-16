@@ -9,7 +9,7 @@
 --   * the joined script is syntactically JavaScript (`node --check`), which the slices on their own are not:
 --     they are cut between two statements and only the whole is a program. Without `node` that part skips.
 
----@param H table harness from TESTS/run.lua
+---@param H table harness from TESTS/harness.lua
 return function(H)
   local eq, ok = H.eq, H.ok
 

@@ -539,7 +539,7 @@ function M.check()
   -- from the one answered above.
   --
   -- The dependency section asks "does lib.nvim load right now", which a
-  -- plugin-manager install satisfies. `TESTS/run.lua` and `scripts/ci.sh` do
+  -- plugin-manager install satisfies. `scripts/test.sh` and `scripts/ci.sh` do
   -- not run inside that editor — they are `nvim --headless -u NONE`, with no
   -- plugin manager and an empty rtp — so they resolve lib.nvim through
   -- LIB_NVIM_DIR, `.deps/lib.nvim`, or a sibling checkout. A contributor can

@@ -8,8 +8,8 @@
 --
 -- Same shape those specs already established for a soft dependency on
 -- runtime-analysis.nvim: everything that only needs the "not installed"
--- degrade path runs unconditionally (the default `TESTS/run.lua` run,
--- with no `RUNTIME_ANALYSIS_DIR` set, genuinely does not have it on the
+-- degrade path runs unconditionally (a run that finds no checkout of
+-- runtime-analysis.nvim genuinely does not have it on the
 -- rtp — this is the real absent case, not a simulation of one); the real
 -- end-to-end path (a real instance, a real wrap, a real flush read back
 -- through `telemetry.load()`) only runs when a real checkout is reachable.

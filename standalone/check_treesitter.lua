@@ -6,7 +6,7 @@
 -- written into prose and the commands themselves thrown away. Prose does not
 -- re-run. This does.
 --
--- Deliberately **not** part of `TESTS/run.lua`: it needs a `lua-tree-sitter`
+-- Deliberately **not** part of the test suite: it needs a `lua-tree-sitter`
 -- rock and a compiled grammar, neither of which CI has or should grow a
 -- dependency on. It is a diagnostic you run on a machine you are asking a
 -- question about, and it prints what it found either way.

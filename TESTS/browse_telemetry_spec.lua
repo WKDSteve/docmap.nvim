@@ -8,7 +8,8 @@
 -- fake data runs unconditionally; the real end-to-end path (a live
 -- telemetry instance, wrapped, called, flushed, then read back through
 -- `telemetry.load()`) only runs when a real checkout is on the rtp
--- (`RUNTIME_ANALYSIS_DIR`, wired the same way in TESTS/run.lua).
+-- (a dependency in .testing.lua, found as `RUNTIME_ANALYSIS_DIR`, `.deps/`
+-- or a sibling checkout).
 
 return function(H)
   H.with_restore({ groups = { "ra_telemetry_" }, telemetry_store = true }, function()

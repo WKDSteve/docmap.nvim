@@ -175,9 +175,8 @@ return function(H)
       ok(ok2, "gs: runtime-analysis.nvim absent degrades to a message, not an error")
 
       -- If a real checkout of runtime-analysis.nvim is on the rtp
-      -- (`TESTS/run.lua` appends `RUNTIME_ANALYSIS_DIR` the same way it
-      -- already does `DOCMAP_TS_PARSERS_DIR` for the JS/TS parser
-      -- tests), the actual integration is exercised end to end: the soft
+      -- (a dependency in .testing.lua, found as `RUNTIME_ANALYSIS_DIR`,
+      -- `.deps/` or a sibling checkout), the actual integration is exercised end to end: the soft
       -- dependency resolves and a real request buffer opens, pre-filled with
       -- the selected route's method and path.
       local ok_ra_present = pcall(require, "runtime-analysis")

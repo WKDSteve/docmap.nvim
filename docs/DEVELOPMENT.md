@@ -177,9 +177,9 @@ failure. `scripts/ci.sh tests` runs the same runner.
 
 **One hundred and twenty-four specs**, every one driven by the tiny shared harness in
 [`TESTS/harness.lua`](../TESTS/harness.lua) (`eq`, `ok`, `tmpfile`,
-`read_lines` — no framework). [`TESTS/run.lua`](../TESTS/run.lua) is no longer
-the runner but still the **order manifest**: testing.nvim runs the specs in the
-order it lists them. The order no longer matters for correctness
+`read_lines` — no framework). testing.nvim discovers them by their `_spec.lua`
+suffix and runs them in discovery order (sorted by path). The order does not
+matter for correctness
 (`check_policy_spec.lua`, which used to depend on what an earlier spec left in
 the working directory, has its own empty root since 00435d7); it keeps the
 fast-failing specs first. A spec on disk but not listed runs last, with a note. A handful are worth knowing by
@@ -240,19 +240,10 @@ DOCMAP_PYTHON_PARSER=/path/to/python.so bash scripts/test.sh
 ```
 
 testing.nvim runs every spec, reports each failure with its file and line,
-prints a one-line summary and exits non-zero when anything failed. The old
-standalone runner (`TESTS/run.lua`, below) prints one line per spec and stops at
-the first failure; it writes to stdout directly rather than through `print`,
-because `print` in a headless Neovim goes through the message area and a spec
-that opens a window (`docmap_browse_spec` mounts real floats) forces a redraw
-that swallows the pending newline.
+prints a one-line summary and exits non-zero when anything failed.
 
-Adding a spec means adding its filename to the `specs` list in
-[`TESTS/run.lua`](../TESTS/run.lua) — the order manifest, so the order is
-stable (a spec that is not listed still runs, but last, with a note). The file
-also still works as the old standalone runner
-(`nvim --headless -u NONE -l TESTS/run.lua`), which is how the two verdicts were
-compared when the suite moved to testing.nvim.
+Adding a spec means creating `TESTS/<name>_spec.lua`; testing.nvim discovers it
+by its suffix.
 
 **The watch test is worth reading before touching `registry.lua`.** It writes
 through a real buffer with `vim.wait` pumping the event loop until the debounced

@@ -12,7 +12,7 @@
 --     skips, as a browser sheet does.
 -- @cache-inputs TESTS/browser/ TESTS/fixtures/keyword_page/ TESTS/fixtures/maps_page/ TESTS/fixtures/routes_page/ TESTS/fixtures/lookup_page/ lua/docmap/
 
----@param H table harness from TESTS/run.lua
+---@param H table harness from TESTS/harness.lua
 return function(H)
   local ok, eq = H.ok, H.eq
   local root = (vim.fn.getcwd():gsub("\\", "/"))

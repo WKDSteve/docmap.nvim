@@ -20,7 +20,7 @@
 -- stops being true, `node` reports a syntax error rather than a wrong result.
 -- A test helper is allowed to be narrow as long as it fails loudly.
 
----@param H table harness from TESTS/run.lua
+---@param H table harness from TESTS/harness.lua
 return function(H)
   local eq, ok = H.eq, H.ok
 
