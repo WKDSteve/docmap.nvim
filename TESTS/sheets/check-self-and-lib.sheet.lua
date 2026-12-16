@@ -1,8 +1,8 @@
 -- TESTS/sheets/check-self-and-lib.sheet.lua -- `:DocMap check` on real trees (plugin roadmap testplan M17/M7c Z.399 and
 -- M17/M10 Z.406/410; task ALL/blaetter-fuer-den-plugin-roadmap-testplan-7-bloecke):
 -- * on this checkout, no `file-holds-many-modules`: every file here is one module
--- * on the lib.nvim checkout beside this one, a module no other module requires is an `unreferenced-module`; once
---   the session has loaded it and runtime-analysis took a snapshot of the `lib` modules, that finding is gone, and
+-- * on a subtree (`lua/lib/nvim/fs`) of the lib.nvim checkout beside this one, a module no other module requires is an `unreferenced-module`; once
+--   the session has loaded it and runtime-analysis took a snapshot of that subtree's modules, that finding is gone, and
 --   no finding is new
 -- `:DocMap check` prints counts and puts only errors and warnings into the quickfix list; the sheet keeps the whole
 -- list of findings by recording what the command hands to `docmap.tally`. Nothing is written into either tree.
@@ -64,9 +64,13 @@ return {
       lua = "_G.lib = "
         .. LIB
         .. [[
+        -- a subtree of lib.nvim, not all 757 files: the check takes 4 s instead of 12 s. docmap names the snapshot
+        -- it reads by the dotted form of this source, so the snapshot below is taken under that same prefix.
+        _G.lib_source = "lua/lib/nvim/fs"
+        _G.lib_prefix = "lib.nvim.fs"
         _G.findings = nil
         vim.cmd.cd(vim.fn.fnameescape(_G.lib))
-        require("docmap").setup({ root = _G.lib, source = "lua/lib", lua_root = "lua", title = "lib.nvim" })
+        require("docmap").setup({ root = _G.lib, source = _G.lib_source, lua_root = "lua", title = "lib.nvim" })
         _G.lib_status = vim.system({ "git", "status", "--porcelain" }, { cwd = _G.lib, text = true }):wait().stdout]],
       timeout = 30000,
       note = "docmap set up on the lib.nvim checkout",
@@ -99,10 +103,10 @@ return {
     },
     {
       lua = [[
-        require("runtime-analysis.loaded").snapshot("lib", "sheet")
+        require("runtime-analysis.loaded").snapshot(_G.lib_prefix, "sheet")
         _G.findings = nil
       ]],
-      note = "the session loads it, runtime-analysis takes a snapshot of the lib modules",
+      note = "the session loads it, runtime-analysis takes a snapshot of the subtree modules",
     },
     { input = ":DocMap check<CR>" },
     {

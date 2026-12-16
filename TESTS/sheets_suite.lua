@@ -1,5 +1,5 @@
 -- TESTS/sheets_suite.lua — the live checks of TESTS/sheets/*.sheet.lua (testing.sheet), split over the spec files
--- TESTS/sheets_spec.lua and TESTS/sheets_{2,3,4}_spec.lua, the slow ones (SLOW below) in TESTS/sheets_slow_spec.lua.
+-- TESTS/sheets_spec.lua and TESTS/sheets_{2,3,4}_spec.lua.
 -- Busted style on purpose: each sheet is its own case named `sheet:<id>`, the name `testing sheets report` finds the
 -- result by, whichever file ran it.
 -- A browser sheet over a served page starts a host process, a chromium and a page load (served-runtime-detail came
@@ -99,39 +99,23 @@ end
 -- browser. It gets this editor's runtimepath, so it finds docmap and its dependencies where this run found them.
 vim.env.DOCMAP_SHAPE_HOST_RTP = vim.o.runtimepath
 
--- The sheets that need more than the 30 s of a case under load, by file name. They run in
--- TESTS/sheets_slow_spec.lua, whose case limit is theirs alone; the four parts leave them out. A sheet comes in here
--- only with a measurement of its own, written down in the header of that file.
-local SLOW = {
-  ["check-self-and-lib.sheet.lua"] = true,
-}
-
----The sheet files one spec file runs: of the parts every fourth (by the sorted file name) of those not in SLOW,
----of "slow" those in SLOW.
+---The sheet files one spec file runs: every fourth (by the sorted file name).
 ---@param files string[] every sheet file, sorted
----@param shard integer|"slow" which part (1-based), or the file of the slow sheets
----@param of? integer into how many parts the other sheets are split
+---@param shard integer which part (1-based)
+---@param of integer into how many parts the sheets are split
 ---@return string[]
 local function pick(files, shard, of)
-  local out, n = {}, 0
-  for _, path in ipairs(files) do
-    local slow = SLOW[vim.fs.basename(path)] == true
-    if shard == "slow" then
-      if slow then
-        out[#out + 1] = path
-      end
-    elseif not slow then
-      n = n + 1
-      if (n - 1) % of + 1 == shard then
-        out[#out + 1] = path
-      end
+  local out = {}
+  for n, path in ipairs(files) do
+    if (n - 1) % of + 1 == shard then
+      out[#out + 1] = path
     end
   end
   return out
 end
 
----@param shard integer|"slow" which part of the sheets this file runs (1-based), or the slow sheets
----@param of? integer into how many parts the other sheets are split
+---@param shard integer which part of the sheets this file runs (1-based)
+---@param of integer into how many parts the sheets are split
 local function run(shard, of)
   local files = sheet.files(root .. "/TESTS/sheets")
   local mine = pick(files, shard, of)
@@ -167,9 +151,9 @@ local function run(shard, of)
   end)
 end
 
--- Called as a function by each spec file; `missing_parsers`, `pick` and `SLOW` are there for
+-- Called as a function by each spec file; `missing_parsers` and `pick` are there for
 -- TESTS/sheets_suite_spec.lua.
-return setmetatable({ missing_parsers = missing_parsers, pick = pick, SLOW = SLOW }, {
+return setmetatable({ missing_parsers = missing_parsers, pick = pick }, {
   __call = function(_, shard, of)
     return run(shard, of)
   end,
