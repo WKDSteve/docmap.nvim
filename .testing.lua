@@ -43,7 +43,8 @@ return {
     -- shim_behavior_spec runs io.popen('"git" "--version" 2>&1'); the guard reads the program of
     -- such a doubly quoted shell line as git (the extra outer pair of quotes that cmd /c wants is
     -- no part of the first word), so "git" in guard_allow.spawn below covers it.
-    process_net = "error",
+    -- serve_host_spec connects to the host it started itself, on the loopback; nothing else may use the network.
+    process_net = { mode = "error", allow_hosts = { "127.0.0.1" } },
   },
   -- What the guards let through on purpose.
   guard_allow = {
@@ -111,6 +112,12 @@ return {
     apps = {
       ["shape-host"] = {
         run = { "nvim", "--headless", "-u", "NONE", "-l", "TESTS/shape_host.lua", "${temp}", "0" },
+        ready = { stdout = "^http://", as = "host", timeout_ms = 30000 },
+      },
+      -- `:DocMap serve` over a real temporary git repository (the maps-page fixture, two commits), nothing stood in
+      -- for (TESTS/serve_host.lua): the host of the History tab sheet.
+      ["serve-host"] = {
+        run = { "nvim", "--headless", "-u", "NONE", "-l", "TESTS/serve_host.lua", "${temp}", "0" },
         ready = { stdout = "^http://", as = "host", timeout_ms = 30000 },
       },
       -- `:DocMap serve` over the lookup-page fixture with a telemetry store of known content (TESTS/telemetry_host.lua).
