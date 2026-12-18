@@ -106,6 +106,30 @@ return function(H)
     ok(not has(ir, "lua/app/drop.lua"), "one named file is excludable too")
   end
 
+  -- **An entry that excludes nothing is reported.** A typo in the path fails
+  -- as quietly as the bug behind `exclude` once did: the tree simply holds what
+  -- was meant to be left out. `scan.unmatched_excludes()` names such entries
+  -- for the host to warn about; a matching entry is not named.
+  do
+    scanned({
+      ["lua/app/init.lua"] = LUA,
+      ["lua/app/generated/a.lua"] = LUA,
+    }, { source = "lua/app", exclude = { "lua/app/generated", "lua/app/nope" } })
+
+    eq(
+      table.concat(scan.unmatched_excludes(), ","),
+      "lua/app/nope",
+      "only the entry that matched nothing is named"
+    )
+
+    scanned({
+      ["lua/app/init.lua"] = LUA,
+      ["lua/app/generated/a.lua"] = LUA,
+    }, { source = "lua/app", exclude = { "./lua/app/generated/" } })
+
+    eq(#scan.unmatched_excludes(), 0, "a matching entry, however spelled, is not named")
+  end
+
   -- **An excluded file is not an unclaimed one.** The count feeds the
   -- report line "N files of a language this map contains none of", and a
   -- file the reader declared out of scope must not come back as a complaint

@@ -257,6 +257,18 @@ local function report_skipped_links()
   end
 end
 
+---Say which `opts.exclude` entries matched no path in this run. On stderr, like
+---the other notes about the run; a warning, never an error: a folder may be
+---missing for a while.
+local function report_unmatched_excludes()
+  local unmatched = require("docmap.core.scan").unmatched_excludes()
+  if #unmatched > 0 then
+    io.stderr:write(
+      i18n.t("cli.exclude.unmatched", { entries = table.concat(unmatched, ", ") }) .. "\n"
+    )
+  end
+end
+
 ---The refusal in an error `write_artifacts` raised, or `nil` when the error is
 ---something else.
 ---
@@ -386,6 +398,7 @@ local function run_report(opts, root, spec, as_json)
   end
   local ir, findings = require("docmap").scan_full(opts)
   report_skipped_links()
+  report_unmatched_excludes()
   local name = root:match("([^/]+)$") or root
   local built = rep.build(ir, findings, sections, name)
   if as_json then
@@ -559,6 +572,7 @@ function M.run(opts, argv)
 
     local ir, findings = docmap.scan_full(opts)
     report_skipped_links()
+    report_unmatched_excludes()
 
     local expected = {
       ["module_map.json"] = docmap.to_json(ir),
@@ -669,6 +683,7 @@ function M.run(opts, argv)
   -- reported before the write can refuse: a refusal used to skip that list.
   local ir, findings = docmap.scan_full(opts)
   report_skipped_links()
+  report_unmatched_excludes()
   local wrote, written = pcall(docmap.write_artifacts, ir, findings, opts)
   if not wrote then
     -- A refusal to write the map (an `out_dir` that is not a plain relative

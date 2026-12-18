@@ -131,6 +131,13 @@ local function undot(p)
   return (p:gsub("^%./+", ""))
 end
 
+---What the last scan declared in `opts.exclude` and which entries any walk matched
+---since; see `M.unmatched_excludes`. Module state, like `safe_fs.skipped`.
+---@type {raw: string, norm: string}[]
+local exclude_declared = {}
+---@type table<string, true>
+local exclude_hits = {}
+
 ---The predicate behind `opts.exclude`, shared by every walk over the
 ---repository (the source scan here and the Markdown corpus in
 ---`core/docs.lua`), so an excluded path is left alone by all of them.
@@ -152,11 +159,29 @@ function M.exclude_matcher(list)
     rel = undot(slash(rel))
     for _, entry in ipairs(exclude) do
       if rel == entry or rel:sub(1, #entry + 1) == entry .. "/" then
+        exclude_hits[entry] = true
         return true
       end
     end
     return false
   end
+end
+
+---`opts.exclude` entries of the last scan that excluded no path in this run,
+---as the reader wrote them. An entry that matches nothing is almost always a
+---typo or a moved folder, and it fails as silently as the bug it is checked
+---for: the tree just contains what was meant to be left out. Read after the
+---scan (and the Markdown corpus walk of `check`, which shares the matcher), by
+---the host that reports it; the scan itself does not notify.
+---@return string[] entries In the order of `opts.exclude`.
+function M.unmatched_excludes()
+  local out = {}
+  for _, entry in ipairs(exclude_declared) do
+    if not exclude_hits[entry.norm] then
+      out[#out + 1] = entry.raw
+    end
+  end
+  return out
 end
 
 ---`safe_fs.walk_files` below `start`, leaving out what `exclude` names (as
@@ -494,6 +519,13 @@ function M.scan(opts)
   -- source root `.` builds `./ui/x.ts`, a walk from `ui` builds `ui/x.ts`,
   -- and an entry is the same path written either way. Without stripping
   -- both, `ui/x.ts` silently matched nothing under the root `.`.
+  exclude_declared, exclude_hits = {}, {}
+  for _, entry in ipairs(opts.exclude or {}) do
+    local norm = undot(chomp(slash(entry)))
+    if norm ~= "" then
+      exclude_declared[#exclude_declared + 1] = { raw = entry, norm = norm }
+    end
+  end
   local excluded = M.exclude_matcher(opts.exclude)
 
   -- Every directory the scan reads, from the source roots down, is reached

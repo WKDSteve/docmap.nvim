@@ -12,6 +12,19 @@ local list = require("lib.nvim.ui.list")
 
 local M = {}
 
+---Warn about `opts.exclude` entries that excluded no path in the run just done.
+---Here and not in `core/scan.lua`, which must not notify; a warning, not a
+---`check` finding, because a folder may be missing for a while.
+---@param ctx Docmap.Bindings.Ctx
+local function report_unmatched_excludes(ctx)
+  local unmatched = require("docmap.core.scan").unmatched_excludes()
+  if #unmatched > 0 then
+    ctx.notify.warn(
+      i18n.t("editor.generate.exclude-unmatched", { entries = table.concat(unmatched, ", ") })
+    )
+  end
+end
+
 ---Report `opts.debug` timings, if any were collected.
 ---
 ---The reporting half of `core/timing.lua`. It lives here because `core` must
@@ -71,6 +84,7 @@ function M.run(ctx, opts)
   end
 
   report_timing(ctx, ir)
+  report_unmatched_excludes(ctx)
 
   -- Asynchronous (pandoc, via pdfport.nvim) and opt-in, so it is reported
   -- separately from the "wrote N artifacts" notification above rather than
@@ -119,6 +133,7 @@ end
 function M.check(ctx)
   local docmap = require("docmap")
   local _, findings = ctx.handle.rescan()
+  report_unmatched_excludes(ctx)
   local tally = docmap.tally(findings)
   local counts = {
     errors = ("%d"):format(tally.error),
