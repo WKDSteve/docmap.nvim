@@ -41,7 +41,9 @@ return {
     -- The language filter of the legend. The fixture is Lua only, so the legend stays hidden; a chip for a language
     -- the map does not hold goes through the legend's own click handler and leaves no Lua module selected.
     {
-      expect = '(b => (b.innerHTML = \'<button type="button" data-lang="python">python</button>\','
+      -- built as nodes: the page's own policy requires trusted types, so a string assigned to `innerHTML` throws
+      expect = "(b => (b.replaceChildren(Object.assign(document.createElement('button'), { type: 'button',"
+        .. " textContent: 'python' })), b.firstChild.setAttribute('data-lang', 'python'),"
         .. " b.querySelector('[data-lang]').click(), true))(document.getElementById('langbar-h'))",
       note = "a language chip is chosen in the legend",
     },
@@ -50,7 +52,8 @@ return {
       note = "the dots of the other language dim, as boxes, rows and tiles do",
     },
     {
-      expect = '(b => (b.innerHTML = \'<button type="button" data-lang-clear="1">all</button>\','
+      expect = "(b => (b.replaceChildren(Object.assign(document.createElement('button'), { type: 'button',"
+        .. " textContent: 'all' })), b.firstChild.setAttribute('data-lang-clear', '1'),"
         .. " b.querySelector('[data-lang-clear]').click(), true))(document.getElementById('langbar-h'))",
       note = "the filter is cleared",
     },
