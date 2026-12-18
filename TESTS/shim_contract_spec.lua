@@ -188,6 +188,8 @@ return function(H)
     ["vim.fn.tempname"] = "core/luals.lua — scratch dir for the --doc run, same reason",
     -- Reached, but only as a probe of its absence: the standalone build never
     -- derives repo_url/branch from git (standalone/docmap.lua says so).
+    ["vim.api"] = "core/scan_cache.lua — under pcall, to find the parser library for the cache key; the standalone build has no parser loader of its own",
+    ["vim.api.nvim_get_runtime_file"] = "core/scan_cache.lua — the same probe, under pcall",
     ["vim.system"] = "core/scan.lua — probed, not called: no git derivation without it",
   }
 
@@ -258,6 +260,13 @@ return function(H)
     get = "lua_object",
     has = "lua_object",
     register = "lua_object",
+    -- `core/scan_cache.lua`: the object `scan_cache.open` returns, a plain Lua table with a metatable.
+    file = "lua_object",
+    key = "lua_object",
+    markers = "lua_object",
+    parser = "lua_object",
+    prune = "lua_object",
+    scan_file = "lua_object",
     reset = "lua_object",
     -- Installed by standalone/treesitter.lua onto the node metatable.
     start = "ts_shim",

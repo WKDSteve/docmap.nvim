@@ -3,7 +3,7 @@
 > **Generated** by `docmap`. Do not edit by hand — run `:DocMap`
 > (or `nvim --headless -l scripts/gen_map.lua`) to regenerate.
 
-**8 modules** · 8 namespaces · 166 helper files
+**8 modules** · 8 namespaces · 167 helper files
 
 The [interactive map](index.html) has filtering, full descriptions and
 source links; this page is the version the code host renders directly.
@@ -98,6 +98,7 @@ flowchart LR
   nlua_docmap_core_safe_fs_lua["docmap.core.safe_fs"]
   nlua_docmap_core_safe_out_dir_lua["docmap.core.safe_out_dir"]
   nlua_docmap_core_scan_lua["docmap.core.scan"]
+  nlua_docmap_core_scan_cache_lua["docmap.core.scan_cache"]
   nlua_docmap_core_scopes_lua["docmap.core.scopes"]
   nlua_docmap_core_snippet_lua["docmap.core.snippet"]
   nlua_docmap_core_soft_require_lua["docmap.core.soft_require"]
@@ -263,7 +264,9 @@ flowchart LR
   nlua_docmap_core_scan_lua --> nlua_docmap_core_markers_lua
   nlua_docmap_core_scan_lua --> nlua_docmap_core_plugins_lua
   nlua_docmap_core_scan_lua --> nlua_docmap_core_safe_fs_lua
+  nlua_docmap_core_scan_lua --> nlua_docmap_core_scan_cache_lua
   nlua_docmap_core_scan_lua --> nlua_docmap_core_snippet_lua
+  nlua_docmap_core_scan_cache_lua --> nlua_docmap_core_markers_lua
   nlua_docmap_core_spec_scan_lua --> nlua_docmap_core_ts_parse_lua
   nlua_docmap_core_startup_graph_lua --> nlua_docmap_core_soft_require_lua
   nlua_docmap_core_symbols_lua --> nlua_docmap_core_scan_lua

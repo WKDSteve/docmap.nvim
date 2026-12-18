@@ -2707,6 +2707,34 @@ Two decisions make `--check` possible:
 
 Output is byte-identical across runs on unchanged input.
 
+## The per-file extraction cache (`opts.scan_cache`)
+
+Reading a file is most of a scan: on lib.nvim (1048 files, `TRI-8MQPBJ4`, one run each) a scan takes 8.6 s with the
+cache cold, 1.0 s warm and 5.5 s with the cache off; the warm one holds less memory (Lua heap 21 MB against 26 MB, process
+42 MB against 73 MB), because the parsers are not loaded for a file that is not read. The cold run is slower than "off"
+because it also stores what it read (hash, JSON round trip, write).
+
+[`core/scan_cache.lua`](../lua/docmap/core/scan_cache.lua) keeps what the two per-file extractions of
+[`core/scan.lua`](../lua/docmap/core/scan.lua) return (a backend's `scan_file` and `markers.scan_file`); everything
+built from them (the tree, resolved calls, findings) is computed again on every scan, so a warm scan serialises to the
+same bytes as a cold one (`TESTS/scan_cache_spec.lua` pins that).
+
+- **Key: content, never the clock.** The SHA-256 of the file's bytes, the backend and the file extension, the hash of
+  every `.lua` file under `lua/docmap/core` (an edit to an extractor makes every old entry unreachable), the settings the
+  extractors read (`snippet_max_lines`, the `bindings`/`plugins` wrappers, the marker keywords) and the identity of the
+  tree-sitter parser (its file, size and mtime). A backend whose grammar does not load is not cached at all, so the empty
+  result of a missing parser is never stored.
+- **Entries are untrusted.** Header (schema, key, digest of the body) plus JSON body; one that does not match, does not
+  parse or is not ours is deleted and read as a miss. A result is stored only if it survives a JSON round trip equal.
+- **Bounded.** Entries over 4 MB are not stored; after a scan that stored something the directory is pruned to 20 000
+  entries, oldest first.
+- **Where, and off.** `stdpath("cache")/docmap/scan`, outside the repository. `opts.scan_cache = false` (default
+  `true`) or `DOCMAP_SCAN_CACHE=0` switches it off; `DOCMAP_SCAN_CACHE=<dir>` moves it. A host without `vim.json` or
+  `vim.fn.sha256` (the standalone build) runs without it. A scan called without going through `config.build` has no
+  `scan_cache` and does not use it.
+- `require("docmap.core.scan").last_cache` is `{ hits, misses, stored }` of the last scan, or nil without a cache; it is
+  deliberately not in the IR.
+
 ## Why `--check` does not regenerate
 
 A hook that regenerates and stages output produces diffs the author never

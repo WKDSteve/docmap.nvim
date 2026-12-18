@@ -438,6 +438,29 @@ local function zero_stats()
   }
 end
 
+---A backend's `scan_file`, through the extraction cache when there is one.
+---@param cache Docmap.ScanCache?
+---@param backend Docmap.LangBackend
+---@param abs string
+local function file_scan(cache, backend, abs)
+  if cache then
+    return cache:scan_file(backend, abs)
+  end
+  return backend.scan_file(abs)
+end
+
+---`markers.scan_file`, through the extraction cache when there is one.
+---@param cache Docmap.ScanCache?
+---@param backend Docmap.LangBackend
+---@param abs string
+---@return Docmap.MarkerNote[]
+local function file_markers(cache, backend, abs)
+  if cache then
+    return cache:markers(backend, abs)
+  end
+  return marker_scan.scan_file(abs, backend)
+end
+
 ---@param opts Docmap.Opts
 ---@return Docmap.IR
 function M.scan(opts)
@@ -509,6 +532,10 @@ function M.scan(opts)
   -- about languages reads all of them however narrowly the previous scan in
   -- this process was configured.
   lang_registry.set_enabled(opts.languages)
+
+  -- The per-file extraction cache (`core/scan_cache.lua`), opened after the scan-scoped settings above are
+  -- in place: they are part of its key. `nil` means off, and every call below then reads the file itself.
+  local cache = require("docmap.core.scan_cache").open(opts)
 
   -- `opts.exclude`: repository-relative paths this walk does not descend
   -- into and does not read.
@@ -702,7 +729,7 @@ function M.scan(opts)
     local fns, calls, requires, syms, plugins, endpoints, loc, binds = {}, {}, {}, {}, {}, {}, 0, {}
     if module_backend then
       fns, calls, requires, syms, plugins, endpoints, loc, binds =
-        module_backend.scan_file(module_abs)
+        file_scan(cache, module_backend, module_abs)
     end
 
     -- Own tally for this directory: what sits directly in it, plus its
@@ -765,7 +792,7 @@ function M.scan(opts)
       -- Markers live in the module file itself. A namespace with no
       -- module file of any language has no text of its own to read,
       -- and gets an empty list rather than the parent's.
-      markers = module_backend and marker_scan.scan_file(module_abs, module_backend) or {},
+      markers = module_backend and file_markers(cache, module_backend, module_abs) or {},
       stats = own,
       requires = {},
       required_by = {},
@@ -821,7 +848,7 @@ function M.scan(opts)
         counts.file = counts.file + 1
         claimed[leaf_backend.name] = (claimed[leaf_backend.name] or 0) + 1
         local leaf_fns, leaf_calls, leaf_requires, leaf_syms, leaf_plugins, leaf_endpoints, leaf_loc, leaf_binds =
-          leaf_backend.scan_file(child_abs)
+          file_scan(cache, leaf_backend, child_abs)
         local leaf_stats = zero_stats()
         leaf_stats.files_lua = 1
         leaf_stats.lines = leaf_loc
@@ -849,7 +876,7 @@ function M.scan(opts)
           plugins = leaf_plugins,
           endpoints = leaf_endpoints,
           bindings = leaf_binds,
-          markers = marker_scan.scan_file(child_abs, leaf_backend),
+          markers = file_markers(cache, leaf_backend, child_abs),
           stats = leaf_stats,
           requires = {},
           required_by = {},
@@ -1134,6 +1161,13 @@ function M.scan(opts)
       end
     end
   end
+
+  if cache then
+    cache:prune()
+  end
+  -- Not in the IR: a warm scan must serialise byte for byte like a cold one.
+  M.last_cache = cache and { hits = cache.hits, misses = cache.misses, stored = cache.stored }
+    or nil
 
   return ir
 end

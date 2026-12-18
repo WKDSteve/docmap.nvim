@@ -87,6 +87,7 @@ M.KNOWN_OPTS_KEYS = {
   plugins = true,
   bindings = true,
   snippet_max_lines = true,
+  scan_cache = true,
   generate_all = true,
   browse = true,
   diagram = true,

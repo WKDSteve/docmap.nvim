@@ -1,0 +1,481 @@
+---@module 'docmap.core.scan_cache'
+--- What reading one source file produced, kept on disk so the next scan does not read it again.
+---
+--- **What is cached.** The two per-file extractions of `core/scan.lua`: a backend's `scan_file` (functions,
+--- calls, requires, symbols, plugins, endpoints, line count, bindings) and `markers.scan_file`. Everything
+--- built from them afterwards (the tree, the resolved calls, the findings) is computed fresh on every scan,
+--- so a warm scan differs from a cold one in nothing but the time spent in the parsers.
+---
+--- **The key is the content, never the clock.** `sha256(engine, backend, parser, config, extension, text)`:
+---
+---   * `engine`  the hash of every `.lua` file under `lua/docmap/core` plus `M.SCHEMA`: an edit to an
+---               extractor (or to anything it calls) is a different engine, so no entry of the old one is read.
+---   * `parser`  whether the backend's tree-sitter grammar loads here, and which file it is (size and mtime of
+---               the parser library, which is the one place a timestamp is the honest answer: the library is
+---               not read). A file read while the grammar was missing gives a degraded, empty result; with no
+---               grammar the backend is simply not cached, so that result is never stored under a key a
+---               machine with the grammar would look up.
+---   * `config`  the scan-scoped settings the extractors read from module state: the snippet line cap, the
+---               binding and plugin wrappers, the marker keywords.
+---   * `text`    the bytes of the file. Touching a file without changing it is still a hit; changing one byte is
+---               a miss.
+---
+--- **Entries are untrusted.** The cache directory is user-writable state outside the repository. An entry is a
+--- header line (`docmap-scan-cache <schema> <key> <sha256 of the body>`) and a JSON body; it is used only when
+--- the header names this key and the body hashes to its stated digest and decodes to a table. Anything else
+--- (a truncated write, another version, a hand-edit, a file that is not an entry) is deleted and read as a
+--- miss. A result is stored only when it survives a JSON round trip unchanged (`vim.deep_equal`), so a warm
+--- read can never differ from the cold one in a way the cold one did not already show.
+---
+--- **Bounded.** After a scan that wrote entries the directory is pruned to `MAX_ENTRIES` files (oldest
+--- first).
+---
+--- **Where.** `stdpath("cache")/docmap/scan`, or the directory in `$DOCMAP_SCAN_CACHE`; the values `0`, `off`
+--- and `false` there switch it off. A host without `vim.json`, `vim.fn.sha256` or a cache directory gets no
+--- cache and no error.
+
+local M = {}
+
+---Bumped when the layout of an entry changes; part of both the key and the header.
+M.SCHEMA = 1
+
+---Most entries kept; the directory is pruned back to this after a scan that stored something.
+M.MAX_ENTRIES = 20000
+
+---Entries larger than this (bytes of body) are not stored: one huge file must not fill the cache.
+M.MAX_ENTRY_BYTES = 4 * 1024 * 1024
+
+local uv = vim.uv or vim.loop
+
+---@type string|false|nil
+local engine_memo = nil
+
+---@param path string
+---@return string?
+local function read_file(path)
+  local fd = io.open(path, "rb")
+  if not fd then
+    return nil
+  end
+  local s = fd:read("*a")
+  fd:close()
+  return s
+end
+
+---@return boolean
+local function capable()
+  return type(vim) == "table"
+    and type(vim.json) == "table"
+    and type(vim.json.encode) == "function"
+    and type(vim.fn) == "table"
+    and type(vim.fn.sha256) == "function"
+    and uv ~= nil
+end
+
+---@param s string
+---@return string
+local function sha(s)
+  return vim.fn.sha256(s)
+end
+
+---Directory of `lua/docmap/core`, found from this file's own location.
+---@return string?
+local function core_dir()
+  local src = debug.getinfo(1, "S").source
+  if type(src) ~= "string" or src:sub(1, 1) ~= "@" then
+    return nil
+  end
+  local dir = src:sub(2):gsub("\\", "/"):match("^(.*)/[^/]+$")
+  return dir
+end
+
+---Hash of the extraction code. Computed once per process; `false` when the sources cannot be read (a bundled or
+---standalone build), which switches the cache off rather than keying it on nothing.
+---@return string|false
+function M.engine()
+  if engine_memo ~= nil then
+    return engine_memo
+  end
+  engine_memo = false
+  local dir = core_dir()
+  if not dir or not capable() then
+    return engine_memo
+  end
+  local files = {}
+  local function walk(d)
+    local h = uv.fs_scandir(d)
+    if not h then
+      return
+    end
+    while true do
+      local name, kind = uv.fs_scandir_next(h)
+      if not name then
+        break
+      end
+      local p = d .. "/" .. name
+      if kind == "directory" then
+        walk(p)
+      elseif name:match("%.lua$") then
+        files[#files + 1] = p
+      end
+    end
+  end
+  walk(dir)
+  if #files == 0 then
+    return engine_memo
+  end
+  table.sort(files)
+  local parts = { "schema=" .. M.SCHEMA }
+  for _, p in ipairs(files) do
+    local text = read_file(p)
+    if not text then
+      return engine_memo
+    end
+    parts[#parts + 1] = p:sub(#dir + 1) .. ":" .. sha(text)
+  end
+  engine_memo = sha(table.concat(parts, "\n"))
+  return engine_memo
+end
+
+---Forget the memoised engine hash (a spec that edits an extractor in a copy asks for a fresh one).
+function M.reset()
+  engine_memo = nil
+end
+
+---@param v any
+---@return string
+local function canon(v)
+  local t = type(v)
+  if t ~= "table" then
+    return t == "string" and ("%q"):format(v) or tostring(v)
+  end
+  local keys = {}
+  for k in pairs(v) do
+    keys[#keys + 1] = k
+  end
+  table.sort(keys, function(a, b)
+    return tostring(a) < tostring(b)
+  end)
+  local out = {}
+  for _, k in ipairs(keys) do
+    out[#out + 1] = canon(k) .. "=" .. canon(v[k])
+  end
+  return "{" .. table.concat(out, ",") .. "}"
+end
+
+---The settings the extractors read from module state.
+---@return string
+local function config_fingerprint()
+  local function mod(name)
+    local ok, m = pcall(require, name)
+    return ok and m or {}
+  end
+  return sha(canon({
+    snippet = mod("docmap.core.snippet").MAX_LINES,
+    bindings = mod("docmap.core.bindings").WRAPPERS,
+    plugins = mod("docmap.core.plugins").WRAPPERS,
+    markers = mod("docmap.core.markers").KEYWORDS,
+  }))
+end
+
+---Where the cache lives, or nil when it is off.
+---@param opts table
+---@return string?
+local function resolve_dir(opts)
+  local process_env = vim.env
+  local env = process_env and process_env.DOCMAP_SCAN_CACHE or nil
+  if env ~= nil and env ~= "" then
+    local low = env:lower()
+    if low == "0" or low == "off" or low == "false" then
+      return nil
+    end
+    return (env:gsub("\\", "/"):gsub("/+$", ""))
+  end
+  if opts.scan_cache ~= true then
+    return nil
+  end
+  local ok, base = pcall(vim.fn.stdpath, "cache")
+  if not ok or type(base) ~= "string" or base == "" then
+    return nil
+  end
+  return (base:gsub("\\", "/")) .. "/docmap/scan"
+end
+
+---@class Docmap.ScanCache
+---@field dir string
+---@field engine string
+---@field config string
+---@field stored integer Entries written by this scan.
+---@field hits integer
+---@field misses integer
+---@field parsers table<string, string|false>
+local Cache = {}
+Cache.__index = Cache
+
+---@param backend Docmap.LangBackend
+---@return string|false fingerprint, false when the backend cannot be cached right now
+function Cache:parser(backend)
+  local name = backend.name
+  local memo = self.parsers[name]
+  if memo ~= nil then
+    return memo
+  end
+  local fp = "-"
+  if backend.grammar then
+    local ok, added = pcall(function()
+      return vim.treesitter.language.add(backend.grammar)
+    end)
+    if not ok or added ~= true then
+      self.parsers[name] = false
+      return false
+    end
+    fp = "loaded"
+    local okf, found = pcall(function()
+      return vim.api.nvim_get_runtime_file("parser/" .. backend.grammar .. ".*", false)[1]
+    end)
+    if okf and found then
+      local st = uv.fs_stat(found)
+      if st then
+        fp = ("%s:%d:%d"):format(found, st.size, st.mtime and st.mtime.sec or 0)
+      end
+    end
+  end
+  self.parsers[name] = fp
+  return fp
+end
+
+---@param kind string
+---@param backend Docmap.LangBackend
+---@param path string
+---@return string? key
+function Cache:key(kind, backend, path)
+  local fp = self:parser(backend)
+  if not fp then
+    return nil
+  end
+  local text = read_file(path)
+  if not text then
+    return nil
+  end
+  local ext = (path:match("%.([%w_]+)$") or ""):lower()
+  return sha(
+    table.concat({ self.engine, self.config, kind, backend.name, fp, ext, sha(text) }, "\0")
+  )
+end
+
+---@param key string
+---@return string
+function Cache:file(key)
+  return ("%s/%s/%s.json"):format(self.dir, key:sub(1, 2), key)
+end
+
+---@param key string
+---@return table?
+function Cache:read(key)
+  local file = self:file(key)
+  local raw = read_file(file)
+  if not raw then
+    return nil
+  end
+  local head, body = raw:match("^([^\n]*)\n(.*)$")
+  local good = false
+  local data
+  if head then
+    local tag, schema, k, digest = head:match("^(%S+) (%S+) (%S+) (%S+)$")
+    if
+      tag == "docmap-scan-cache"
+      and schema == tostring(M.SCHEMA)
+      and k == key
+      and digest == sha(body)
+    then
+      local ok, decoded = pcall(vim.json.decode, body)
+      if ok and type(decoded) == "table" then
+        good, data = true, decoded
+      end
+    end
+  end
+  if not good then
+    pcall(uv.fs_unlink, file)
+    return nil
+  end
+  return data
+end
+
+---Create `dir` and the missing directories above it (the shim has no `vim.fn.mkdir`).
+---@param dir string
+local function mkdirp(dir)
+  if uv.fs_stat(dir) then
+    return
+  end
+  local parent = dir:match("^(.*)/[^/]+$")
+  if parent and parent ~= "" and parent ~= dir then
+    mkdirp(parent)
+  end
+  uv.fs_mkdir(dir, 448)
+end
+
+---@param key string
+---@param data table
+function Cache:write(key, data)
+  local ok, body = pcall(vim.json.encode, data)
+  if not ok or #body > M.MAX_ENTRY_BYTES then
+    return
+  end
+  local okd, back = pcall(vim.json.decode, body)
+  if not okd or not vim.deep_equal(back, data) then
+    return
+  end
+  local file = self:file(key)
+  mkdirp(file:match("^(.*)/[^/]+$"))
+  local tmp = ("%s.%d.tmp"):format(file, uv.os_getpid())
+  local fd = io.open(tmp, "wb")
+  if not fd then
+    return
+  end
+  fd:write(("docmap-scan-cache %d %s %s\n"):format(M.SCHEMA, key, sha(body)), body)
+  fd:close()
+  if not uv.fs_rename(tmp, file) then
+    pcall(uv.fs_unlink, tmp)
+    return
+  end
+  self.stored = self.stored + 1
+end
+
+---A backend's `scan_file`, through the cache.
+---@param backend Docmap.LangBackend
+---@param path string
+---@return Docmap.FunctionInfo[] fns, Docmap.RawCall[] calls, Docmap.RawRequire[] requires, Docmap.SymbolInfo[] syms, table[] plugins, Docmap.EndpointSpec[] endpoints, integer loc, Docmap.BindingSpec[] binds
+function Cache:scan_file(backend, path)
+  local key = self:key("scan", backend, path)
+  if key then
+    local d = self:read(key)
+    if
+      d
+      and d.functions
+      and d.calls
+      and d.requires
+      and d.symbols
+      and d.plugins
+      and d.endpoints
+      and d.bindings
+    then
+      self.hits = self.hits + 1
+      return d.functions,
+        d.calls,
+        d.requires,
+        d.symbols,
+        d.plugins,
+        d.endpoints,
+        d.loc or 0,
+        d.bindings
+    end
+  end
+  local fns, calls, requires, syms, plugins, endpoints, loc, binds = backend.scan_file(path)
+  if key then
+    self.misses = self.misses + 1
+    -- Encoded here, before the caller adds anything to these tables.
+    self:write(key, {
+      functions = fns,
+      calls = calls,
+      requires = requires,
+      symbols = syms,
+      plugins = plugins,
+      endpoints = endpoints,
+      loc = loc,
+      bindings = binds,
+    })
+  end
+  return fns, calls, requires, syms, plugins, endpoints, loc, binds
+end
+
+---`markers.scan_file`, through the cache.
+---@param backend Docmap.LangBackend
+---@param path string
+---@return Docmap.MarkerNote[]
+function Cache:markers(backend, path)
+  local markers = require("docmap.core.markers")
+  local key = self:key("markers", backend, path)
+  if key then
+    local d = self:read(key)
+    if d and type(d.markers) == "table" then
+      self.hits = self.hits + 1
+      return d.markers
+    end
+  end
+  local out = markers.scan_file(path, backend)
+  if key then
+    self.misses = self.misses + 1
+    self:write(key, { markers = out })
+  end
+  return out
+end
+
+---Delete the oldest entries beyond `MAX_ENTRIES`.
+function Cache:prune()
+  if self.stored == 0 then
+    return
+  end
+  local files = {}
+  local top = uv.fs_scandir(self.dir)
+  if not top then
+    return
+  end
+  while true do
+    local name, kind = uv.fs_scandir_next(top)
+    if not name then
+      break
+    end
+    if kind == "directory" then
+      local sub = uv.fs_scandir(self.dir .. "/" .. name)
+      while sub do
+        local f = uv.fs_scandir_next(sub)
+        if not f then
+          break
+        end
+        local p = self.dir .. "/" .. name .. "/" .. f
+        local st = uv.fs_stat(p)
+        if st then
+          files[#files + 1] = { p = p, t = st.mtime.sec * 1e9 + (st.mtime.nsec or 0) }
+        end
+      end
+    end
+  end
+  local over = #files - M.MAX_ENTRIES
+  if over <= 0 then
+    return
+  end
+  table.sort(files, function(a, b)
+    return a.t < b.t
+  end)
+  for i = 1, over do
+    pcall(uv.fs_unlink, files[i].p)
+  end
+end
+
+---A cache for one scan, or nil when caching is off or impossible here.
+---@param opts table
+---@return Docmap.ScanCache?
+function M.open(opts)
+  if not capable() then
+    return nil
+  end
+  local dir = resolve_dir(opts)
+  if not dir then
+    return nil
+  end
+  local engine = M.engine()
+  if not engine then
+    return nil
+  end
+  return setmetatable({
+    dir = dir,
+    engine = engine,
+    config = config_fingerprint(),
+    stored = 0,
+    hits = 0,
+    misses = 0,
+    parsers = {},
+  }, Cache)
+end
+
+return M

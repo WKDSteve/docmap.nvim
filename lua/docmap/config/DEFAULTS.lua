@@ -40,6 +40,8 @@ local DEFAULTS = {
   command_name = "DocMap",
   browse_command_name = "DocBrowse",
   progress_style = "auto",
+  -- The per-file extraction cache (`core/scan_cache.lua`): outside the repository, keyed by content.
+  scan_cache = true,
   -- Register a position preview with hover.nvim, so resting the cursor on a
   -- dotted module name says what that module is -- read out of the map this
   -- plugin writes, with no scan at runtime. A no-op without hover.nvim.
