@@ -27,6 +27,26 @@ local esc = require("lib.lua.strings.encoding").html_escape
 
 local CSS = require("docmap.core.render.html.css")
 
+---The page's own policy, as `<meta http-equiv="Content-Security-Policy">` (WSEC-04): opened from disk (`file://`)
+---the page has no header to carry one. Directly after `<meta charset>`, since a `<meta>` policy does not apply
+---to what precedes it, and without the directives a `<meta>` ignores (`frame-ancestors`, `report-uri`, `sandbox`).
+---
+---Inline script and style stay allowed: the page is one self-contained file. `connect-src 'self'` is for the
+---`/api/...` reads of a served page (the editor's server, docmap-desktop); opened from disk it reaches nothing.
+---`require-trusted-types-for 'script'` is what `TESTS/trusted_types_spec.lua` holds the script to; there is no
+---`trusted-types` directive because the page creates no policy, so the policy names a host sets (docmap-desktop:
+---`trusted-types docmap`) cannot clash with this one: a `<meta>` only narrows what the host already allows.
+M.CSP = table.concat({
+  "default-src 'none'",
+  "script-src 'unsafe-inline'",
+  "style-src 'unsafe-inline'",
+  "img-src data: blob:",
+  "connect-src 'self'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "require-trusted-types-for 'script'",
+}, "; ")
+
 local JS = require("docmap.core.render.html.js")
 
 -- The interface catalog and its JavaScript runtime (`docs/i18n.md`).
@@ -286,6 +306,7 @@ function M.render(ir, findings, opts)
   return table.concat({
     "<!doctype html>",
     '<html lang="en"><head><meta charset="utf-8">',
+    '<meta http-equiv="Content-Security-Policy" content="' .. M.CSP .. '">',
     '<meta name="viewport" content="width=device-width,initial-scale=1">',
     "<title>",
     esc(ir.meta.title),

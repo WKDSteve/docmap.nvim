@@ -40,6 +40,36 @@ return function(H)
   end
   eq(select(2, code:gsub("%.src%s*=", "")), 0, "page script: no assignment to a .src")
 
+  -- ── The page carries its own policy (WSEC-04) ────────────────────────────
+  -- Opened from disk the page has no header, so the policy is a `<meta>` directly after `<meta charset>` (one
+  -- placed later does not apply to what precedes it), with `require-trusted-types-for 'script'` and none of the
+  -- directives a `<meta>` ignores.
+  do
+    local fixture = root .. "/TESTS/fixtures/keyword_page"
+    local opts = require("docmap.config").build(fixture, { source = "lua" })
+    local ir, findings = require("docmap").scan_full(opts)
+    local html = require("docmap").render.html(ir, findings, opts)
+    local head = html:match("<head>(.-)</head>") or ""
+    local csp = head:match('<meta http%-equiv="Content%-Security%-Policy" content="([^"]*)">')
+    ok(csp ~= nil, "page: a Content-Security-Policy <meta> in the head")
+    csp = csp or ""
+    ok(
+      head:match('^<meta charset="utf%-8"><meta http%-equiv="Content%-Security%-Policy"') ~= nil,
+      "page: the policy <meta> is the first thing after <meta charset>"
+    )
+    ok(
+      csp:find("require-trusted-types-for 'script'", 1, true) ~= nil,
+      "page: policy requires trusted types"
+    )
+    for _, ignored in ipairs({ "frame-ancestors", "report-uri", "sandbox" }) do
+      ok(
+        not csp:find(ignored, 1, true),
+        "page: " .. ignored .. " is ignored in a <meta>, so it is not there"
+      )
+    end
+    eq(csp, require("docmap.core.render.html").CSP, "page: the policy is the one the module names")
+  end
+
   -- ── The page under the policy ────────────────────────────────────────────
   if vim.fn.executable("node") == 0 then
     -- not applicable here, said out loud (the harness has no skip; CI-16)
