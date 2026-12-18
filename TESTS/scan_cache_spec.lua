@@ -142,6 +142,35 @@ return function(H)
     damaged("other schema", (head:gsub(" 1 ", " 99 ", 1)) .. "\n" .. body)
     damaged("not json", head:gsub("%S+$", vim.fn.sha256("}{")) .. "\n}{")
 
+    -- an entry that is ours by digest but not shaped like a result is a miss as well
+    vim.fn.delete(cdir, "rf")
+    local cold_again = run()
+    local forged
+    for _, f in ipairs(vim.fn.globpath(cdir, "*/*.json", false, true)) do
+      local h, b = H.slurp(f):match("^([^\n]*)\n(.*)$")
+      if b:find('"functions"', 1, true) then
+        local nb = vim.json.encode({
+          functions = 5,
+          calls = {},
+          requires = {},
+          symbols = {},
+          plugins = {},
+          endpoints = {},
+          bindings = {},
+          loc = 1,
+        })
+        local fd = assert(io.open(f, "wb"))
+        fd:write((h:gsub("%S+$", vim.fn.sha256(nb))), "\n", nb)
+        fd:close()
+        forged = true
+        break
+      end
+    end
+    ok(forged, "forged: an entry was found to forge")
+    local again, cf = run()
+    eq(again, cold_again, "forged: the map is right")
+    ok(cf.misses >= 1, "forged: the ill-shaped entry was a miss")
+
     -- bounded: past the cap the oldest entries go
     cache_mod.MAX_ENTRIES = 2
     write_module("gamma", { "---@module 'proj.gamma'", "--- Third.", "local M = {}", "return M" })

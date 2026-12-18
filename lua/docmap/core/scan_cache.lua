@@ -341,6 +341,27 @@ function Cache:write(key, data)
   self.stored = self.stored + 1
 end
 
+---Whether a decoded entry has the eight slots of `scan_file`, each of the type a caller indexes: an entry that
+---passed its digest is still data from a writable directory.
+---@param d table
+---@return boolean
+local function shaped(d)
+  for _, k in ipairs({
+    "functions",
+    "calls",
+    "requires",
+    "symbols",
+    "plugins",
+    "endpoints",
+    "bindings",
+  }) do
+    if type(d[k]) ~= "table" then
+      return false
+    end
+  end
+  return d.loc == nil or type(d.loc) == "number"
+end
+
 ---A backend's `scan_file`, through the cache.
 ---@param backend Docmap.LangBackend
 ---@param path string
@@ -349,16 +370,7 @@ function Cache:scan_file(backend, path)
   local key = self:key("scan", backend, path)
   if key then
     local d = self:read(key)
-    if
-      d
-      and d.functions
-      and d.calls
-      and d.requires
-      and d.symbols
-      and d.plugins
-      and d.endpoints
-      and d.bindings
-    then
+    if d and shaped(d) then
       self.hits = self.hits + 1
       return d.functions,
         d.calls,
