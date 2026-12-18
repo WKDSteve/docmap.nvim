@@ -7,7 +7,7 @@
 -- the continuation was glued onto it. An empty `---@description` still introduces the prose below it.
 
 return function(H)
-  local eq = H.eq
+  local eq, ok = H.eq, H.ok
   local scan = require("docmap.core.scan")
 
   local root = H.tmpfile("_tag_continuation")
@@ -67,6 +67,31 @@ return function(H)
     "a wrapped @brief is read whole, not from its second line"
   )
   eq(parsed.tags.param, nil, "no stray tag value from the brief fixture")
+
+  local both = write("lua/tc/both.lua", {
+    "---@module 'tc.both'",
+    "---@brief A statusline component: the current case. Second brief sentence.",
+    "--- count, and an SLA badge.",
+    "---@description",
+    "--- The prose under the description tag.",
+    "",
+    "local M = {}",
+    "return M",
+  })
+  local both_parsed = scan.parse_header(both)
+  eq(
+    both_parsed.summary,
+    "A statusline component: the current case.",
+    "a @brief is the summary, not the prose"
+  )
+  ok(
+    both_parsed.body:find("Second brief sentence.", 1, true),
+    "the rest of the brief is in the body"
+  )
+  ok(
+    both_parsed.body:find("The prose under the description tag.", 1, true),
+    "the prose is in the body"
+  )
 
   local described = write("lua/tc/described.lua", {
     "---@module 'tc.described'",

@@ -333,11 +333,23 @@ function M.parse_header(path)
   -- `@brief`/`@description` exist in a handful of files as a competing
   -- convention; treat them as prose so those modules are not blank on the map.
   local blob = table.concat(prose, "\n")
-  if blob:match("^%s*$") then
-    blob = tags.brief or tags.description or ""
+  local summary, body
+  if tags.brief and tags.brief:match("%S") then
+    -- A `@brief` is the summary by name: its first sentence wins, and the
+    -- rest of the brief plus the prose (also the one under `@description`)
+    -- is the body.
+    local rest
+    summary, rest = M.split_summary(tags.brief)
+    body = rest
+    if blob:match("%S") then
+      body = (rest ~= "" and rest .. "\n" or "") .. blob
+    end
+  else
+    if blob:match("^%s*$") then
+      blob = tags.description or ""
+    end
+    summary, body = M.split_summary(blob)
   end
-
-  local summary, body = M.split_summary(blob)
   return { module = module_path, summary = summary, body = body, tags = tags, meta = meta }
 end
 
