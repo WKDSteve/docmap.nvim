@@ -108,6 +108,21 @@ return [[
     renderDetail(n);
   }
 
+  // A deep link (`#tab=tree&id=…&fn=…`) can outlive what it names: the node was removed or renamed, or the
+  // function was. Say so above the tree instead of showing it without a selection and without a word. Called by
+  // `applyState` on every state, so the notice goes away as soon as the state names something that exists.
+  function syncGone(s){
+    var el = document.getElementById("gone");
+    if(!el) return;
+    var msg = "";
+    if(s.tab === "tree" && s.id){
+      if(!byId[s.id]) msg = t("page.tree.gone.node", { id: s.id });
+      else if(s.fn && !fnByKey[s.fn]) msg = t("page.tree.gone.fn", { fn: s.fn.replace(/^[^#]*#/, ""), id: s.id });
+    }
+    el.textContent = msg;
+    el.hidden = !msg;
+  }
+
   // A link may name one function of the selected node (`&fn=<node>#<name>`, what `:DocMap here` builds): open
   // the node's function group, mark its row and bring its block in the detail pane into view. A key that no
   // longer resolves (renamed since the link was made) leaves the module shown, as before.

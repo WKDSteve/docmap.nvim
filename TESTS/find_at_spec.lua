@@ -157,4 +157,61 @@ return function(H)
     "lua/pkg/b.lua\t-\t#tab=tree&id=lua%2Fpkg%2Fb.lua\n",
     "here --print: id, key (- for none) and fragment, tab separated"
   )
+
+  -- ------------------------------------------------------- find.by_key
+  hit = assert(find.by_key(ir, "lua/pkg/a"))
+  eq(hit.kind, "module", "by_key: a node alone is the module")
+  hit = assert(find.by_key(ir, "lua/pkg/a#M.later"))
+  eq(hit.key, "lua/pkg/a#M.later", "by_key: node#function resolves to the page's key")
+  eq(hit.fn.line, 40, "by_key: ...with the function")
+  local miss, which = find.by_key(ir, "lua/gone")
+  eq(miss, nil, "by_key: an unknown node is nil")
+  eq(which, "node", "by_key: ...and names the node as what is missing")
+  miss, which = find.by_key(ir, "lua/pkg/a#M.gone")
+  eq(miss, nil, "by_key: a function the node does not declare is nil")
+  eq(which, "function", "by_key: ...and names the function as what is missing")
+
+  -- ------------------------------------------------------ :DocMap at
+  local at_cmd = require("docmap.bindings.usrcmds.at")
+  ctx, calls = ctx_for(nil)
+  at_cmd.run(ctx, "lua/pkg/a#inner")
+  same(
+    calls.opened,
+    { "#tab=tree&id=lua%2Fpkg%2Fa&fn=lua%2Fpkg%2Fa%23inner" },
+    "at: opens at the function"
+  )
+  ctx, calls = ctx_for(nil)
+  at_cmd.run(ctx, "lua/pkg/b.lua")
+  same(calls.opened, { "#tab=tree&id=lua%2Fpkg%2Fb.lua" }, "at: a node alone opens the module")
+  ctx, calls = ctx_for(nil)
+  at_cmd.run(ctx, "lua/gone#x")
+  eq(#calls.opened, 0, "at: an unknown node opens nothing")
+  eq(#calls.warn, 1, "at: ...and says so")
+  ctx, calls = ctx_for(nil)
+  at_cmd.run(ctx, "lua/pkg/a#gone")
+  eq(#calls.opened, 0, "at: an unknown function opens nothing")
+  ok(
+    calls.warn[1] and calls.warn[1]:find("lua/pkg/a#gone", 1, true) ~= nil,
+    "at: ...and names the key"
+  )
+  ctx, calls = ctx_for(nil)
+  at_cmd.run(ctx, "")
+  eq(#calls.opened + #calls.warn, 1, "at: no key is a usage hint, not an open")
+  eq(#calls.opened, 0, "at: ...that opens nothing")
+
+  ctx, calls = ctx_for(nil)
+  written = {}
+  real_out = at_cmd.out
+  at_cmd.out = function(s)
+    written[#written + 1] = s
+  end
+  done, err = pcall(at_cmd.run, ctx, "lua/pkg/a#M.outer --print")
+  at_cmd.out = real_out
+  ok(done, "at --print: runs (" .. tostring(err) .. ")")
+  eq(#calls.opened, 0, "at --print: opens nothing")
+  eq(
+    written[1],
+    "lua/pkg/a\tlua/pkg/a#M.outer\t#tab=tree&id=lua%2Fpkg%2Fa&fn=lua%2Fpkg%2Fa%23M.outer\n",
+    "at --print: id, key and fragment, tab separated"
+  )
 end

@@ -142,6 +142,34 @@ function M.at(ir, file, line, last, root)
   return { id = found.id, kind = "module" }
 end
 
+---Resolve a key the way the page and the task apps write it: `<node>` or `<node>#<function>`.
+---
+---The node is whatever `M.node` resolves (a node id or a declared module name); the function is matched by its
+---exact name. Nothing is guessed: a node that does not exist, or a function the node does not declare, is
+---`nil` plus the part that failed, so the caller can say which half of the key is stale.
+---@param ir Docmap.IR
+---@param spec string `<node>[#<function>]`.
+---@param lua_root? string
+---@return Docmap.FindHit? hit
+---@return "node"|"function"|nil missing Which part did not resolve when `hit` is nil.
+function M.by_key(ir, spec, lua_root)
+  local name, fname = spec:match("^([^#]+)#(.+)$")
+  name = name or spec
+  local id = M.node(ir, name, lua_root or "lua")
+  if not id then
+    return nil, "node"
+  end
+  if not fname then
+    return { id = id, kind = "module" }
+  end
+  for _, fn in ipairs(ir.nodes[id].functions or {}) do
+    if fn.name == fname then
+      return { id = id, kind = "function", fn = fn, key = id .. "#" .. fn.name }
+    end
+  end
+  return nil, "function"
+end
+
 ---Percent-encode like the page's `encodeURIComponent`, which decodes the fragment.
 ---@param s string
 ---@return string

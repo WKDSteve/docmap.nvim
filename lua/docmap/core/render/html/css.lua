@@ -292,6 +292,8 @@ main{grid-template-columns:minmax(300px,1.1fr) minmax(0,1.4fr);gap:0;align-items
 /* In the Hierarchy control row the bar is one control among several, not a
    band across the top: no border, no padding of its own. */
 .langbar-h{border-bottom:none;padding:0}
+/* A link to a node or function the map no longer has: said above the tree instead of showing it without a selection. */
+.gone{padding:6px 10px;border-bottom:1px solid var(--line);font-size:12px;color:var(--accent);background:var(--accent-soft)}
 /* Filtered out by language. Same opacity as the right-click dim above and a
    separate class on purpose -- a box the reader dimmed by hand must stay
    dimmed when the language filter clears, and the reverse. The

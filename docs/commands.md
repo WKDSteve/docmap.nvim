@@ -145,6 +145,28 @@ the same answer comes from the CLI: `--at=<file>:<line>[-<last>]` prints that
 line (exit 1 when the map has no node for the file, 2 for a bad position) and
 writes nothing.
 
+### `:DocMap at <node>[#<function>] [--print]`
+
+Open the map at a **key** instead of a position: the node id (or its declared
+module name), optionally followed by `#` and a function name — the keys the
+page itself uses, and the ones the task apps link to.
+
+```vim
+:DocMap at lua/lib/nvim/fs
+:DocMap at lua/lib/nvim/fs#M.read --print
+```
+
+A key that does not resolve opens nothing and says which half is stale (the
+node, or the function the node no longer declares). `--print` opens nothing
+and writes `<node id>`, the function key (`-` for a module) and the fragment,
+tab separated, as `here --print` does. The resolution is `find.by_key(ir, spec
+[, lua_root])` in [`core/find.lua`](../lua/docmap/core/find.lua); it returns a
+`Docmap.FindHit`, or nil plus `"node"` / `"function"` for the missing part.
+
+The page treats the same links the same way: a fragment naming a node or
+function the map does not have shows a notice above the tree (“… is no longer
+in this map”) instead of the tree without a selection.
+
 ### `:DocMap graph <kind> [name]`
 
 The same page as `open`, opened **at a state** instead of at the root — the

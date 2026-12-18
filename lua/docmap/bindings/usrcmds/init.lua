@@ -51,6 +51,9 @@ local ACTIONS = {
   here = function(ctx, arg)
     require("docmap.bindings.usrcmds.here").run(ctx, arg)
   end,
+  at = function(ctx, arg)
+    require("docmap.bindings.usrcmds.at").run(ctx, arg)
+  end,
   dot = function(ctx, arg)
     require("docmap.bindings.usrcmds.dot").run(ctx, arg)
   end,
@@ -137,7 +140,7 @@ M.action_names = action_names
 -- the guarantee now lives in TESTS/usrcmds_actions_spec.lua instead of
 -- "nobody forgets to update this by hand."
 ---@type string
-M.action_usage_hints = "[check|full|open|here [file:line] [--print]|graph|why <a> <b>|dot|mermaid|consumers|diff <ref>|impact <ref>"
+M.action_usage_hints = "[check|full|open|here [file:line] [--print]|at <node>[#fn] [--print]|graph|why <a> <b>|dot|mermaid|consumers|diff <ref>|impact <ref>"
   .. "|churn [range]|untested|pick|checklist [all]|plugins|bindings|tools|endpoints|serve [stop]"
   .. "|helptags|annotate [--write|--sidecar]|all [full]]"
 

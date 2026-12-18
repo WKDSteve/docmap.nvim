@@ -1052,6 +1052,7 @@ return [[
     });
 
     if(s.tab === "tree" && s.id && byId[s.id]){ selectRow(s.id); focusFunction(s.fn); }
+    syncGone(s);
     if(s.tab === "hierarchy") drawHierarchy(s.center || IR.root, s.view || "modules", false, !s.center);
     if(s.tab === "notes") drawNotes();
     if(s.tab === "index") drawIndex();

@@ -458,7 +458,7 @@ function M.render(ir, findings, opts)
     '<button id="copylink" data-i18n="page.toolbar.copy-link.label" data-i18n-title="page.toolbar.copy-link.title" title="Copy a link to exactly this view">Copy link</button>',
     "</div>",
 
-    '<main id="view-tree" class="view active"><div id="langbar" class="langbar" hidden></div>'
+    '<main id="view-tree" class="view active"><div id="gone" class="gone" role="status" hidden></div><div id="langbar" class="langbar" hidden></div>'
       .. '<div id="tree"></div><div id="detail"></div></main>',
 
     '<div id="view-hierarchy" class="view">',

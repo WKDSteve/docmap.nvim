@@ -450,6 +450,15 @@ key and then regretted.
                         separated) instead of opening. The CLI answers the
                         same with `--at=<file>:<line>[-<last>]`.
 
+:DocMap at {node}[#{function}] [--print]
+                        Open the map at a key: a node id (or module name) and
+                        optionally one of its functions. A key that does not
+                        resolve opens nothing and names the missing part.
+                        `--print` writes `<node id> <function key> <fragment>`
+                        (tab separated) instead of opening. A link to a node
+                        or function the map no longer has shows a notice on
+                        the page.
+
 :DocMap graph {kind} [name]
                         The same page, opened at a state instead of at the
                         root. {kind} is `deps`, `calls` or `types`. [name]
