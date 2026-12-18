@@ -39,6 +39,11 @@ return [[
     section: 1, table: 1, ul: 1
   };
   var MK_SCOPE_STOP = { table: 1, td: 1, th: 1, button: 1, caption: 1, template: 1, svg: 1, foreignObject: 1 };
+  // Where each implied end tag stops looking for the element it closes (the HTML parser's scopes, in short): a
+  // `<li>` inside a nested list closes no `li` of the outer one, a `<tr>` reaches through its open cell.
+  var MK_STOP_LI = { ul: 1, ol: 1, table: 1, td: 1, th: 1, button: 1, caption: 1, template: 1, svg: 1, foreignObject: 1 };
+  var MK_STOP_CELL = { tr: 1, tbody: 1, thead: 1, tfoot: 1, table: 1, caption: 1, template: 1, svg: 1, foreignObject: 1 };
+  var MK_STOP_ROW = { table: 1, template: 1, svg: 1, foreignObject: 1 };
   var MK_URL_ATTR = { href: 1, src: 1, "xlink:href": 1, action: 1, formaction: 1, data: 1, poster: 1 };
   var SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -81,25 +86,25 @@ return [[
       top().node.appendChild(document.createTextNode(mkDecode(str)));
     }
     // Close elements down to (and including) the nearest open `names`, but never across a scope stop.
-    function closeIn(names){
+    function closeIn(names, stops){
+      stops = stops || MK_SCOPE_STOP;
       for(var i = stack.length - 1; i > 0; i--){
         var nm = stack[i].name;
         if(names[nm]){ stack.length = i; return true; }
-        if(MK_SCOPE_STOP[nm]) return false;
+        if(stops[nm]) return false;
       }
       return false;
     }
     function open(name, attrs, selfClose){
       var lower = name.toLowerCase();
-      var parent = top();
-      var svg = parent.svg;
+      var svg = top().svg;
       if(!svg && lower === "svg") svg = true;
       if(!svg){
         if(MK_P_CLOSERS[lower]) closeIn({ p: 1 });
-        else if(lower === "li") closeIn({ li: 1 });
-        else if(lower === "td" || lower === "th") closeIn({ td: 1, th: 1 });
-        else if(lower === "tr") closeIn({ tr: 1 });
-        else if(lower === "tbody" || lower === "thead" || lower === "tfoot") closeIn({ tbody: 1, thead: 1, tfoot: 1 });
+        else if(lower === "li") closeIn({ li: 1 }, MK_STOP_LI);
+        else if(lower === "td" || lower === "th") closeIn({ td: 1, th: 1 }, MK_STOP_CELL);
+        else if(lower === "tr") closeIn({ tr: 1 }, MK_STOP_ROW);
+        else if(lower === "tbody" || lower === "thead" || lower === "tfoot") closeIn({ tbody: 1, thead: 1, tfoot: 1 }, MK_STOP_ROW);
         else if(lower === "option") closeIn({ option: 1 });
         if(lower === "tr" && top().name === "table"){
           var body = document.createElement("tbody");
@@ -107,16 +112,27 @@ return [[
           stack.push({ node: body, name: "tbody", svg: false });
         }
       }
+      // After the implied end tags above: they shorten the stack, and the new element belongs to what is on
+      // top of it now (`<p>a<p>b` is two siblings, `<table><tr>` has its `tr` in the `tbody` made for it).
+      var parent = top();
       if(MK_UNSAFE[lower]){
         // dropped with everything inside it
         var end = s.toLowerCase().indexOf("</" + lower, pos);
         if(!selfClose && !MK_VOID[lower]) pos = end < 0 ? s.length : (s.indexOf(">", end) < 0 ? s.length : s.indexOf(">", end) + 1);
         return;
       }
-      var el = svg ? document.createElementNS(SVG_NS, name) : document.createElement(lower);
+      var el;
+      // a name the DOM refuses (`xml:x` in SVG is a namespace error) is no element: its content stays where it is
+      try { el = svg ? document.createElementNS(SVG_NS, name) : document.createElement(lower); } catch(e) { return; }
       MK_ATTR.lastIndex = 0;
       var m;
+      // The first of two attributes of one name wins, as in the HTML parser (the later one is dropped even when
+      // the first was refused below).
+      var seenAttr = Object.create(null);
       while((m = MK_ATTR.exec(attrs))){
+        var attrKey = svg ? m[1] : m[1].toLowerCase();
+        if(seenAttr[attrKey]) continue;
+        seenAttr[attrKey] = true;
         var v = mkDecode(m[2] !== undefined ? m[2] : m[3] !== undefined ? m[3] : m[4] !== undefined ? m[4] : "");
         if(!mkSafeAttr(m[1], v)) continue;
         try { el.setAttribute(m[1], v); } catch(e) { /* a name the DOM refuses is not an attribute */ }

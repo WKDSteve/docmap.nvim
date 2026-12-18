@@ -1627,7 +1627,11 @@ the list.
 `TESTS/shape_diff_spec.lua` holds `diff.shape`, the route and the bar;
 `TESTS/sheets/shape-diff.sheet.lua` and `shape-diff-nodes.sheet.lua` work the
 comparison in a real window against `TESTS/shape_host.lua`, the real server
-with git stood in for.
+with git stood in for. `TESTS/sheets/history-tab-served.sheet.lua` opens the
+History tab against `TESTS/serve_host.lua`, the real server over a real
+temporary git repository (two commits), nothing stood in for;
+`TESTS/serve_host_spec.lua` checks that host's `/api/commits` against a real
+`git log` without a browser.
 
 ### Cross-project links (`opts.tag_files`)
 

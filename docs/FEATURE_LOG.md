@@ -3837,3 +3837,38 @@ An out-of-line `int ns::f() {}` is found under its declared name. `obj.m()` stay
 
 - **Modules:** `core/lang/cfamily.lua` (`namespace_definition`), `core/calls.lua` (`resolve_qualified`), `@types`
 - **Tests:** `c_calls_spec` (`TESTS/fixtures/ccalls_ns`: four qualified edges counted by hand, `std::max` none)
+
+## The markup reader is tried against the HTML parser (2026-12-18)
+
+The reader of the page's own markup (`markupNodes`, slice `01b_markup`) is an attack surface of its own: where it
+differs from the browser's parser, a text can be read other than the page meant it. It is now tried on three kinds of
+input (`TESTS/browser/markup_check.js`, `markup_corpus.js`, `TESTS/markup_reader_spec.lua`):
+
+- **Safety, in node:** 2100 texts (the special cases of the review: entities with and without `;`, mis-nesting,
+  attributes without quotes, `<` in a text, CDATA, comments in text and attribute, raw-text elements, script URLs
+  written around the filter, SVG links and animations, plus a seeded fuzzer) must build no `script`, `style`,
+  `iframe`, `object`, `embed`, `link`, `meta`, `base`, `applet` or `noscript`, no `on…` or `srcdoc` attribute, no
+  `javascript:`, `vbscript:` or `data:text/html` URL, and the reader must not throw.
+- **Difference, in a browser:** the same texts parsed natively (in a document with no browsing context, so a hostile
+  `<img onerror>` does not run), cleared of what the reader refuses to build, must give the same tree. The fragments
+  the page itself builds while every tab of the four fixtures is opened must match exactly (304 distinct ones in a
+  hand run, no difference); the texts of the corpus and the fuzzer are counted and the first ones printed, not
+  failed.
+- **Structure, in node:** the trees the reader must build for the end tags the HTML parser implies.
+
+What it found, and what changed in the reader:
+
+- A new element was appended to the element an implied end tag had just closed: `<p>a<p>b` and `<li>` runs nested,
+  and the `tr` of `<table><tr>` landed beside the `tbody` made for it, not in it. The parent is read after the end
+  tags now, and each implied end tag looks only as far as the HTML parser does (a `<li>` of a nested list closes no
+  `li` of the outer one, a `<tr>` reaches through its open cell).
+- Of two attributes of one name the last won; the first does, as in the HTML parser.
+- `<svg><xml:x/>` made `createElementNS` throw; a name the DOM refuses is skipped now.
+
+Left as it is, because the page never writes it and the reader reads less, not more (`deviations` of the check):
+named character references beyond the few the page uses and references without `;` stay text; `<!` forms other than
+comments stay text; the adoption agency and foster parenting of the parser (`<a><a>`, `<table><div>`) are not
+reproduced; the content of `textarea`, `title`, `xmp` and `plaintext` is read as markup, not as text; `foreignobject`
+in other case and `desc` / `title` in SVG are not HTML integration points; `<math>` is an HTML element.
+Findings for the review that are not fixed: an SVG `<animate>` / `<set>` pointing `attributeName=href` at a script URL
+is not filtered (nothing but the page's fixed fragments reaches the reader, and it builds no `a` from a project text).
