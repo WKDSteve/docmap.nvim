@@ -102,6 +102,11 @@ function M.collect(name, ir, findings, opts)
   local report = require("docmap.core.report")
   local built = report.build(ir, findings, report.SECTIONS, name)
   local shapes, dropped = shapes_of(ir, opts.with_generated)
+  -- the file each finding sits in, for `join`'s `--findings=<check>` listing
+  for _, item in ipairs(built.findings.items) do
+    local node = item.node and ir.nodes[item.node]
+    item.file = node and (node.source or node.path) or nil
+  end
   if not opts.with_generated then
     -- the same rule for the groups the repository reports about itself
     local groups, functions = {}, 0
@@ -153,8 +158,14 @@ end
 ---Join the repositories: shapes seen in two or more, the pairs that share the most, and what recurs in quicks and
 ---findings.
 ---@param repos table[] From `M.collect`.
+---@param opts { findings: string[]? }? `findings`: check names whose single findings are listed in `fleet.findings`.
 ---@return table fleet
-function M.join(repos)
+function M.join(repos, opts)
+  local wanted = {}
+  for _, check in ipairs((opts and opts.findings) or {}) do
+    wanted[check] = true
+  end
+  local listed = {}
   local by_shape, order = {}, {}
   for _, r in ipairs(repos) do
     for _, f in ipairs(r.shapes) do
@@ -219,6 +230,16 @@ function M.join(repos)
       end
     end
     for _, f in ipairs(r.report.findings.items) do
+      if wanted[f.check] then
+        listed[#listed + 1] = {
+          repo = r.repo,
+          check = f.check,
+          severity = f.severity,
+          file = f.file or f.node,
+          line = f.line,
+          message = f.message,
+        }
+      end
       if f.severity ~= "info" then
         local key = f.severity .. " " .. f.check
         local row = check_rows[key]
@@ -259,6 +280,18 @@ function M.join(repos)
     return a.check < b.check
   end)
 
+  table.sort(listed, function(a, b)
+    for _, key in ipairs({ "repo", "check", "file" }) do
+      if (a[key] or "") ~= (b[key] or "") then
+        return (a[key] or "") < (b[key] or "")
+      end
+    end
+    if (a.line or 0) ~= (b.line or 0) then
+      return (a.line or 0) < (b.line or 0)
+    end
+    return a.message < b.message
+  end)
+
   local per_repo = {}
   for _, r in ipairs(repos) do
     local t = r.report.findings.tally
@@ -286,6 +319,7 @@ function M.join(repos)
     pairs = pairs_out,
     quicks = quicks,
     checks = checks,
+    findings = #listed > 0 and listed or nil,
   }
 end
 
@@ -510,6 +544,16 @@ function M.render(fleet, opts)
   end
   table_of({ "check", "findings", "repos", "which" }, rows)
 
+  if fleet.findings then
+    add("### Single findings of the requested checks")
+    add()
+    for _, f in ipairs(fleet.findings) do
+      local where = f.file and (f.line and ("%s:%d"):format(f.file, f.line) or f.file) or "-"
+      add(("- `%s` %s `%s`: %s"):format(f.repo, f.check, where, (f.message:gsub("%s+", " "))))
+    end
+    add()
+  end
+
   add("## Per repository")
   add()
   rows = {}
@@ -556,16 +600,23 @@ function M.private_match(path)
   return nil
 end
 
-M.USAGE = "usage: docmap --fleet <root>... [--json] [--top=<n>] [--with-generated]"
+M.USAGE =
+  "usage: docmap --fleet <root>... [--json] [--top=<n>] [--with-generated] [--findings=<check>]..."
 
 ---The arguments after `--fleet`.
 ---@param args string[]
----@return { roots: string[], json: boolean, top: integer, with_generated: boolean, locale: string? }? opts
+---@return { roots: string[], json: boolean, top: integer, with_generated: boolean, locale: string?, findings: string[] }? opts
 ---@return string? err What was wrong, for the usage message.
 function M.parse_args(args)
-  local opts = { roots = {}, json = false, top = 25, with_generated = false }
+  local opts = { roots = {}, json = false, top = 25, with_generated = false, findings = {} }
   for _, a in ipairs(args) do
-    if a == "--json" then
+    if a:match("^%-%-findings=") then
+      local check = a:sub(#"--findings=" + 1)
+      if check == "" then
+        return nil, "--findings wants a check name"
+      end
+      opts.findings[#opts.findings + 1] = check
+    elseif a == "--json" then
       opts.json = true
     elseif a == "--with-generated" then
       opts.with_generated = true
@@ -648,7 +699,7 @@ function M.main(args, out, err)
   for _, f in ipairs(scan_failed) do
     failed[#failed + 1] = f
   end
-  M.write(M.join(repos), failed, opts, out)
+  M.write(M.join(repos, { findings = opts.findings }), failed, opts, out)
   return #failed > 0 and 1 or 0
 end
 

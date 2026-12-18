@@ -109,6 +109,8 @@ local function findings_of(findings)
       severity = f.severity,
       check = f.check,
       node = f.node,
+      -- Where the finding says it (`params.line`); most checks name only the node.
+      line = type(f.params) == "table" and type(f.params.line) == "number" and f.params.line or nil,
       -- The source locale, like every committed artifact: a JSON report compared between two runs must not depend
       -- on the `LANG` of the machine that wrote it.
       message = fmt.format(f, i18n.SOURCE),

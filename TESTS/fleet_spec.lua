@@ -106,6 +106,27 @@ return function(H)
   ok(lines:find("one:[%w_./]+:%d+"), "the text names a place (repo:module:line)")
   ok(lines:find("two:[%w_./]+:%d+"), "and the place in the other repository")
 
+  -- `findings = { check }`: the single findings of a check are listed, none otherwise.
+  do
+    local first = repos[1].report.findings.items[1]
+    ok(first ~= nil, "the fixture has a finding to list")
+    local listed = fleet.join(repos, { findings = { first.check } })
+    ok(listed.findings ~= nil and #listed.findings >= 1, "the requested check lists its findings")
+    local row = listed.findings[1]
+    ok(
+      row.check == first.check and row.repo and row.file and row.message,
+      "a row names repo, check, file and message"
+    )
+    ok(fleet.join(repos).findings == nil, "without the option no finding is listed")
+    local text = table.concat(fleet.render(listed), "\n")
+    ok(
+      text:find("Single findings", 1, true) and text:find(row.file, 1, true),
+      "the text lists the file"
+    )
+    local parsed = fleet.parse_args({ "a", "--findings=x", "--findings=y" })
+    ok(parsed ~= nil and vim.deep_equal(parsed.findings, { "x", "y" }), "--findings is repeatable")
+  end
+
   -- Nothing is written into a scanned repository.
   ok(vim.fn.isdirectory(one .. "/docs") == 0, "scanning writes nothing into the repository")
 

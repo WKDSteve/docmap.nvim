@@ -12,6 +12,7 @@
 ---                       without it they are never read, and stderr names each one left out
 ---   --json              the joined data instead of Markdown
 ---   --top=<n>           rows per table (default 25)
+---   --findings=<check>  list each single finding of that check (repo, file, line where known, message), repeatable
 ---   --with-generated    keep built output (`dist-*`, bundles, `node_modules`), left out by default
 ---
 --- A `<root>` named on the command line is read even when it matches the private list, with a warning on stderr. A
@@ -59,7 +60,7 @@ local function usage(message)
   io.stderr:write("fleet_report: " .. message .. "\n")
   io.stderr:write(
     "usage: nvim -n -i NONE --headless -u NONE -l scripts/fleet_report.lua "
-      .. "[--dir=<folder>]... [--skip=<pattern>]... [--include-private] [--json] [--top=<n>] [--with-generated] "
+      .. "[--dir=<folder>]... [--skip=<pattern>]... [--include-private] [--json] [--top=<n>] [--with-generated] [--findings=<check>]... "
       .. "[<root>...]\n"
   )
   os.exit(2)
@@ -71,11 +72,18 @@ local dirs, roots = {}, {}
 local skips = { "%-wt%-" }
 local as_json, with_generated, include_private = false, false, false
 local top = 25
+local findings = {}
 for _, a in ipairs(_G.arg or {}) do
   if a:match("^%-%-dir=") then
     dirs[#dirs + 1] = a:sub(#"--dir=" + 1)
   elseif a:match("^%-%-skip=") then
     skips[#skips + 1] = a:sub(#"--skip=" + 1)
+  elseif a:match("^%-%-findings=") then
+    local check = a:sub(#"--findings=" + 1)
+    if check == "" then
+      usage("--findings wants a check name")
+    end
+    findings[#findings + 1] = check
   elseif a == "--json" then
     as_json = true
   elseif a == "--with-generated" then
@@ -176,5 +184,10 @@ local repos, failed = fleet.scan_roots(roots, {
     io.stderr:write(line .. "\n")
   end,
 })
-fleet.write(fleet.join(repos), failed, { json = as_json, top = top }, io.stdout)
+fleet.write(
+  fleet.join(repos, { findings = findings }),
+  failed,
+  { json = as_json, top = top },
+  io.stdout
+)
 vim.cmd("cq " .. (#failed > 0 and 1 or 0))

@@ -520,6 +520,7 @@ nvim -n -i NONE --headless -u NONE -l scripts/fleet_report.lua --dir=E:/repos --
 | `--include-private` | let `--dir` take folders whose name matches the built-in private list |
 | `--top=<n>` | rows per table (default 25) |
 | `--json` | the joined data instead of Markdown |
+| `--findings=<check>` | list each single finding of that check (repo, file, line where known, message); repeatable; in `--json` a top-level `findings` list |
 | `--with-generated` | keep built output |
 
 `--dir` never reads a folder whose name matches a small built-in list of private repositories
