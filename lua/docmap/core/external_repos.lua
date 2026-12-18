@@ -68,6 +68,12 @@
 --- differs in exactly 100 bytes, all of them `/init.lua` against `.lua` in
 --- `tag_links` — 20 of this repository's 23 external links.
 ---
+--- **The shape without a checkout: `dir_modules`.** An entry can list the
+--- modules that are in the directory shape (`dir_modules = { "lib.nvim.fs" }`,
+--- exact module names, no prefix match). A listed module links to
+--- `a/b/init.lua` whatever a checkout says, and the map stays the same bytes on
+--- every machine, so `--check` may be a pipeline step without `local_path`.
+---
 --- **So wherever `--check` runs, the checkouts `local_path` declares have to
 --- be there too.** A host that cannot arrange that should not declare
 --- `local_path` at all: the unverified flat shape is wrong more often, but
@@ -112,6 +118,7 @@ local function normalize(entry)
     lua_root = entry.lua_root or "lua",
     local_path = entry.local_path,
     name = entry.name,
+    dir_modules = entry.dir_modules,
   }
 end
 
@@ -189,6 +196,10 @@ end
 ---@return string
 local function module_path(mod, cfg, root)
   local flat = (mod:gsub("%.", "/")) .. ".lua"
+  -- Declared, not looked up: the same on every machine, so it needs no checkout beside the tree.
+  if cfg.dir_modules and vim.tbl_contains(cfg.dir_modules, mod) then
+    return (mod:gsub("%.", "/")) .. "/init.lua"
+  end
   local dir = checkout_dir(cfg, root)
   if not dir then
     return flat

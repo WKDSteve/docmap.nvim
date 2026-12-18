@@ -1720,6 +1720,12 @@ catch. `gen_map.lua`'s own `ensure()` pattern (an env var, then `.deps/`,
 then a sibling checkout) is the shape to copy if both environments need to
 agree on where a checkout lives.
 
+**Without a checkout: `dir_modules`.** An entry may list the modules that are
+in the directory shape, `{ repo = "WKDSteve/lib.nvim", dir_modules = {
+"lib.nvim.fs" } }` (exact module names). A listed module links to
+`a/b/init.lua` on every machine, so the map is byte-stable and `--check` needs
+no sibling checkout; a listed module wins over `local_path`.
+
 No mapping from a bare namespace (`"plenary"`) to a GitHub repo exists
 anywhere this plugin can already see — `core/plugins.lua`'s lazy.nvim spec
 extraction only fires when scanning a Neovim *config* repo that declares the

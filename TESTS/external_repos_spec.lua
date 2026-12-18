@@ -223,6 +223,26 @@ return function(H)
     vim.env.PLENARY_NVIM_DIR = saved
   end
 
+  -- `dir_modules`: the directory shape is declared, no checkout needed, exact names only.
+  do
+    local root = H.tmpfile("_extrepo_dir_modules")
+    local ir = scan_requiring(root, { "lib.nvim.fs", "lib.nvim.fs.read", "lib.nvim.other" })
+    external_repos.resolve(ir, {
+      root = root,
+      external_repos = {
+        ["lib.nvim"] = { repo = "WKDSteve/lib.nvim", dir_modules = { "lib.nvim.fs" } },
+      },
+    })
+    local base = "https://github.com/WKDSteve/lib.nvim/blob/main/lua/lib/nvim/"
+    eq(
+      ir.tag_links["lib.nvim.fs"].html,
+      base .. "fs/init.lua",
+      "dir_modules: a listed module links to init.lua"
+    )
+    eq(ir.tag_links["lib.nvim.fs.read"].html, base .. "fs/read.lua", "dir_modules: no prefix match")
+    eq(ir.tag_links["lib.nvim.other"].html, base .. "other.lua", "dir_modules: others stay flat")
+  end
+
   -- Longest, dot-bounded prefix wins — same rule as tagfiles.match_prefix,
   -- verified independently here since the implementation duplicates it
   -- rather than sharing it (different value shapes).
