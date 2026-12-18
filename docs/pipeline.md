@@ -197,6 +197,7 @@ GET /                      the map itself
 GET /api/commits?n=100     the commit list
 GET /api/commit/<sha>      touched functions + callers + impacted modules + diff
 GET /api/shape/<a>[/<b>]   the shape change between two committed maps (see "Comparing two maps")
+GET /api/blame/<n>?select=<path>  the commit that last touched line n of a source file of the map
 ```
 
 **Security posture**, enforced rather than documented and hoped for:
@@ -2349,10 +2350,28 @@ never reaches it from the word. Enter on a focused trigger takes the card's
 jump into the map (a state patch for `navigate`, so Back returns), or else
 its reference link.
 
-Not built yet: the commit that last touched a line of a snippet. It needs a
-host that can run git per line, which the static page does not have; the
-trigger is decided (a click or Enter on a line of the pinned snippet, nothing
-drawn until then) and the work is task `lookup-snippet-line-last-commit`.
+**A line of a snippet: the commit that last touched it (kind `blame`).** The
+one kind the map cannot answer: it is asked of a host that can run git
+(`:DocMap serve`), `GET /api/blame/<line>?select=<path>` (`core/api.lua`,
+`M.blame`). Nothing is drawn on a snippet for it. A click on a line of the
+snippet in the annotation popup, or Enter on the line the arrow keys picked
+(the snippet takes focus there, with an `aria-label` that says so), opens the
+card, which first says it is asking and is replaced by the answer: the
+commit's subject, its short hash, author and day. The line is read off the
+caret (newlines before it, added to the function's first line); the picked
+line is marked with the browser's custom highlight (`::highlight(docmap-line)`)
+where there is one and not at all where there is not. A card opened this way
+stays until Escape or a click elsewhere, because the pointer is on text that
+is no trigger. A page opened from a file, a published copy (the route
+answers 404) and a host that refuses (an uncommitted line, a file the map
+does not list) say so in the card ("needs a host" or the reason).
+What reaches git is fixed: `git blame --porcelain -L<n>,<n> -- <path>`, with
+`<n>` a whole number (the route name is matched against `^%d+$`) and `<path>`
+one of the files the map itself lists (`source` and `@types/` members of a
+node), so `..`, `.git/config` or any path outside the map is refused before
+git is asked (`TESTS/blame_route_spec.lua`, with a real git). It blames the
+work tree, the file the line number was read from. `docmap-desktop` lets only
+its fixed route list through and has not adopted the route yet.
 
 **A limit, kept on purpose:** an external module is recognised in a snippet by
 its own name (`dkjson.encode`). A file that binds it to another local name
@@ -2361,6 +2380,8 @@ the binding is outside the snippet and not in the artifact; following it would
 be scanner work and a schema change for a convenience. The `require` string
 itself is always a trigger.
 
+`TESTS/page_blame_card_spec.lua` runs the `blame` kind in `node`;
+`TESTS/sheets/snippet-line-blame.sheet.lua` works it in a real window over a real git.
 `TESTS/lookup_layer_spec.lua` runs the registry, the tokenizer and the card
 in `node` against a hand-built IR; `TESTS/sheets/lookup-hovers.sheet.lua`
 works the cards with the keyboard in a real window.

@@ -243,6 +243,9 @@ main{grid-template-columns:minmax(300px,1.1fr) minmax(0,1.4fr);gap:0;align-items
 .fn-snip-label .bd{margin-left:6px}
 .fn-snip{font-family:var(--mono);font-size:11.5px;white-space:pre-wrap;background:var(--accent-soft);
   border-radius:6px;padding:8px 10px;margin-top:4px;overflow-x:auto}
+/* The line the arrow keys picked in a snippet of the annotation popup (the commit that last touched it; the custom
+   highlight where the browser has one, nothing otherwise). */
+::highlight(docmap-line){background:rgba(127,127,127,.28)}
 /* An authored fenced block. Same shape again as `.fn-ex`/`.fn-snip` — a
    reader should not have to learn three looks for "this is code" on one
    page — and a distinct class only because the margins differ: this one

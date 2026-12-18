@@ -627,6 +627,81 @@ M.routes = {
   end,
 }
 
+---The source files of a map: the file of every node and its `@types/` members. What `M.blame` may hand to git.
+---@param ir Docmap.IR
+---@return table<string, true>
+local function source_files(ir)
+  local set = {}
+  for _, node in pairs(ir.nodes or {}) do
+    if type(node.source) == "string" and node.source ~= "" then
+      set[node.source] = true
+    end
+    for _, t in ipairs(node.types or {}) do
+      if type(t) == "string" then
+        set[t] = true
+      end
+    end
+  end
+  return set
+end
+
+---`/api/blame/<line>?select=<path>` — the commit that last touched one line of a source file of the map: the
+---answer behind a click on a line of a snippet.
+---
+---Nothing but a known source path and a number reaches git. The line is a whole number (the route name is matched
+---against `^%d+$`, and the value is below `M.BLAME_MAX_LINE`); the path must be one of the files the map itself
+---lists (`source_files`), so a request cannot ask about `.git/config`, a file outside the project or a path with
+---`..` in it: none of them is in the map. The path goes after `--`, the range is built from the number.
+---
+---It blames the file as it is in the work tree, which is the file the line number was read from; the map may be
+---older than the file, and the answer says what the line is now. A line that is not committed yet is no commit:
+---`available = false` with that reason.
+---@param opts table Needs `opts.git`.
+---@param line integer Already validated.
+---@param path string|nil The `select` parameter.
+---@return table
+function M.blame(opts, line, path)
+  if not opts.git then
+    return { available = false, reason = "no git access configured" }
+  end
+  if type(path) ~= "string" or path == "" then
+    return { available = false, reason = "no file named" }
+  end
+  local ir, err = current_ir(opts)
+  if not ir then
+    return { available = false, reason = err or "this project has no map on disk yet" }
+  end
+  if not source_files(ir)[path] then
+    return { available = false, reason = "not a source file of this map" }
+  end
+  local range = ("-L%d,%d"):format(line, line)
+  local out, gerr = opts.git(opts, { "blame", "--porcelain", range, "--", path })
+  if not out then
+    return { available = false, reason = gerr or "git blame failed" }
+  end
+  local sha = out:match("^(%x+) ")
+  if not sha then
+    return { available = false, reason = "git blame gave no commit" }
+  end
+  if sha:match("^0+$") then
+    return { available = false, reason = "the line is not committed yet" }
+  end
+  local when = tonumber(out:match("\nauthor%-time (%d+)"))
+  return {
+    available = true,
+    line = line,
+    path = path,
+    sha = sha,
+    short = sha:sub(1, 8),
+    author = out:match("\nauthor ([^\n]*)") or "",
+    date = when and os.date("!%Y-%m-%d", when) or "",
+    subject = out:match("\nsummary ([^\n]*)") or "",
+  }
+end
+
+---Largest line number `M.blame` accepts.
+M.BLAME_MAX_LINE = 10000000
+
 ---The routes of `M.routes` that write into the project. The command line answers them (one person, one process,
 ---their own folder); `editor/serve.lua` refuses them, because anything that can send a request to loopback could ask.
 ---@type table<string, true>
@@ -678,6 +753,16 @@ function M.answer(name, opts, param)
     return M.shape(opts, sha_a, sha_b), nil
   end
 
+  -- `blame/<line>`: one whole number in the name, the path in the parameter (`select`).
+  local line_part = name:match("^blame/(.+)$")
+  if line_part then
+    local line = line_part:match("^%d+$") and tonumber(line_part) or nil
+    if not line or line < 1 or line > M.BLAME_MAX_LINE then
+      return nil, "not a line number"
+    end
+    return M.blame(opts, line, param), nil
+  end
+
   local route = M.routes[name]
   if not route then
     local names = {}
@@ -687,6 +772,7 @@ function M.answer(name, opts, param)
     table.sort(names)
     names[#names + 1] = "commit/<sha>"
     names[#names + 1] = "shape/<sha>[/<sha>]"
+    names[#names + 1] = "blame/<line>"
     return nil, ("no such route: %s (have: %s)"):format(tostring(name), table.concat(names, ", "))
   end
   return route(opts, param), nil

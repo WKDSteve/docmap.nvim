@@ -952,6 +952,42 @@ return [[
     };
   });
 
+  // The commit that last touched a line of a snippet. Not in the map: it is asked of the host (`/api/blame/<line>`,
+  // `core/api.lua`), so it answers where there is one and says so where there is not. `key` is `<line>|<path>`.
+  // The card appears with a line saying it is asking, and `later` hands the real card to the one that is open.
+  lookupRegister("blame", function(key){
+    var cut = key.indexOf("|"), line = key.slice(0, cut), path = key.slice(cut + 1);
+    var base = { word: path + ":" + line, kind: t("page.lookup.kind.blame"), origin: path + ":" + line };
+    function with_(extra){ return Object.assign({}, base, extra); }
+    if(!historyAvailable()) return with_({ unknown: t("page.lookup.blame.needs-host") });
+    return with_({
+      summary: t("page.lookup.blame.loading"),
+      later: function(done){
+        fetch("/api/blame/" + encodeURIComponent(line) + "?select=" + encodeURIComponent(path), { cache: "no-store" })
+          .then(function(r){
+            if(!r.ok) return { gone: true };
+            return r.json();
+          })
+          .then(function(d){
+            if(d && d.gone) return done(with_({ unknown: t("page.lookup.blame.needs-host") }));
+            if(!d || !d.available){
+              return done(with_({ unknown: (d && d.reason) || t("page.lookup.blame.needs-host") }));
+            }
+            done(with_({
+              summary: d.subject || null,
+              lines: [
+                { label: t("page.lookup.blame.commit"), text: "`" + d.short + "`" },
+                { label: t("page.lookup.blame.author"), text: d.author + (d.date ? " · " + d.date : "") }
+              ]
+            }));
+          })
+          .catch(function(e){
+            done(with_({ unknown: t("page.lookup.blame.failed", { reason: String(e && e.message || e) }) }));
+          });
+      }
+    });
+  });
+
   // Markdown info strings that are not the file extension the glossaries are
   // keyed by. Only the ones that actually differ from a *declared* extension
   // (`lang_registry.glossaries()` keys on `backend.extensions`), so this

@@ -116,6 +116,7 @@ instead of generating anything. Today's routes:
 | `commits` | Recent commits, for the History tab. |
 | `commit/<sha>` | One commit's diff. Not in `routes` because its name carries the sha. |
 | `shape/<sha>`, `shape/<older>/<newer>` | The shape change between the map committed at a revision and the one on disk, or between two committed maps: nodes added and removed, requires gained and lost, and the same change as text. For the Hierarchy tab's comparison. Not in `routes`, for the same reason. |
+| `blame/<line>` | With `?select=<path>`: the commit that last touched that line of a source file the map lists (sha, author, day, subject), from `git blame` of the work tree; `available: false` with a reason for a line not committed yet or a file not in the map. Behind a click on a line of a snippet. |
 | `rules/catalog` | Every rule of the project's rulesets (`.rules.json`, else the vault): id, severity, family, title, section, text, source file and line, the check type if any, the agent hint. See below. |
 | `rules/run` | The mechanical run of a selection: one result per rule, `pass`, `fail`, `error`, `manual` or `waived`, with findings. See below. |
 | `rules/judged` | What a person decided: the verdicts of `.rules-verdicts.json` and the waivers of `.rules-waivers.json`, read by `rules.nvim`'s own readers, with expired waivers and stale verdicts marked. Reads only. See below. |

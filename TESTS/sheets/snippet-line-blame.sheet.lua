@@ -1,0 +1,68 @@
+-- TESTS/sheets/snippet-line-blame.sheet.lua -- the commit that last touched a line of a snippet, asked of the host.
+-- A browser sheet. Its app `serve-host` (.testing.lua, TESTS/serve_host.lua) serves a temporary git repository made
+-- from the maps-page fixture (two commits; the first holds the sources, the second the generated map), so
+-- `/api/blame/<line>` is answered by a real `git blame`. A page opened from a file has no host and says so
+-- (TESTS/page_blame_card_spec.lua, first case).
+-- The URL of the host this sheet's app started; it ends in "/"
+local HOST = "${host}"
+local POP = "document.getElementById('kwpop')"
+local SIG = "document.getElementById('sigpop')"
+local START = "lua/app#M.start"
+
+---The blame card is open and says `text`.
+---@param text string
+---@return string
+local function shown(text)
+  return POP
+    .. ".classList.contains('on') && "
+    .. POP
+    .. ".textContent.indexOf('"
+    .. text
+    .. "') !== -1"
+end
+
+return {
+  id = "snippet-line-blame",
+  title = "A line of a snippet: the commit that last touched it, from a real git",
+  task = "docmap.nvim/lookup-snippet-line-last-commit",
+  engine = "browser",
+  app = "serve-host",
+  steps = {
+    { open = HOST .. "#tab=index" },
+    { wait = "document.querySelector('[data-sig=\"" .. START .. "\"]') !== null" },
+    { click = '[data-sig="' .. START .. '"]', note = "pin the card of M.start" },
+    {
+      wait = SIG
+        .. ".classList.contains('on') && "
+        .. SIG
+        .. ".querySelector('.fn-snip[data-fnkey]') !== null",
+      note = "its snippet is there",
+    },
+    {
+      expect = "!" .. POP .. ".classList.contains('on')",
+      note = "nothing is drawn for a line before it is asked for",
+    },
+    {
+      expect = SIG .. ".querySelector('.fn-snip').getAttribute('tabindex') === '0'",
+      note = "the snippet takes focus, so the lines are reachable without a pointer",
+    },
+    { click = "#sigpop .fn-snip", note = "click a line of the snippet" },
+    {
+      wait = shown("first: the sources of the fixture"),
+      note = "the card names the commit that wrote the line",
+    },
+    { expect = POP .. ".textContent.indexOf('Ada') !== -1", note = "and its author" },
+    {
+      expect = POP .. ".textContent.indexOf('lua/app/init.lua:') !== -1",
+      note = "and the line it asked about",
+    },
+    { shot = "snippet-line-blame" },
+    { press = "Escape", note = "Escape closes the card" },
+    { wait = "!" .. POP .. ".classList.contains('on')" },
+    { focus = "#sigpop .fn-snip" },
+    { press = "ArrowDown" },
+    { press = "ArrowDown" },
+    { press = "Enter", note = "the keyboard asks the same question of the line the arrows picked" },
+    { wait = shown("first: the sources of the fixture"), note = "and gets the same card" },
+  },
+}

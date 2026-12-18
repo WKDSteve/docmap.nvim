@@ -672,10 +672,16 @@ return [[
     if(kwCloseTimer){ clearTimeout(kwCloseTimer); kwCloseTimer = null; }
   }
 
+  // A card opened by a click on a line of a snippet stays until Escape or a click elsewhere: the pointer is on text
+  // that is no trigger, so the leave-and-close of the keyword cards would take it down at once.
+  var kwPinned = false;
+
   function kwClose(){
     kwClearTimers();
     kwpop.classList.remove("on");
     kwAnchor = null;
+    kwPinned = false;
+    snipMark(null, -1);
   }
 
   // Positioned exactly like the annotation popup, including the flip: a card
@@ -716,11 +722,26 @@ return [[
     // Nothing behind the trigger is a bug in whatever decorated it, not
     // something to show an empty card for.
     if(!card) return;
-    kwAnchor = el;
+    kwShow(el, card);
+  }
+
+  // `anchor` is an element, or anything with a `getBoundingClientRect` (a line of a snippet is no element).
+  function kwShow(anchor, card){
+    kwAnchor = anchor;
+    kwPinned = false;
     setMarkup(kwpop, lookupCardHTML(card));
     kwpop.scrollTop = 0;
     kwpop.classList.add("on");
-    kwPlace(el);
+    kwPlace(anchor);
+    // A card that is still being answered (`later`, by the host) is replaced when the answer comes, if it is still
+    // the one that is open.
+    if(typeof card.later === "function"){
+      card.later(function(next){
+        if(kwAnchor !== anchor) return;
+        setMarkup(kwpop, lookupCardHTML(next));
+        kwPlace(anchor);
+      });
+    }
   }
 
   document.addEventListener("mouseover", function(ev){
@@ -731,6 +752,7 @@ return [[
       return;
     }
     if(!kwAnchor && !kwOpenTimer) return;
+    if(kwPinned) return;
     // The content scrolled under a resting pointer (the focus scrolled its keyword into view): the
     // browser reports a mouseover on whatever is under it now, which is not the reader leaving.
     if(Date.now() < kwFocusScrollUntil) return;
@@ -762,6 +784,113 @@ return [[
     if(!way) return;
     ev.preventDefault();
     way.click();
+  });
+
+  // ---------------------------------------------------------------------
+  // A line of a snippet: the commit that last touched it
+  //
+  // Nothing is drawn on a snippet for this. A click on a line, or Enter on the line the arrow keys picked (the
+  // snippet of the annotation popup takes focus for that), opens the "blame" card of the lookup layer for it. The
+  // line is read off the caret: the text before it in the snippet, counted in newlines, added to the function's
+  // first line (a snippet starts at the function's own first line). The picked line is marked with the browser's
+  // custom highlight where there is one, and not at all where there is not.
+  // ---------------------------------------------------------------------
+  var snipCur = -1;
+  var snipMarkOn = false;
+
+  // The text node and offset of a character offset into the snippet's own text.
+  function snipPos(snip, offset){
+    var walker = document.createTreeWalker(snip, NodeFilter.SHOW_TEXT);
+    var seen = 0, node = null, last = null;
+    while((node = walker.nextNode())){
+      last = node;
+      if(offset <= seen + node.length) return { node: node, offset: offset - seen };
+      seen += node.length;
+    }
+    return last ? { node: last, offset: last.length } : { node: snip, offset: 0 };
+  }
+
+  // The range of line `idx` (0-based) of the snippet.
+  function snipLineRange(snip, idx){
+    var text = snip.textContent, start = 0, k;
+    for(k = 0; k < idx; k++){
+      start = text.indexOf("\n", start);
+      if(start < 0) return null;
+      start++;
+    }
+    var end = text.indexOf("\n", start);
+    if(end < 0) end = text.length;
+    var a = snipPos(snip, start), b = snipPos(snip, end);
+    var r = document.createRange();
+    r.setStart(a.node, a.offset);
+    r.setEnd(b.node, b.offset);
+    return r;
+  }
+
+  // Marks line `idx` of `snip` (`snip` null: nothing).
+  function snipMark(snip, idx){
+    if(!(window.CSS && CSS.highlights && typeof Highlight === "function")) return;
+    if(!snip || idx < 0){
+      if(snipMarkOn){ CSS.highlights.delete("docmap-line"); snipMarkOn = false; }
+      return;
+    }
+    var r = snipLineRange(snip, idx);
+    if(!r) return;
+    CSS.highlights.set("docmap-line", new Highlight(r));
+    snipMarkOn = true;
+  }
+
+  // What the annotation popup does to a snippet it has just shown: reachable by keyboard, named for a screen reader.
+  function snipPrepare(root){
+    snipCur = -1;
+    root.querySelectorAll(".fn-snip[data-path]").forEach(function(snip){
+      snip.setAttribute("tabindex", "0");
+      snip.setAttribute("role", "group");
+      snip.setAttribute("aria-label", t("page.lookup.blame.hint"));
+    });
+  }
+
+  function blameOpen(snip, idx, rect){
+    var owner = own(fnByKey, snip.dataset.fnkey) ? fnByKey[snip.dataset.fnkey] : null;
+    if(!owner || !snip.dataset.path || idx < 0) return;
+    var card = lookup("blame", (owner.fn.line + idx) + "|" + snip.dataset.path, {});
+    if(!card) return;
+    kwShow({ getBoundingClientRect: function(){ return rect; } }, card);
+    kwPinned = true;
+  }
+
+  document.addEventListener("click", function(ev){
+    var inCard = ev.target.closest && ev.target.closest("#kwpop");
+    var snip = ev.target.closest && ev.target.closest("#sigpop .fn-snip");
+    if(kwPinned && !inCard && !snip){ kwClose(); return; }
+    if(!snip || (ev.target.closest && ev.target.closest("[data-kw]"))) return;
+    var sel = window.getSelection && window.getSelection();
+    // A selection being made is not a question about a line.
+    if(!sel || !sel.isCollapsed || !sel.anchorNode || !snip.contains(sel.anchorNode)) return;
+    var r = document.createRange();
+    r.selectNodeContents(snip);
+    try { r.setEnd(sel.anchorNode, sel.anchorOffset); } catch(e){ return; }
+    snipCur = r.toString().split("\n").length - 1;
+    snipMark(snip, snipCur);
+    blameOpen(snip, snipCur, { left: ev.clientX, top: ev.clientY, bottom: ev.clientY + 14 });
+  });
+
+  document.addEventListener("keydown", function(ev){
+    var snip = ev.target;
+    if(!snip || !snip.matches || !snip.matches("#sigpop .fn-snip[data-path]")) return;
+    var lines = snip.textContent.split("\n").length;
+    if(ev.key === "ArrowDown" || ev.key === "ArrowUp"){
+      ev.preventDefault();
+      snipCur = Math.max(0, Math.min(lines - 1, snipCur + (ev.key === "ArrowDown" ? 1 : -1)));
+      snipMark(snip, snipCur);
+      return;
+    }
+    if(ev.key === "Enter" && snipCur >= 0){
+      ev.preventDefault();
+      var lr = snipLineRange(snip, snipCur);
+      var box = (lr && lr.getBoundingClientRect && lr.getBoundingClientRect()) || snip.getBoundingClientRect();
+      blameOpen(snip, snipCur, { left: box.left, top: box.top, bottom: box.bottom });
+    }
   });
 
   // A jump out of a card: both floating layers go, then the page moves. The
@@ -843,6 +972,7 @@ return [[
     sigAnchor = el;
     el.classList.add("on");
     setMarkup(sigpop, html);
+    snipPrepare(sigpop);
     sigpop.classList.add("on");
 
     // Measured after it is in the DOM, then flipped rather than clamped
@@ -894,7 +1024,7 @@ return [[
       sigPinned = true;
       return;
     }
-    if(sigAnchor && !(ev.target.closest && ev.target.closest("#sigpop"))) sigClose();
+    if(sigAnchor && !(ev.target.closest && (ev.target.closest("#sigpop") || (kwPinned && ev.target.closest("#kwpop"))))) sigClose();
   });
 
   // A separate listener rather than folded into the one above: this one
