@@ -137,6 +137,40 @@ return function(H)
     ("trusted types: the finding ends the wait for the tab bar (took %d ms)"):format(bad_ms)
   )
 
+  -- **A permanent negative case.** A rendered page (the whole tab bar and panels, not a stub) with one string
+  -- assignment to an HTML sink added at the end of its body must fail the checker every run, with the browser's
+  -- own words (`TrustedHTML`). Without it a checker that went quiet (a selector that stopped matching, a listener
+  -- that was removed, a wrong exit code) would leave every other case here green while checking nothing.
+  -- The sink name is built from two strings, so the source check above does not read this file's fixture as page code.
+  do
+    local src = assert(io.open(files[1], "rb")):read("*a")
+    local at
+    for i = #src - 6, 1, -1 do
+      if src:sub(i, i + 6) == "</body>" then
+        at = i
+        break
+      end
+    end
+    ok(at ~= nil, "trusted types: the rendered page has a body to inject into")
+    if at then
+      local inject = '<script>document.body["inner" + "HTML"] = "<b>x</b>";</script>'
+      local negative = out .. "/tt-negative.html"
+      local nf = assert(io.open(negative, "wb"))
+      nf:write(src:sub(1, at - 1) .. inject .. src:sub(at))
+      nf:close()
+      local neg = vim
+        .system({ "node", checker, "--budget-ms=20000", negative }, { text = true, timeout = 30000 })
+        :wait()
+      ok(
+        neg.code == 1 and (neg.stdout or ""):find("TrustedHTML", 1, true) ~= nil,
+        "trusted types: a rendered page with a string assigned to a sink fails the checker (exit 1, TrustedHTML) — "
+          .. vim.trim(neg.stdout or "")
+          .. " exit "
+          .. tostring(neg.code)
+      )
+    end
+  end
+
   local spent = (uv.hrtime() - started) / 1e6
   local budget = math.max(5000, math.floor(FILE_SHARE_MS - spent))
   local cmd = { "node", checker, "--budget-ms=" .. budget }
