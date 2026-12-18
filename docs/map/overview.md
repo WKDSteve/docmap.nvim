@@ -146,6 +146,7 @@ flowchart LR
   nlua_docmap_bindings_usrcmds --> nlua_docmap_core_history_lua
   nlua_docmap_bindings_usrcmds --> nlua_docmap_core_i18n
   nlua_docmap_bindings_usrcmds --> nlua_docmap_core_safe_fs_lua
+  nlua_docmap_bindings_usrcmds --> nlua_docmap_core_scan_lua
   nlua_docmap_bindings_usrcmds --> nlua_docmap_core_telemetry_join_lua
   nlua_docmap_bindings_usrcmds --> nlua_docmap_core_telemetry_self_lua
   nlua_docmap_bindings_usrcmds --> nlua_docmap_core_timing_lua
@@ -198,6 +199,7 @@ flowchart LR
   nlua_docmap_core_cli_lua --> nlua_docmap_core_report_lua
   nlua_docmap_core_cli_lua --> nlua_docmap_core_safe_fs_lua
   nlua_docmap_core_cli_lua --> nlua_docmap_core_safe_out_dir_lua
+  nlua_docmap_core_cli_lua --> nlua_docmap_core_scan_lua
   nlua_docmap_core_cli_lua --> nlua_docmap_core_scopes_lua
   nlua_docmap_core_cli_lua --> nlua_docmap_core_startup_graph_lua
   nlua_docmap_core_cli_lua --> nlua_docmap_core_telemetry_join_lua
