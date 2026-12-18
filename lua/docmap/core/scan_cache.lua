@@ -257,9 +257,14 @@ function Cache:key(kind, backend, path)
   if not text then
     return nil
   end
+  -- `vim.fn.sha256` turns a string holding a NUL into a Blob on older editors and then errors: such a file
+  -- (a binary one) is read every time.
+  if text:find("\0", 1, true) then
+    return nil
+  end
   local ext = (path:match("%.([%w_]+)$") or ""):lower()
   return sha(
-    table.concat({ self.engine, self.config, kind, backend.name, fp, ext, sha(text) }, "\0")
+    table.concat({ self.engine, self.config, kind, backend.name, fp, ext, sha(text) }, "\n")
   )
 end
 

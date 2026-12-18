@@ -40,14 +40,22 @@ return function(H)
     "return M",
   })
 
-  local function files()
-    local n = 0
-    for _, f in ipairs(vim.fn.globpath(cdir, "*/*.json", false, true)) do
-      if f then
-        n = n + 1
+  ---The entry files, found by walking the directory (no glob: its rules differ between systems).
+  ---@return string[]
+  local function entries()
+    local out = {}
+    for _, d in ipairs(vim.fn.readdir(cdir)) do
+      if vim.fn.isdirectory(cdir .. "/" .. d) == 1 then
+        for _, f in ipairs(vim.fn.readdir(cdir .. "/" .. d)) do
+          out[#out + 1] = cdir .. "/" .. d .. "/" .. f
+        end
       end
     end
-    return n
+    table.sort(out)
+    return out
+  end
+  local function files()
+    return #entries()
   end
 
   ---One scan of the project; returns the IR's JSON and what the cache did.
@@ -66,7 +74,7 @@ return function(H)
     ok(c1 and c1.misses > 0 and c1.hits == 0, "cold: every file is read, none from the cache")
     eq(c1.stored, c1.misses, "cold: and every read result is stored")
     local n_cold = files()
-    eq(n_cold, c1.stored, "cold: one entry file per stored result")
+    eq(n_cold, c1.stored, "cold: one entry file per stored result: " .. vim.inspect(entries()))
     local warm, c2 = run()
     eq(warm, cold, "warm: the serialised map is byte for byte the cold one")
     eq(c2.misses, 0, "warm: nothing is read again")
@@ -119,7 +127,7 @@ return function(H)
     -- state of a file)
     vim.fn.delete(cdir, "rf")
     run()
-    local entry = vim.fn.globpath(cdir, "*/*.json", false, true)[1]
+    local entry = entries()[1]
     local good = H.slurp(entry)
     local function damaged(label, text)
       local fd = assert(io.open(entry, "wb"))
@@ -146,7 +154,7 @@ return function(H)
     vim.fn.delete(cdir, "rf")
     local cold_again = run()
     local forged
-    for _, f in ipairs(vim.fn.globpath(cdir, "*/*.json", false, true)) do
+    for _, f in ipairs(entries()) do
       local h, b = H.slurp(f):match("^([^\n]*)\n(.*)$")
       if b:find('"functions"', 1, true) then
         local nb = vim.json.encode({
@@ -206,6 +214,28 @@ return function(H)
     cache:scan_file(ghost, alpha)
     eq(calls, 2, "no grammar: read every time")
     eq(cache.stored + cache.hits, 0, "no grammar: nothing stored, nothing hit")
+
+    -- a file with a NUL in it (a binary one) is read every time, and does not raise
+    local binary = base .. "/binary.lua"
+    local fd = assert(io.open(binary, "wb"))
+    fd:write("local a = 1\0local b = 2\n")
+    fd:close()
+    local reads = 0
+    local plain = {
+      name = "plain",
+      scan_file = function()
+        reads = reads + 1
+        return {}, {}, {}, {}, {}, {}, 1, {}
+      end,
+    }
+    local cache3 = assert(cache_mod.open({ scan_cache = true }))
+    local okb, errb = pcall(function()
+      cache3:scan_file(plain, binary)
+      cache3:scan_file(plain, binary)
+    end)
+    ok(okb, "NUL: no error (" .. tostring(errb) .. ")")
+    eq(reads, 2, "NUL: read every time")
+    eq(cache3.stored, 0, "NUL: nothing stored")
 
     -- a result JSON cannot hold unchanged is not stored
     local odd = {
