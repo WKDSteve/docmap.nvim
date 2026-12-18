@@ -57,10 +57,12 @@ return {
     -- git_run_spec runs the standalone git runner, whose shell line starts `cd <root> && git ...`.
     -- standalone_telemetry_spec runs the standalone engine under a PUC Lua (lua, lua5.4, lua5.3).
     -- release_script_spec runs scripts/check_dll_imports.sh with bash against a fake objdump.
+    -- legacy_scan_spec runs `npx -y modern-web-guidance@<pinned> legacy-scan` (through cmd /c on Windows).
     spawn = {
       "git",
       "nvim",
       "node",
+      "npx",
       "rm",
       "cmd",
       "uname",
