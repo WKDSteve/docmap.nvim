@@ -56,6 +56,9 @@ return {
         .. " s.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: 60, clientY: 80 })); return true; })()",
       note = "click a line of the snippet",
     },
+    { wait = POP .. ".classList.contains('on')", note = "the card opens" },
+    { wait = shown("lua/app/init.lua:8"), note = "the card names the line it asked about" },
+    { wait = "!" .. POP .. ".textContent.includes('Asking git')", note = "the host has answered" },
     {
       wait = shown("first: the sources of the fixture"),
       note = "the card names the commit that wrote the line",
