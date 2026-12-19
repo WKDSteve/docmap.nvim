@@ -71,7 +71,16 @@ return {
     { shot = "snippet-line-blame" },
     { press = "Escape", note = "Escape closes the card" },
     { wait = "!" .. POP .. ".classList.contains('on')" },
-    { focus = "#sigpop .fn-snip" },
+    -- Escape took the annotation popup down with the card: pin it again for the keyboard's turn.
+    { click = '[data-sig="' .. START .. '"]', note = "pin the card of M.start again" },
+    {
+      wait = SIG
+        .. ".classList.contains('on') && "
+        .. SIG
+        .. ".querySelector('.fn-snip[data-fnkey]') !== null",
+      note = "its snippet is back",
+    },
+    { focus = "#sigpop .fn-snip", note = "the snippet takes the keyboard" },
     { press = "ArrowDown" },
     { press = "ArrowDown" },
     { press = "Enter", note = "the keyboard asks the same question of the line the arrows picked" },
