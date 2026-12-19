@@ -413,7 +413,9 @@ return function(H)
       end)
       ok(settled, "annotate --write (wide): the command settled")
       ok(
-        done_msg and done_msg:find(("%d file(s) annotated"):format(n), 1, true) ~= nil,
+        done_msg
+          and done_msg:find(("%d file%s annotated"):format(n, n == 1 and "" or "s"), 1, true)
+            ~= nil,
         "annotate --write (wide): every candidate was annotated"
       )
       local last = assert(dread(string.format("%s/lua/w/m%02d/init.lua", wr, n)))
