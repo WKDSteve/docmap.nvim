@@ -1058,7 +1058,7 @@ local function with_input(opts)
     return nil, ("the input file is too large (more than %d bytes)"):format(M.MAX_ANSWER_BYTES)
   end
   -- a byte order mark is how some editors start a UTF-8 file; it is no part of the JSON
-  text = text:gsub("^\239\187\191", "")
+  text = require("lib.lua.strings.core").strip_bom(text)
   local ok, decoded = pcall(vim.json.decode, text, { luanil = { object = true, array = true } })
   if not ok or type(decoded) ~= "table" or (next(decoded) ~= nil and vim.islist(decoded)) then
     return nil, "the input file is not a JSON object (by, note, reason, expires, paths)"
