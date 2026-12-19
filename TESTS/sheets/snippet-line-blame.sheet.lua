@@ -30,9 +30,14 @@ return {
   steps = {
     { open = HOST .. "#tab=index" },
     { wait = "document.querySelector('[data-sig=\"" .. START .. "\"]') !== null" },
-    { click = '[data-sig="' .. START .. '"]', note = "pin the card of M.start" },
     {
-      wait = SIG
+      -- The link exists before the page has wired its click handler; click again until the popup is up.
+      wait = "("
+        .. SIG
+        .. ".classList.contains('on') || document.querySelector('[data-sig=\""
+        .. START
+        .. "\"]').click() === 0) && "
+        .. SIG
         .. ".classList.contains('on') && "
         .. SIG
         .. ".querySelector('.fn-snip[data-fnkey]') !== null",
