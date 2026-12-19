@@ -18,6 +18,8 @@
 --- by version number — the presence of the function is the test, which does
 --- not go stale when someone's pinned commit sits between releases.
 
+local i18n = require("docmap.core.i18n")
+
 local M = {}
 
 ---Modes a spec does *not* apply in, as a short parenthetical.
@@ -42,7 +44,7 @@ local function scope_hint(spec)
   else
     modes = only
   end
-  return ("  (%s only)"):format(table.concat(modes, "/"))
+  return "  " .. i18n.t("editor.browse.detail.scope-only", { modes = table.concat(modes, "/") })
 end
 
 ---Register `specs` for `bufnr` with which-key, if it is installed.
@@ -63,7 +65,8 @@ function M.register(bufnr, specs, modes)
   local flat = {}
 
   for i, mode in ipairs(modes or {}) do
-    flat[#flat + 1] = { lhs = tostring(i), desc = ("show the %s list"):format(mode) }
+    flat[#flat + 1] =
+      { lhs = tostring(i), desc = i18n.t("editor.browse.key-mode-list", { mode = mode }) }
   end
 
   for _, spec in ipairs(specs) do
@@ -73,7 +76,7 @@ function M.register(bufnr, specs, modes)
     -- of things that do not happen.
     if spec.run then
       for _, key in ipairs(spec.keys) do
-        flat[#flat + 1] = { lhs = key, desc = spec.desc .. scope_hint(spec) }
+        flat[#flat + 1] = { lhs = key, desc = i18n.t(spec.desc_key) .. scope_hint(spec) }
       end
     end
   end

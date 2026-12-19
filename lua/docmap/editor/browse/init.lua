@@ -1176,7 +1176,8 @@ end
 ---@class Docmap.Browse.KeySpec
 ---@field id Docmap.Browse.KeyAction Stable action name; what `opts.keys` addresses.
 ---@field keys string[] Left-hand sides, all doing the same thing.
----@field desc string Cheatsheet text.
+---@field desc_key string Catalog key of the cheatsheet text (`editor.browse.key.<id>`), read when it is shown.
+---@field desc string|nil Cheatsheet text; set only on the copies `M.keyspecs()` hands out (source locale).
 ---@field only string|string[]|nil Mode(s) this applies in; nil = everywhere.
 ---@field where "list"|"detail"|nil Which pane the key is bound in; nil = the list, which is every key but the two the detail pane owns.
 ---@field run fun(st: table)|nil Handler, or nil for a native key.
@@ -1184,12 +1185,12 @@ end
 
 ---@type Docmap.Browse.KeySpec[]
 local KEYS = {
-  { id = "move", keys = { "j", "k" }, desc = "move; the detail pane follows" },
-  { id = "enter", keys = { "<CR>" }, desc = "descend a level, or follow the edge", run = enter },
+  { id = "move", keys = { "j", "k" }, desc_key = "editor.browse.key.move" },
+  { id = "enter", keys = { "<CR>" }, desc_key = "editor.browse.key.enter", run = enter },
   {
     id = "up",
     keys = { "-", "<BS>" },
-    desc = "up a level (×count)",
+    desc_key = "editor.browse.key.up",
     run = function(st)
       for _ = 1, vim.v.count1 do
         up(st)
@@ -1199,7 +1200,7 @@ local KEYS = {
   {
     id = "back",
     keys = { "<C-o>" },
-    desc = "back through the visit history (×count)",
+    desc_key = "editor.browse.key.back",
     run = function(st)
       history_step(st, -vim.v.count1)
     end,
@@ -1207,7 +1208,7 @@ local KEYS = {
   {
     id = "forward",
     keys = { "<C-i>" },
-    desc = "forward through the visit history (×count)",
+    desc_key = "editor.browse.key.forward",
     run = function(st)
       history_step(st, vim.v.count1)
     end,
@@ -1215,7 +1216,7 @@ local KEYS = {
   {
     id = "dir_in",
     keys = { "h" },
-    desc = "direction: incoming edges",
+    desc_key = "editor.browse.key.dir_in",
     only = { "deps", "calls" },
     run = function(st)
       set_dir(st, "in")
@@ -1224,7 +1225,7 @@ local KEYS = {
   {
     id = "dir_out",
     keys = { "l" },
-    desc = "direction: outgoing edges",
+    desc_key = "editor.browse.key.dir_out",
     only = { "deps", "calls" },
     run = function(st)
       set_dir(st, "out")
@@ -1233,7 +1234,7 @@ local KEYS = {
   {
     id = "depth_inc",
     keys = { "+" },
-    desc = "depth +1 (×count)",
+    desc_key = "editor.browse.key.depth_inc",
     only = "deps",
     run = function(st)
       set_depth(st, vim.v.count1)
@@ -1242,7 +1243,7 @@ local KEYS = {
   {
     id = "depth_dec",
     keys = { "_" },
-    desc = "depth -1 (×count)",
+    desc_key = "editor.browse.key.depth_dec",
     only = "deps",
     run = function(st)
       set_depth(st, -vim.v.count1)
@@ -1251,76 +1252,82 @@ local KEYS = {
   {
     id = "goto_source",
     keys = { "gd" },
-    desc = "open the source at the line (closes)",
+    desc_key = "editor.browse.key.goto_source",
     run = goto_source,
   },
   {
     id = "quickfix",
     keys = { "gq" },
-    desc = "current list into the quickfix list (closes)",
+    desc_key = "editor.browse.key.quickfix",
     run = to_quickfix,
   },
   {
     id = "impact",
     keys = { "gI" },
-    desc = "blast radius into the quickfix list (closes)",
+    desc_key = "editor.browse.key.impact",
     run = impact_to_quickfix,
   },
   {
     id = "open_page",
     keys = { "gO" },
-    desc = "open the generated page here",
+    desc_key = "editor.browse.key.open_page",
     run = open_in_browser,
   },
   {
     id = "send_request",
     keys = { "gs" },
-    desc = "send a request to this route (needs runtime-analysis.nvim)",
+    desc_key = "editor.browse.key.send_request",
     only = "endpoints",
     run = send_request,
   },
   {
     id = "commit_diff",
     keys = { "gD" },
-    desc = "the opened commit's diff",
+    desc_key = "editor.browse.key.commit_diff",
     only = "history",
     run = show_diff,
   },
   {
     id = "pin",
     keys = { "p" },
-    desc = "pin / unpin the entry under the cursor",
+    desc_key = "editor.browse.key.pin",
     run = pin_current,
   },
-  { id = "unpin", keys = { "d" }, desc = "unpin", only = "trail", run = unpin_current },
+  {
+    id = "unpin",
+    keys = { "d" },
+    desc_key = "editor.browse.key.unpin",
+    only = "trail",
+    run = unpin_current,
+  },
   {
     id = "trail_save",
     keys = { "S" },
-    desc = "save this trail under a name",
+    desc_key = "editor.browse.key.trail_save",
     only = "trail",
     run = save_trail,
   },
   {
     id = "trail_load",
     keys = { "L" },
-    desc = "load a saved trail (adds to this one)",
+    desc_key = "editor.browse.key.trail_load",
     only = "trail",
     run = load_trail,
   },
   {
     id = "trail_delete",
     keys = { "X" },
-    desc = "forget a saved trail",
+    desc_key = "editor.browse.key.trail_delete",
     only = "trail",
     run = delete_trail,
   },
   {
     id = "filter",
     keys = { "f" },
-    desc = 'filter this list in place (-negate, "phrase"; empty clears)',
+    desc_key = "editor.browse.key.filter",
     run = set_filter,
   },
-  { id = "search", keys = { "/" }, desc = "fuzzy jump across modules and functions", run = search },
+  { id = "search", keys = { "/" }, desc_key = "editor.browse.key.search", run = search },
   -- `w` for window, and *not* `<Tab>`: in a terminal `<Tab>` and `<C-i>` are
   -- the same keycode, so binding it here silently took `<C-i>` away from the
   -- history — which is exactly what happened, and what
@@ -1333,27 +1340,27 @@ local KEYS = {
   {
     id = "detail",
     keys = { "w" },
-    desc = "into the detail pane — scroll it, and `K` explains a word",
+    desc_key = "editor.browse.key.detail",
     run = focus_detail,
   },
   {
     id = "detail_back",
     keys = { "q", "<Esc>" },
-    desc = "detail pane: back to the list",
+    desc_key = "editor.browse.key.detail_back",
     where = "detail",
     run = focus_list,
   },
   {
     id = "lookup",
     keys = { "K" },
-    desc = "detail pane: explain the `code` word under the cursor",
+    desc_key = "editor.browse.key.lookup",
     where = "detail",
     run = lookup,
   },
   {
     id = "help",
     keys = { "?" },
-    desc = "this list",
+    desc_key = "editor.browse.key.help",
     run = function(st)
       -- Assigned below: `cheatsheet` renders the very table this entry lives
       -- in, so it cannot be defined before it. Forward-declared rather than
@@ -1365,7 +1372,7 @@ local KEYS = {
   {
     id = "close",
     keys = { "q", "<Esc>" },
-    desc = "close",
+    desc_key = "editor.browse.key.close",
     run = function()
       M.close()
     end,
@@ -1438,7 +1445,7 @@ cheatsheet = function(st)
     elseif not applies_in(spec, st.mode) then
       suffix = "   (not in this mode)"
     end
-    lines[#lines + 1] = ("  %-" .. pad .. "s%s%s"):format(lhs, spec.desc, suffix)
+    lines[#lines + 1] = ("  %-" .. pad .. "s%s%s"):format(lhs, i18n.t(spec.desc_key), suffix)
   end
   lines[#lines + 1] = ""
 
@@ -1523,7 +1530,7 @@ local function bind(st)
       for _, key in ipairs(spec.keys) do
         map("n", key, function()
           run(st)
-        end, { buffer = target, nowait = true, desc = spec.desc })
+        end, { buffer = target, nowait = true, desc = i18n.t(spec.desc_key) })
       end
     end
   end
@@ -1708,7 +1715,12 @@ end
 ---@return Docmap.Browse.KeySpec[] specs
 ---@return string[] modes
 function M.keyspecs()
-  return vim.deepcopy(KEYS, true), vim.deepcopy(MODES)
+  local specs = vim.deepcopy(KEYS, true)
+  for _, spec in ipairs(specs) do
+    -- A generated file (`docs/BINDINGS.md`) is an artifact: it says the source locale, not the editor's.
+    spec.desc = i18n.t(spec.desc_key, nil, i18n.SOURCE)
+  end
+  return specs, vim.deepcopy(MODES)
 end
 
 return M

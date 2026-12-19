@@ -15,6 +15,7 @@
 
 local filter = require("docmap.editor.browse.filter")
 local source = require("docmap.editor.browse.source")
+local i18n = require("docmap.core.i18n")
 
 local M = {}
 
@@ -160,8 +161,11 @@ local function deps_entries(ir, st)
   -- makes the list look like the module has fewer dependencies than it does.
   if st.dir == "out" then
     for _, ext in ipairs(node.requires_external or {}) do
-      out[#out + 1] =
-        { kind = "external", label = ("  ○ %s"):format(ext), detail = "outside the scanned tree" }
+      out[#out + 1] = {
+        kind = "external",
+        label = ("  ○ %s"):format(ext),
+        detail = i18n.t("editor.browse.detail.outside-tree"),
+      }
     end
   end
 
@@ -227,8 +231,7 @@ local function calls_entries(ir, st)
         site_source = (ir.nodes[e[near_field]] or {}).source,
         site_line = e.line,
         label = ("  %s%s"):format(e.confidence == "heuristic" and "~ " or "  ", label),
-        detail = e.confidence == "heuristic" and "heuristic match — verify before trusting"
-          or nil,
+        detail = e.confidence == "heuristic" and i18n.t("editor.browse.detail.heuristic") or nil,
       }
     end
   end
@@ -439,17 +442,17 @@ local function endpoints_entries(ir, st)
       local sends = history and coverage.matches(spec, history) or nil
       local drift = coverage.drift(spec, sends)
       local badge = ""
-      local detail = spec.handler or "(inline handler)"
+      local detail = spec.handler or i18n.t("editor.browse.detail.inline-handler")
       if history then
         if sends and #sends > 0 then
-          detail = ("%s · sent %d time%s"):format(detail, #sends, #sends == 1 and "" or "s")
+          detail = i18n.t("editor.browse.detail.sent", { detail = detail, count = #sends })
           if drift then
             badge = "≠ "
-            detail = detail .. " · response shape differs"
+            detail = detail .. " · " .. i18n.t("editor.browse.detail.shape-differs")
           end
         else
           badge = "○ "
-          detail = detail .. " · never sent"
+          detail = detail .. " · " .. i18n.t("editor.browse.detail.never-sent")
         end
       end
 
@@ -555,7 +558,7 @@ local function telemetry_entries(ir, st)
         label = ("%s %-46s %s"):format(
           badge,
           ("%s#%s"):format(node.module or id, fn.name),
-          row and ("%d call%s"):format(row.calls, row.calls == 1 and "" or "s") or "·"
+          row and i18n.t("editor.browse.calls", { count = row.calls }) or "·"
         ),
         detail = note,
       }
@@ -620,7 +623,7 @@ local function loaded_entries(ir, _st)
         line = row.line,
         loaded_diff_row = row,
         label = ("✕ %s#%s"):format(mod, row.name),
-        detail = "declared, not loaded in this session",
+        detail = i18n.t("editor.browse.detail.not-loaded"),
       }
     else
       out[#out + 1] = {
@@ -629,7 +632,7 @@ local function loaded_entries(ir, _st)
         source = node and node.source,
         loaded_diff_row = row,
         label = ("! %s#%s"):format(mod, row.name),
-        detail = "loaded, not declared anywhere in the source",
+        detail = i18n.t("editor.browse.detail.not-declared"),
       }
     end
   end
@@ -719,13 +722,13 @@ local function rules_entries(_ir, st)
 
     local detail
     if res.status == "manual" then
-      detail = "no automated check — review by hand"
+      detail = i18n.t("editor.browse.detail.manual")
     elseif res.status == "waived" then
-      detail = ("waived: %s"):format(res.waiver_reason)
+      detail = i18n.t("editor.browse.detail.waived", { reason = res.waiver_reason })
     elseif res.status == "error" then
-      detail = first and first.text or "check errored"
+      detail = first and first.text or i18n.t("editor.browse.detail.errored")
     elseif res.status == "fail" then
-      detail = ("%d finding(s)"):format(#res.findings)
+      detail = i18n.t("editor.browse.detail.findings", { count = #res.findings })
     end
 
     out[#out + 1] = {
@@ -1285,11 +1288,11 @@ function M.detail(ir, st, entry)
     if entry.shape_drift then
       local d = entry.shape_drift
       out[#out + 1] = ""
-      out[#out + 1] = "Response shape differs from the declared @return:"
-      out[#out + 1] = "  declared  " .. d.declared
-      out[#out + 1] = "  answered  " .. d.recorded
+      out[#out + 1] = i18n.t("editor.browse.detail.drift.header")
+      out[#out + 1] = "  " .. i18n.t("editor.browse.detail.drift.declared", { value = d.declared })
+      out[#out + 1] = "  " .. i18n.t("editor.browse.detail.drift.answered", { value = d.recorded })
       out[#out + 1] = "  " .. table.concat(d.reasons, "; ")
-      out[#out + 1] = "  (the newest successful answer; a hint, never a finding)"
+      out[#out + 1] = "  " .. i18n.t("editor.browse.detail.drift.hint")
     end
 
     out[#out + 1] = ""

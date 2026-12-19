@@ -25,6 +25,8 @@
 --- dropped here, not guessed at, and never surfaces as "zero calls" for a
 --- function it does not actually describe.
 
+local i18n = require("docmap.core.i18n")
+
 local M = {}
 
 ---@class Docmap.TelemetryJoin.Row
@@ -115,12 +117,12 @@ function M.session_note(calls, calls_recent)
     return ""
   end
   if calls == 0 then
-    return "  · not called in your sessions"
+    return "  · " .. i18n.t("editor.session-note.never")
   end
   if (calls_recent or 0) == 0 then
-    return ("  · %d calls, none in the last week (yours)"):format(calls)
+    return "  · " .. i18n.t("editor.session-note.quiet", { count = calls })
   end
-  return ("  · %d calls, %d this week (yours)"):format(calls, calls_recent)
+  return "  · " .. i18n.t("editor.session-note.active", { count = calls, recent = calls_recent })
 end
 
 ---Calls recorded for `key` in the last `M.RECENT_DAYS` calendar days.
