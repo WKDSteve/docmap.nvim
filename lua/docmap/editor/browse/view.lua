@@ -437,11 +437,16 @@ local function endpoints_entries(ir, st)
     local node = ir.nodes[id]
     for _, spec in ipairs(node.endpoints or {}) do
       local sends = history and coverage.matches(spec, history) or nil
+      local drift = coverage.drift(spec, sends)
       local badge = ""
       local detail = spec.handler or "(inline handler)"
       if history then
         if sends and #sends > 0 then
           detail = ("%s · sent %d time%s"):format(detail, #sends, #sends == 1 and "" or "s")
+          if drift then
+            badge = "≠ "
+            detail = detail .. " · response shape differs"
+          end
         else
           badge = "○ "
           detail = detail .. " · never sent"
@@ -455,6 +460,7 @@ local function endpoints_entries(ir, st)
         line = spec.line,
         spec = spec,
         endpoint_sends = sends,
+        shape_drift = drift,
         label = ("%s%-7s %s"):format(badge, spec.method:upper(), spec.path),
         detail = detail,
       }
@@ -1274,6 +1280,16 @@ function M.detail(ir, st, entry)
           out[#out + 1] = ("  %s  %s"):format(os.date("%Y-%m-%d %H:%M", e.at), outcome)
         end
       end
+    end
+
+    if entry.shape_drift then
+      local d = entry.shape_drift
+      out[#out + 1] = ""
+      out[#out + 1] = "Response shape differs from the declared @return:"
+      out[#out + 1] = "  declared  " .. d.declared
+      out[#out + 1] = "  answered  " .. d.recorded
+      out[#out + 1] = "  " .. table.concat(d.reasons, "; ")
+      out[#out + 1] = "  (the newest successful answer; a hint, never a finding)"
     end
 
     out[#out + 1] = ""

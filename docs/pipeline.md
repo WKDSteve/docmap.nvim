@@ -1949,7 +1949,7 @@ own furniture* below:
 - **Checklist** — `ir.checklist`, the hand-verified ledger. Baked in; the changed-since-verified verdict needs git, so it fills in under `:DocMap serve`
 - **Hooks** — functions named like a React hook (`^use[A-Z]`), set by `core/lang/ecma.lua`. JavaScript, TypeScript and TSX only
 - **Docs** — `ir.docs`: every Markdown file in the tree and how often the rest of the documentation points at it
-- **Endpoints** — `n.endpoints` (Express/Fastify/Koa-shaped route registrations, [`endpoints.lua`](../lua/docmap/core/endpoints.lua))
+- **Endpoints** — `n.endpoints` (Express/Fastify/Koa-shaped route registrations, [`endpoints.lua`](../lua/docmap/core/endpoints.lua); a spec also carries `returns`, the type text of the named handler's first `@return`, which `:DocBrowse Endpoints` holds against the answer shape runtime-analysis.nvim recorded, [`endpoint_coverage.lua`](../lua/docmap/core/endpoint_coverage.lua) `drift`, spec `TESTS/endpoint_shape_spec.lua`)
 
 **This list said "eleven" for five tools too long**, which is the ordinary
 way a hand-written inventory of a growing thing goes wrong — and the reason

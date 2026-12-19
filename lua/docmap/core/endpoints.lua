@@ -161,7 +161,12 @@ function M.extract(root, src, lang, fns, requires)
               or nil
 
             local srow = call_node:range()
+            local declared = handler
+              and by_name[handler]
+              and by_name[handler].returns
+              and by_name[handler].returns[1]
             out[#out + 1] = {
+              returns = declared and declared.type ~= "" and declared.type or nil,
               method = method,
               path = path,
               handler = handler,

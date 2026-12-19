@@ -449,6 +449,7 @@
 ---@field line integer 1-based line the route registration call sits on.
 ---@field framework string? Recognized from this file's own imports (`express`/`fastify`/`koa`/`connect`/`restify`/`hapi`); `nil` when the call shape matched but no known routing package was imported in this file.
 ---@field documented boolean Whether the handler (when named) is one of this file's own functions with a non-empty summary; `false` for an inline handler or an unresolved name.
+---@field returns string? The type text of the named handler's first `@return`/`@returns` tag, as written (`{ id: number }`, `User[]`, `Promise<string>`); `nil` for an inline handler, an unresolved name or a handler with no typed return. `core/endpoint_coverage.lua` holds it against the shape the runtime recorded.
 
 ---Counts over a node and everything below it. Aggregated rather than own-only:
 ---the question a directory answers is "how big is this part of the tree".

@@ -148,6 +148,32 @@ local function is_hook_name(name)
   return name:match("^use%u") ~= nil
 end
 
+---The `{type}` a JSDoc tag opens with and what follows it. The braces
+---balance, so an object type (`{{ id: number, tags: string[] }}`) is read to
+---its own end and not cut at the first `}`. `nil` when `rest` does not open
+---with a brace or the braces never close.
+---@param rest string
+---@return string? type
+---@return string? remainder
+local function braced(rest)
+  if rest:sub(1, 1) ~= "{" then
+    return nil, nil
+  end
+  local depth = 0
+  for i = 1, #rest do
+    local c = rest:sub(i, i)
+    if c == "{" then
+      depth = depth + 1
+    elseif c == "}" then
+      depth = depth - 1
+      if depth == 0 then
+        return rest:sub(2, i - 1), (rest:sub(i + 1):gsub("^%s+", ""))
+      end
+    end
+  end
+  return nil, nil
+end
+
 ---Parse one JSDoc `/** ... */` block into the same shape `functions.lua`'s
 ---own doc-block parser produces, so `Docmap.FunctionInfo`'s
 ---consumers (coverage, doccoverage, the Analysis panels, `--check`) need no
@@ -181,7 +207,11 @@ local function parse_jsdoc(text)
     if tag == "param" then
       -- `@param {type} name description` — the type is optional, and so is
       -- the brace form; both are real JSDoc usage.
-      local typ, name, desc = rest:match("^{([^}]*)}%s*(%S+)%s*(.*)$")
+      local typ, after = braced(rest)
+      local name, desc
+      if typ then
+        name, desc = after:match("^(%S+)%s*(.*)$")
+      end
       if not name then
         name, desc = rest:match("^(%S+)%s*(.*)$")
       end
@@ -194,7 +224,7 @@ local function parse_jsdoc(text)
           { name = name, type = typ or "", optional = optional, desc = desc or "" }
       end
     elseif tag == "returns" or tag == "return" then
-      local typ, desc = rest:match("^{([^}]*)}%s*(.*)$")
+      local typ, desc = braced(rest)
       returns[#returns + 1] = { type = typ or "", desc = desc or rest }
     elseif tag == "deprecated" then
       deprecated = rest ~= "" and rest or "deprecated"

@@ -98,6 +98,7 @@
 ---@field detail_lines string[]? For a `kind="message"` row: what the detail pane shows instead of the centered node (a message too long for the list column, such as why a traffic digest was refused).
 ---@field telemetry_row Docmap.TelemetryJoin.Row? The join row behind a `kind="telemetry"` entry — `nil` for a function `runtime-analysis.telemetry` has no data for, distinct from a row with `calls = 0`.
 ---@field spec Docmap.EndpointSpec? The route behind a `kind="endpoint"` entry -- what the row renders (method, path, handler) and what `gs` sends. Carried on the entry so neither the detail pane nor the send path has to find the node again.
+---@field shape_drift { declared: string, recorded: string, reasons: string[] }? Set on a `kind="endpoint"` entry whose newest successful recorded answer differs in shape from the handler's declared `@return` type (`core/endpoint_coverage.lua` `drift`); `nil` when they agree or either side cannot say.
 ---@field endpoint_sends RA.History.Entry[]? The static x runtime join behind a `kind="endpoint"` entry with `runtime-analysis.nvim` — `nil` when no history data exists for this project at all, an empty list when history exists but never matched this route.
 ---@field loaded_diff_row Docmap.LoadedDiff.Row? The join row behind a `kind="loaded_diff"` entry with `runtime-analysis.nvim`.
 ---@field rules_row Rules.Result? The `rules.nvim` result behind a `kind="rules"` entry — one rule's `{rule, status, findings, waiver_reason?}`, see `rules.nvim`'s own `lua/rules/engine/runner.lua`.

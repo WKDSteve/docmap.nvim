@@ -128,6 +128,17 @@ Same shape applies to the **Endpoints** mode's own `○` badge (a
 declared route runtime-analysis.nvim's request history has never sent) —
 read as "untested", not "broken".
 
+The `≠` badge ("response shape differs") is a hint of the same kind. It
+appears when the newest successful answer runtime-analysis.nvim recorded
+for a route differs in *shape* from the `@return` type of the named
+handler: an array where an object is declared, a declared key the answer
+lacks, a key of another kind, a text answer where JSON is declared. It
+reads only what the type text states (a kind, an inline `{ key: type }`);
+a named type, a generic or `any` is no claim, a key the answer has beyond
+the declared ones is none either, and an error answer never counts. It is
+no schema validation and never raises the severity of a check; the detail
+pane names both sides.
+
 ## Snapshot before a refactor, not just after
 
 The Analysis tab's **Telemetry** panel (`:DocMap serve` running) reads the
