@@ -3885,5 +3885,17 @@ named character references beyond the few the page uses and references without `
 comments stay text; the adoption agency and foster parenting of the parser (`<a><a>`, `<table><div>`) are not
 reproduced; the content of `textarea`, `title`, `xmp` and `plaintext` is read as markup, not as text; `foreignobject`
 in other case and `desc` / `title` in SVG are not HTML integration points; `<math>` is an HTML element.
-Findings for the review that are not fixed: an SVG `<animate>` / `<set>` pointing `attributeName=href` at a script URL
-is not filtered (nothing but the page's fixed fragments reaches the reader, and it builds no `a` from a project text).
+An SVG `<animate>` / `<set>` / `<animateTransform>` / `<animateMotion>` whose `attributeName` is a URL attribute
+(`href`, `xlink:href`, ...) is not built either (2026-12-19): it would set a script URL at run time, past the attribute
+filter. The check counts such an element as unsafe and clears it from the native tree before comparing.
+
+**Decision on the deviations (2026-12-19): none is brought closer to the parser, all stay as listed above.** The page
+writes `&quot; &nbsp; &lt; &gt; &amp; &times; &mdash;` (all in the reader's table) and numeric references; its `esc`
+turns every `&`, `<`, `>` and `"` of a project text into one of those, so no text of a project reaches the reader as
+a reference without `;`, an unknown name, a raw-text element, `<math>`, or `<!`. Its HTML fragments hold no
+`textarea`, `xmp` or `plaintext` with content, and the one `foreignObject` is written in that case; the `<title>` it
+writes is SVG, where it is an ordinary element the reader reads as the parser does. In every deviation the reader reads
+less than the parser (text where the parser builds an element), never more, and what it refuses to build stays refused,
+so closing them would add code to the one place that is an attack surface without changing a rendered page. If the page
+ever writes one of these, the 304-fragment comparison of `markup_check.js` (`strict`) fails first and the reader is
+extended then, with a case in `markup_corpus.js`.
