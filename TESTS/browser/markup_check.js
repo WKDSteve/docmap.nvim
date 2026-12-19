@@ -49,6 +49,12 @@ function analyse(readerSrc, cases, useNative) {
     }
     return false;
   }
+  // an SVG animation that sets a link target builds a script URL at run time: the reader builds none
+  const ANIMATE = ["animate", "set", "animatetransform", "animatemotion"];
+  function animatesUrl(it) {
+    if (it.t.slice(0, 4) !== "svg:" || ANIMATE.indexOf(it.t.slice(4).toLowerCase()) < 0) return false;
+    return it.a.some((p) => p[0].toLowerCase() === "attributename" && URL_ATTRS.indexOf(p[1].replace(/[\u0000-\u0020\u007f-\u009f]/g, "").toLowerCase()) >= 0);
+  }
   function tagName(c) {
     const ns = c.namespaceURI;
     return (ns === SVG_NS ? "svg:" : ns === HTML_NS || !ns ? "" : "ns:") + c.localName;
@@ -77,7 +83,7 @@ function analyse(readerSrc, cases, useNative) {
         if (typeof out[out.length - 1] === "string") out[out.length - 1] += it;
         else out.push(it);
       } else {
-        if (UNSAFE.indexOf(it.t.replace(/^svg:/, "").toLowerCase()) >= 0) continue;
+        if (UNSAFE.indexOf(it.t.replace(/^svg:/, "").toLowerCase()) >= 0 || animatesUrl(it)) continue;
         out.push({ t: it.t, a: it.a.filter((p) => !attrUnsafe(p[0], p[1])), c: clean(it.c) });
       }
     }
@@ -87,6 +93,7 @@ function analyse(readerSrc, cases, useNative) {
     for (const it of items) {
       if (typeof it === "string") continue;
       if (UNSAFE.indexOf(it.t.replace(/^svg:/, "").toLowerCase()) >= 0) found.push(where + "<" + it.t + ">");
+      if (animatesUrl(it)) found.push(where + "<" + it.t + " animates a URL attribute>");
       for (const p of it.a) if (attrUnsafe(p[0], p[1])) found.push(where + "<" + it.t + " " + p[0] + "=" + p[1] + ">");
       unsafeIn(it.c, where + "<" + it.t + ">", found);
     }

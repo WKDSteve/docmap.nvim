@@ -45,6 +45,7 @@ return [[
   var MK_STOP_CELL = { tr: 1, tbody: 1, thead: 1, tfoot: 1, table: 1, caption: 1, template: 1, svg: 1, foreignObject: 1 };
   var MK_STOP_ROW = { table: 1, template: 1, svg: 1, foreignObject: 1 };
   var MK_URL_ATTR = { href: 1, src: 1, "xlink:href": 1, action: 1, formaction: 1, data: 1, poster: 1 };
+  var MK_ANIMATE = { animate: 1, set: 1, animatetransform: 1, animatemotion: 1 };
   var SVG_NS = "http://www.w3.org/2000/svg";
 
   function mkDecode(s){
@@ -129,14 +130,19 @@ return [[
       // The first of two attributes of one name wins, as in the HTML parser (the later one is dropped even when
       // the first was refused below).
       var seenAttr = Object.create(null);
+      var animTarget = "";
       while((m = MK_ATTR.exec(attrs))){
         var attrKey = svg ? m[1] : m[1].toLowerCase();
         if(seenAttr[attrKey]) continue;
         seenAttr[attrKey] = true;
         var v = mkDecode(m[2] !== undefined ? m[2] : m[3] !== undefined ? m[3] : m[4] !== undefined ? m[4] : "");
         if(!mkSafeAttr(m[1], v)) continue;
+        if(m[1].toLowerCase() === "attributename") animTarget = v.replace(/[\u0000- \u007f-\u009f]/g, "").toLowerCase();
         try { el.setAttribute(m[1], v); } catch(e) { /* a name the DOM refuses is not an attribute */ }
       }
+      // An animation that sets a link target builds the script URL at run time, past the filter above: the
+      // element is not built (its content, if any, stays where it is).
+      if(svg && MK_ANIMATE[lower] && MK_URL_ATTR[animTarget]) return;
       parent.node.appendChild(el);
       if(selfClose || (!svg && MK_VOID[lower])) return;
       // `foreignObject` holds HTML again
