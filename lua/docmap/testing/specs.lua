@@ -234,6 +234,70 @@ local function read_argument(code, a)
   return nil, true
 end
 
+---Two copies of a Lua source, the same length as it, for a scan that must look at code only: `plain` has the
+---comments blanked (a string stays, because the argument of a `require` is read from it), `code` has the
+---comments and the insides of strings blanked as well (the word `require` is looked for there, so a
+---sentence that mentions `require(...)` in a catalog, a help text or an embedded script is not a call).
+---A newline is never blanked. Quoted strings, long-bracket strings and comments are told apart; an
+---unterminated one runs to the end of the text.
+---@param src string
+---@return string plain
+---@return string code
+local function mask_lua(src)
+  local plain, code = {}, {}
+  local n = #src
+  local function blank(text)
+    return (text:gsub("[^\n]", " "))
+  end
+  local function emit(text, keep_plain, keep_code)
+    plain[#plain + 1] = keep_plain and text or blank(text)
+    code[#code + 1] = keep_code and text or blank(text)
+  end
+  local i = 1
+  while i <= n do
+    local c = src:sub(i, i)
+    local long = c == "[" and src:match("^%[(=*)%[", i) or nil
+    if c == "-" and src:sub(i + 1, i + 1) == "-" then
+      local eq = src:match("^%-%-%[(=*)%[", i)
+      local j
+      if eq then
+        local _, ce = src:find("]" .. eq .. "]", i, true)
+        j = ce or n
+      else
+        local nl = src:find("\n", i, true)
+        j = nl and nl - 1 or n
+      end
+      emit(src:sub(i, j), false, false)
+      i = j + 1
+    elseif c == '"' or c == "'" then
+      local j = i + 1
+      while j <= n do
+        local d = src:sub(j, j)
+        if d == "\\" then
+          j = j + 2
+        elseif d == c or d == "\n" then
+          break
+        else
+          j = j + 1
+        end
+      end
+      j = math.min(j, n)
+      emit(src:sub(i, j), true, false)
+      i = j + 1
+    elseif long then
+      local _, ce = src:find("]" .. long .. "]", i, true)
+      local j = ce or n
+      emit(src:sub(i, j), true, false)
+      i = j + 1
+    else
+      local j = src:find("[%-\"'%[]", i + 1) or n + 1
+      emit(src:sub(i, j - 1), true, true)
+      i = j
+    end
+  end
+  return table.concat(plain), table.concat(code)
+end
+
 ---The computed requires of a source: the literal heads of `require("a.b." .. k)` and
 ---whether a `require` with any other non-literal argument occurs (`require(name)`,
 ---`pcall(require, name)`, `require(("a.%s"):format(k))`, an argument on the next line).
@@ -245,11 +309,12 @@ function M.scan_computed(src)
   local prefixes, pseen = {}, {}
   local dynamic = false
   -- The whole text, not line by line: stylua puts the argument of a long call on the next line.
-  -- Comment-only lines go first (usage examples in module headers: `--- local m = require(name)`).
-  local code = ("\n" .. src):gsub("\n[ \t]*%-%-[^\n]*", "\n")
+  -- Comments go first (usage examples in module headers: `--- local m = require(name)`), and the word
+  -- is looked for outside strings only.
+  local code, only_code = mask_lua("\n" .. src)
   local pos = 1
   while true do
-    local s, e = code:find("require", pos, true)
+    local s, e = only_code:find("require", pos, true)
     if not s then
       break
     end

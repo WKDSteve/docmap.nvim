@@ -53,6 +53,32 @@ return function(H)
     eq(dynamic, false, ("...and not dynamic: %q"):format(case[1]))
   end
 
+  -- Text that only talks about `require` is no call: a string (quoted or long-bracket) and a comment are not
+  -- code, in a catalog, a help text, an embedded script or a fixture a spec writes to a file.
+  local talk = {
+    'local help = "call require(name) like this"',
+    "local help = 'a `local x = require(...)` binds it'",
+    "local text = [[ local m = require(name) ]]",
+    "local text = [==[ pcall(require, name) ]==]",
+    "-- local m = require(name)\nlocal x = 1",
+    "--[[ local m = require(name) ]] local x = 1",
+    'local s = "a \\" quote then require(name)"',
+  }
+  for _, src in ipairs(talk) do
+    local prefixes, dynamic = scan(src)
+    eq(dynamic, false, ("text that mentions require is not dynamic: %s"):format(src))
+    eq(prefixes, "", ("...and has no head: %s"):format(src))
+  end
+  -- ...and a real call after such text is still found, in the same source.
+  local _, after_dynamic = scan('local help = "require(x)"\nlocal m = require(name)')
+  eq(
+    after_dynamic,
+    true,
+    "a real computed require after a string that mentions one is still dynamic"
+  )
+  local after = scan("local text = [[ require(x) ]]\nlocal m = require('p.zz.' .. k)")
+  eq(after, "p.zz.", "a head after a long string is still read")
+
   local computed = {
     "require(name)",
     "require(string.format('p.%s', k))",
