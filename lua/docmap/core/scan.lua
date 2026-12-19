@@ -582,7 +582,8 @@ function M.scan(opts)
         error(
           ("docmap: source directory %s is not read: %s"):format(
             src,
-            why == "outside" and "it is not inside the project" or safe_fs.describe(why, detail)
+            why == "outside" and require("docmap.core.i18n").t("report.link.outside")
+              or safe_fs.describe(why, detail)
           ),
           0
         )

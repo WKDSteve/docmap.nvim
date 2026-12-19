@@ -49,6 +49,11 @@ return function(H)
     "vim%.health%.[%a_]+%(",
     "io%.stdout:write%(",
     "io%.stderr:write%(",
+    -- a progress indicator, a quickfix list and a yes/no question put text in front of a person too
+    "progress%.create%(",
+    ":finish%(",
+    "list%.qf%(",
+    "yesno%(",
   }
 
   -- Calls whose literals are no message: a key and its parameters, or a module name.
@@ -56,6 +61,29 @@ return function(H)
 
   -- Literals with letters that a printing call may hold all the same, by file. The value says why.
   local DATA = {
+    ["scripts/gen_map.lua"] = {
+      ["gen_map: %s not found (probed require('%s')).\\n"] = "printed while docmap.nvim, and with it the catalog, may be the thing that was not found",
+      ["  Set %s_DIR, clone it to .deps/%s, or check it out beside this repo.\\n"] = "the same line's second half",
+      ["gen_map: "] = "the program's name in front of a configuration warning",
+    },
+    ["lua/docmap/bindings/usrcmds/generate.lua"] = {
+      ["auto"] = "the value of the `open` option of the quickfix list, no text",
+    },
+    ["lua/docmap/bindings/usrcmds/annotate.lua"] = {
+      ["docmap annotate"] = "the command's own name as the title of its quickfix list",
+    },
+    ["lua/docmap/bindings/usrcmds/bindings.lua"] = {
+      ["docmap bindings"] = "the command's own name as the title of its quickfix list",
+    },
+    ["lua/docmap/bindings/usrcmds/endpoints.lua"] = {
+      ["docmap endpoints"] = "the command's own name as the title of its quickfix list",
+    },
+    ["lua/docmap/bindings/usrcmds/plugins.lua"] = {
+      ["docmap plugins"] = "the command's own name as the title of its quickfix list",
+    },
+    ["lua/docmap/bindings/usrcmds/tools.lua"] = {
+      ["docmap tools"] = "the command's own name as the title of its quickfix list",
+    },
     ["lua/docmap/editor/health.lua"] = {
       ["interface catalog %s.json is not loaded: %s"] = "reports a broken source catalog, so it cannot be read from it",
     },
@@ -159,6 +187,7 @@ return function(H)
     return name:sub(-4) == ".lua"
   end, { path = "lua/docmap", type = "file", limit = math.huge })
   files[#files + 1] = "standalone/docmap.lua"
+  files[#files + 1] = "scripts/gen_map.lua"
   table.sort(files)
   ok(#files > 100, "messages: the sources are found (" .. #files .. " files)")
 

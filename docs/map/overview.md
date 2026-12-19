@@ -185,6 +185,7 @@ flowchart LR
   nlua_docmap_core_check_lua --> nlua_docmap_core_telemetry_join_lua
   nlua_docmap_core_check_policy_lua --> nlua_docmap_core_i18n
   nlua_docmap_core_checklist_lua --> nlua_docmap_core_safe_fs_lua
+  nlua_docmap_core_churn_lua --> nlua_docmap_core_i18n
   nlua_docmap_core_churn_lua --> nlua_docmap_core_telemetry_join_lua
   nlua_docmap_core_cli_lua --> nlua_docmap_core_artifact_lua
   nlua_docmap_core_cli_lua --> nlua_docmap_core_check_lua
@@ -210,6 +211,7 @@ flowchart LR
   nlua_docmap_core_deps_lua --> nlua_docmap_core_lang_registry_lua
   nlua_docmap_core_diff_lua --> nlua_docmap_core_check_lua
   nlua_docmap_core_diff_lua --> nlua_docmap_core_deps_lua
+  nlua_docmap_core_diff_lua --> nlua_docmap_core_i18n
   nlua_docmap_core_doccoverage_lua --> nlua_docmap_core_check_lua
   nlua_docmap_core_doccoverage_lua --> nlua_docmap_core_render
   nlua_docmap_core_docs_lua --> nlua_docmap_core_safe_fs_lua
@@ -230,6 +232,7 @@ flowchart LR
   nlua_docmap_core_functions_lua --> nlua_docmap_core_symbols_lua
   nlua_docmap_core_functions_lua --> nlua_docmap_core_ts_parse_lua
   nlua_docmap_core_history_lua --> nlua_docmap_core_deps_lua
+  nlua_docmap_core_history_lua --> nlua_docmap_core_i18n
   nlua_docmap_core_history_lua --> nlua_docmap_core_telemetry_join_lua
   nlua_docmap_core_lang --> nlua_docmap_core_endpoints_lua
   nlua_docmap_core_lang --> nlua_docmap_core_functions_lua
@@ -257,9 +260,11 @@ flowchart LR
   nlua_docmap_core_report_lua --> nlua_docmap_core_i18n
   nlua_docmap_core_rules_api_lua --> nlua_docmap_core_soft_require_lua
   nlua_docmap_core_rules_join_lua --> nlua_docmap_core_soft_require_lua
+  nlua_docmap_core_safe_fs_lua --> nlua_docmap_core_i18n
   nlua_docmap_core_scan_lua --> nlua_docmap_core_bindings_lua
   nlua_docmap_core_scan_lua --> nlua_docmap_core_calls_lua
   nlua_docmap_core_scan_lua --> nlua_docmap_core_deps_lua
+  nlua_docmap_core_scan_lua --> nlua_docmap_core_i18n
   nlua_docmap_core_scan_lua --> nlua_docmap_core_lang_registry_lua
   nlua_docmap_core_scan_lua --> nlua_docmap_core_markers_lua
   nlua_docmap_core_scan_lua --> nlua_docmap_core_plugins_lua
@@ -267,6 +272,7 @@ flowchart LR
   nlua_docmap_core_scan_lua --> nlua_docmap_core_scan_cache_lua
   nlua_docmap_core_scan_lua --> nlua_docmap_core_snippet_lua
   nlua_docmap_core_scan_cache_lua --> nlua_docmap_core_markers_lua
+  nlua_docmap_core_scopes_lua --> nlua_docmap_core_i18n
   nlua_docmap_core_spec_scan_lua --> nlua_docmap_core_ts_parse_lua
   nlua_docmap_core_startup_graph_lua --> nlua_docmap_core_soft_require_lua
   nlua_docmap_core_symbols_lua --> nlua_docmap_core_scan_lua

@@ -602,7 +602,7 @@ local function save_trail(st)
   end
 
   kit.input({
-    title = " save trail as ",
+    title = " " .. i18n.t("editor.browse.float.save-trail") .. " ",
     theme = st.opts.theme,
     on_submit = function(line)
       local ok, err = trail_store.save_named(st.root, line)
@@ -631,7 +631,7 @@ local function load_trail(st)
   end
 
   kit.select({
-    title = " load trail ",
+    title = " " .. i18n.t("editor.browse.float.load-trail") .. " ",
     items = names,
     theme = st.opts.theme,
     -- Defer to the user's own picker when they have one (telescope-ui-select,
@@ -677,7 +677,7 @@ local function delete_trail(st)
   end
 
   kit.select({
-    title = " delete saved trail ",
+    title = " " .. i18n.t("editor.browse.float.delete-trail") .. " ",
     items = names,
     theme = st.opts.theme,
     respect_override = true,
@@ -736,7 +736,8 @@ local function to_quickfix(st)
   end
 
   -- Title first: `M.close()` drops the state these fields come from.
-  local title = ("DocMap %s: %s"):format(st.mode, view.breadcrumb(st.ir, st.id))
+  local title =
+    i18n.t("editor.qf.browse", { mode = st.mode, where = view.breadcrumb(st.ir, st.id) })
   M.close()
   list.qf(items, title)
 end
@@ -773,11 +774,11 @@ local function impact_to_quickfix(st)
     end
   end
 
-  local title = ("DocMap impact: %s (%d, %d direct)"):format(
-    view.breadcrumb(st.ir, target),
-    #hull,
-    direct
-  )
+  local title = i18n.t("editor.qf.browse-impact", {
+    where = view.breadcrumb(st.ir, target),
+    count = ("%d"):format(#hull),
+    direct = ("%d"):format(direct),
+  })
   M.close()
   list.qf(items, title)
 end
@@ -836,8 +837,8 @@ local function open_in_browser(st, made)
     if handle then
       -- the page is offered to be made, then handed the position as asked
       require("docmap.ask").yesno(
-        "No generated page yet. Generate it now and open it?",
-        "generate and open",
+        i18n.t("editor.ask.no-page"),
+        i18n.t("editor.ask.generate-open"),
         function(accepted)
           if not accepted then
             return
@@ -985,7 +986,7 @@ end
 ---@param st table
 local function set_filter(st)
   kit.input({
-    title = " filter this list ",
+    title = " " .. i18n.t("editor.browse.float.filter") .. " ",
     default = st.filter_raw or "",
     theme = st.opts.theme,
     on_submit = function(query)

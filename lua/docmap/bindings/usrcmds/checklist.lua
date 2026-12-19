@@ -114,20 +114,24 @@ end
 local function describe(status)
   local item = status.item
   if status.state == "stale" then
-    return ("STALE  %s — %d commit(s) to %s since %s"):format(
-      item.text,
-      status.commits,
-      item.ref,
-      item.verified
-    )
+    return i18n.t("editor.qf.checklist-stale", {
+      text = item.text,
+      count = status.commits,
+      ref = item.ref,
+      verified = item.verified,
+    })
   end
   if status.state == "unverified" then
-    return ("UNVERIFIED  %s — cites %s, never verified"):format(item.text, item.ref)
+    return i18n.t("editor.qf.checklist-unverified", { text = item.text, ref = item.ref })
   end
   if status.state == "uncited" then
-    return ("UNCITED  %s — no @ref, so it can never be flagged"):format(item.text)
+    return i18n.t("editor.qf.checklist-uncited", { text = item.text })
   end
-  return ("ok  %s — %s unchanged since %s"):format(item.text, item.ref, item.verified)
+  return i18n.t("editor.qf.checklist-ok", {
+    text = item.text,
+    ref = item.ref,
+    verified = item.verified,
+  })
 end
 
 ---Where a quickfix entry should jump to.
@@ -161,13 +165,14 @@ function M.run(ctx, arg)
     return
   end
 
-  local progress = require("docmap.bindings.progress").create(ctx, "reading history")
+  local progress =
+    require("docmap.bindings.progress").create(ctx, i18n.t("editor.progress.history"))
   -- commit_dates() is asynchronous now, so everything that needs the history
   -- moved into its callback. The command returns immediately; the progress
   -- handle stays up until the callback closes it.
   commit_dates(ctx.cfg.root, ctx.cfg.out_dir or "docs/map", function(dates, err)
     if progress then
-      progress:finish(err or "history read")
+      progress:finish(err or i18n.t("editor.progress.history-read"))
     end
     if not dates then
       ctx.notify.warn(err or i18n.t("editor.checklist.history-unreadable"))
@@ -211,11 +216,11 @@ function M.run(ctx, arg)
 
     list.qf(
       items,
-      ("docmap checklist: %d stale, %d unverified, %d total"):format(
-        stale,
-        unverified,
-        ledger.total
-      )
+      i18n.t("editor.qf.checklist", {
+        stale = ("%d"):format(stale),
+        unverified = ("%d"):format(unverified),
+        total = ("%d"):format(ledger.total),
+      })
     )
     ctx.notify.info(i18n.t("editor.checklist.summary", {
       stale = ("%d"):format(stale),

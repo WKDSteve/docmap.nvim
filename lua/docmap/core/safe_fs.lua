@@ -376,20 +376,23 @@ end
 ---@param detail string?
 ---@return string
 function M.describe(why, detail)
+  local i18n = require("docmap.core.i18n")
   if why == "leaves" then
-    return "it leads outside the project"
+    return i18n.t("report.link.leaves")
   elseif why == "foreign" then
-    return "it leads to another machine or a device namespace"
+    return i18n.t("report.link.foreign")
   elseif why == "loop" then
-    return "it goes through too many links, or a link loop"
+    return i18n.t("report.link.loop")
   elseif why == "unreadable" then
-    return "a link on the way cannot be read" .. (detail and (" (" .. detail .. ")") or "")
+    return detail and i18n.t("report.link.unreadable-detail", { detail = detail })
+      or i18n.t("report.link.unreadable")
   elseif why == "unsupported" then
-    return "a link on the way has a target that cannot be followed safely"
+    return i18n.t("report.link.unsupported")
   elseif why == "name" then
-    return "a path component is not a plain name" .. (detail and (" (" .. detail .. ")") or "")
+    return detail and i18n.t("report.link.name-detail", { detail = detail })
+      or i18n.t("report.link.name")
   elseif why == "many" then
-    return "so many folders are reached through links that no further link is followed"
+    return i18n.t("report.link.many")
   end
   return why
 end

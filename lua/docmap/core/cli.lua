@@ -236,12 +236,7 @@ local function report_skipped_links()
   if #skipped == 0 then
     return
   end
-  io.stderr:write(
-    i18n.t(
-      #skipped == 1 and "cli.links.skipped-one" or "cli.links.skipped-many",
-      { count = #skipped }
-    ) .. "\n"
-  )
+  io.stderr:write(i18n.t("cli.links.skipped", { count = #skipped }) .. "\n")
   for i, entry in ipairs(skipped) do
     if i > 20 then
       io.stderr:write("  " .. i18n.t("cli.links.more", { count = #skipped - 20 }) .. "\n")
@@ -272,8 +267,11 @@ end
 ---The refusal in an error `write_artifacts` raised, or `nil` when the error is
 ---something else.
 ---
----Matched on the two sentences `write_artifacts` refuses with. They are raised
----at level 0 and so start the message; anything in front (a caller that
+---Matched on the two sentences `write_artifacts` refuses with, as the catalog
+---words them (`report.refuse.*`): the text in front of the placeholder, in each
+---shipped locale, so a refusal raised under one language is still recognised
+---when another is active, and no English word is hard-coded here. They are
+---raised at level 0 and so start the message; anything in front (a caller that
 ---re-raised one with a position) is dropped all the same.
 ---@param err any
 ---@return string?
@@ -281,17 +279,23 @@ local function write_refusal(err)
   if type(err) ~= "string" then
     return nil
   end
-  for _, lead in ipairs({
-    "docmap: refusing to write the map: ",
-    "docmap: opts.out_dir is not a safe relative path: ",
-  }) do
-    local at = err:find(lead, 1, true)
-    if at then
-      return err:sub(at)
+  for _, key in ipairs({ "report.refuse.map", "report.refuse.out-dir" }) do
+    for _, locale in ipairs(i18n.LOCALES) do
+      -- The placeholder is the last thing in the sentence, so the text before it is the lead.
+      local rendered = i18n.t(key, { reason = "\1", path = "\1" }, locale)
+      local cut = rendered:find("\1", 1, true)
+      local lead = cut and rendered:sub(1, cut - 1)
+      local at = lead and lead ~= "" and err:find(lead, 1, true)
+      if at then
+        return err:sub(at)
+      end
     end
   end
   return nil
 end
+
+---@private Exposed for `TESTS/i18n_editor_texts_spec.lua`.
+M._write_refusal = write_refusal
 
 ---`--breaking=<ref>`: compare the published surface of the tree with the
 ---committed map at `<ref>` and fail on a change that can break a caller.
@@ -739,10 +743,8 @@ function M.run(opts, argv)
     end
     if total > 0 then
       io.stdout:write(
-        i18n.t(
-          total == 1 and "cli.generate.outside-one" or "cli.generate.outside-many",
-          { count = ("%d"):format(total), languages = table.concat(parts, ", ") }
-        ) .. "\n"
+        i18n.t("cli.generate.outside", { count = total, languages = table.concat(parts, ", ") })
+          .. "\n"
       )
     end
   end
@@ -810,16 +812,12 @@ function M.run(opts, argv)
   local telemetry_summary = require("docmap.core.telemetry_join").doc_usage_summary(ir, opts)
   if telemetry_summary then
     io.stdout:write(
-      i18n.t(
-        "cli.generate.documented-unused",
-        { count = ("%d"):format(telemetry_summary.documented_unused) }
-      ) .. "\n"
+      i18n.t("cli.generate.documented-unused", { count = telemetry_summary.documented_unused })
+        .. "\n"
     )
     io.stdout:write(
-      i18n.t(
-        "cli.generate.undocumented-used",
-        { count = ("%d"):format(telemetry_summary.undocumented_used) }
-      ) .. "\n"
+      i18n.t("cli.generate.undocumented-used", { count = telemetry_summary.undocumented_used })
+        .. "\n"
     )
   end
   write_sarif(sarif_path, ir, findings, opts)

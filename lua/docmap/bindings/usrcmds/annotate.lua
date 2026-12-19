@@ -111,7 +111,8 @@ function M.run(ctx, arg)
   -- One indicator for both phases (plan, then apply). Countable, so it also
   -- renders a bar under the "statusline" style. nil when lib.nvim is absent.
   local wide = #candidates > CHUNK
-  local handle = wide and progress.create(ctx, "planning annotations…", #candidates) or nil
+  local handle = wide and progress.create(ctx, i18n.t("editor.progress.planning"), #candidates)
+    or nil
 
   ---Report the outcome and finish the indicator. Shared by every exit.
   ---@param written string[]
@@ -123,13 +124,17 @@ function M.run(ctx, arg)
     if #written > 0 then
       list.qf(
         vim.tbl_map(function(path)
-          return { filename = root .. "/" .. path, lnum = 1, text = "annotated" }
+          return {
+            filename = root .. "/" .. path,
+            lnum = 1,
+            text = i18n.t("editor.qf.annotate-line"),
+          }
         end, written),
         "docmap annotate"
       )
     end
     if handle then
-      handle:finish(("%d file(s) annotated"):format(#written))
+      handle:finish(i18n.t("editor.progress.annotated", { count = #written }))
     end
     -- One sentence per outcome, not a sentence with two optional clauses: a translation has to be able to
     -- move "failed" to wherever its grammar wants it.
@@ -189,7 +194,7 @@ function M.run(ctx, arg)
 
     if write_mode == nil then
       if handle then
-        handle:finish(("%d file(s) missing ---@module"):format(#plans))
+        handle:finish(i18n.t("editor.progress.missing-module", { count = #plans }))
       end
       preview(plans)
       ctx.notify.info(i18n.t("editor.annotate.preview", { count = #plans }))

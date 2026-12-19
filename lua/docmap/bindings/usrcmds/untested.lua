@@ -82,7 +82,7 @@ function M.run(ctx)
     }
   end
 
-  list.qf(items, ("docmap untested: %s"):format(namespace))
+  list.qf(items, i18n.t("editor.qf.untested", { namespace = namespace }))
 
   local top = rows[1]
   ctx.notify.info(i18n.t("editor.untested.summary", {

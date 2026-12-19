@@ -492,13 +492,12 @@ function M.render_surface(surface, before, after)
     end
     out[#out + 1] = ""
   end
-  section("Breaking changes", surface.breaking, "!")
-  section("Additive changes", surface.additive, "+")
-  section("Could not be classified", surface.unclassified, "?")
+  local i18n = require("docmap.core.i18n")
+  section(i18n.t("report.diff.breaking"), surface.breaking, "!")
+  section(i18n.t("report.diff.additive"), surface.additive, "+")
+  section(i18n.t("report.diff.unclassified"), surface.unclassified, "?")
   if surface.guessed_visibility > 0 and #out > 0 then
-    out[#out + 1] = ("Visibility of %d function(s) was guessed from the name (the older map has no @internal field)."):format(
-      surface.guessed_visibility
-    )
+    out[#out + 1] = i18n.t("report.diff.guessed", { count = surface.guessed_visibility })
     out[#out + 1] = ""
   end
   return out

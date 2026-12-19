@@ -82,7 +82,8 @@ function M.run(ctx, arg)
   -- ceiling moved to vim.system's own timeout.
   local progress = require("docmap.bindings.progress").create(
     ctx,
-    range == "" and "reading history" or ("reading history (%s)"):format(range)
+    range == "" and i18n.t("editor.progress.history")
+      or i18n.t("editor.progress.history-range", { range = range })
   )
 
   local timeout = git_log_timeout(ctx.cfg)
@@ -91,7 +92,7 @@ function M.run(ctx, arg)
     vim.schedule(function()
       if not proc then
         if progress then
-          progress:finish("git log timed out")
+          progress:finish(i18n.t("editor.progress.git-timeout"))
         end
         ctx.notify.warn(timed_out_msg(timeout))
         return
@@ -100,7 +101,7 @@ function M.run(ctx, arg)
       if proc.code ~= 0 then
         local stderr = vim.trim(proc.stderr or "")
         if progress then
-          progress:finish("git log failed")
+          progress:finish(i18n.t("editor.progress.git-failed"))
         end
         -- A timeout kill surfaces as a non-zero exit with no stderr; keep the
         -- old wording for that case so the message stays recognisable.
@@ -134,7 +135,7 @@ function M.run(ctx, arg)
       -- string work over an in-memory buffer, and `churn.rank` is too, so the wait
       -- the indicator exists for is already over by this point.
       if progress then
-        progress:finish(("%d commits examined"):format(seen_commits))
+        progress:finish(i18n.t("editor.progress.commits", { count = seen_commits }))
       end
 
       if seen_commits == 0 then
@@ -166,15 +167,14 @@ function M.run(ctx, arg)
       local result = churn.rank(counts, ir, seen_commits, calls)
 
       if #result.entries == 0 then
-        ctx.notify.info(
-          i18n.t("editor.churn.nothing-scanned", { count = ("%d"):format(seen_commits) })
-        )
+        ctx.notify.info(i18n.t("editor.churn.nothing-scanned", { count = seen_commits }))
         return
       end
 
       list.qf(
         churn.quickfix_items(result, ctx.cfg.root),
-        ("docmap churn: %s"):format(range == "" and "all history" or range)
+        range == "" and i18n.t("editor.qf.churn-all")
+          or i18n.t("editor.qf.churn", { range = range })
       )
 
       local top = result.entries[1]

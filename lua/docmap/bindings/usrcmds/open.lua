@@ -31,8 +31,8 @@ function M.opener(cfg, notify, command_name, generate)
     if not require("docmap.core.safe_fs").is_file(cfg.root, target) then
       if generate and not made then
         require("docmap.ask").yesno(
-          ("No map generated yet. Generate it now (:%s) and open it?"):format(command_name),
-          "generate and open",
+          i18n.t("editor.ask.no-map", { command = command_name }),
+          i18n.t("editor.ask.generate-open"),
           function(accepted)
             if accepted then
               generate()

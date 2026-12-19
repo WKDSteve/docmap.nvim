@@ -401,12 +401,7 @@ function M.check()
         -- perfectly good source root, and this counter only knows `.lua`.
         h_info(i18n.t("health.source.no-lua", { source = src }))
       else
-        h_ok(
-          i18n.t(
-            n == 1 and "health.source.lua-one" or "health.source.lua-many",
-            { source = src, count = n }
-          )
-        )
+        h_ok(i18n.t("health.source.lua-files", { source = src, count = n }))
       end
     end
   end
@@ -526,12 +521,7 @@ function M.check()
         advice("health.tests-dir.empty.advice")
       )
     else
-      h_ok(
-        i18n.t(
-          n == 1 and "health.tests-dir.lua-one" or "health.tests-dir.lua-many",
-          { dir = cfg.tests_dir or "TESTS", count = n }
-        )
-      )
+      h_ok(i18n.t("health.tests-dir.lua-files", { dir = cfg.tests_dir or "TESTS", count = n }))
     end
   end
 

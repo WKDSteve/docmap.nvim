@@ -109,15 +109,15 @@ function M.run(ctx, arg)
       col = 1,
       -- `~` for a heuristic hop, the same mark the Calls view already uses for
       -- the same fact, so one reader learns it once.
-      text = ("calls:%s  %s → %s"):format(
-        e.confidence == "heuristic" and " ~" or "  ",
-        fn_label(e.from, e.from_fn),
-        fn_label(e.to, e.to_fn)
-      ),
+      text = i18n.t("editor.qf.why-call", {
+        mark = e.confidence == "heuristic" and " ~" or "  ",
+        from = fn_label(e.from, e.from_fn),
+        to = fn_label(e.to, e.to_fn),
+      }),
     }
   end
 
-  list.qf(items, ("docmap why: %s → %s"):format(a, b), { open = false })
+  list.qf(items, i18n.t("editor.qf.why", { from = a, to = b }), { open = false })
 
   ---@type string[]
   local lines = {}

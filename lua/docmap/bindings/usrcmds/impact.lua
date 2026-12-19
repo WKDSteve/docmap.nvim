@@ -104,7 +104,7 @@ local function answer(ctx, ref, out_dir, dproc, sproc)
 
   list.qf(
     history.quickfix_items(result, ir, ctx.cfg.root, reach),
-    ("docmap impact: %s → working tree"):format(ref),
+    i18n.t("editor.qf.impact", { ref = ref }),
     { open = false }
   )
 

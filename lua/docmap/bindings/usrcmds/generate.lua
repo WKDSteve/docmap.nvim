@@ -63,7 +63,7 @@ function M.run(ctx, opts)
   -- `vim.wait` (see bindings/progress.lua).
   local progress = require("docmap.bindings.progress").create(
     ctx,
-    luals and "scanning + lua-language-server" or "scanning"
+    luals and i18n.t("editor.progress.scanning-luals") or i18n.t("editor.progress.scanning")
   )
 
   local ok_rescan, ir, findings = pcall(ctx.handle.rescan, luals and { luals = true } or nil)
@@ -71,7 +71,7 @@ function M.run(ctx, opts)
     -- Close the indicator before re-raising, or a failed scan leaves it stuck
     -- in the statusline for the rest of the session.
     if progress then
-      progress:finish("scan failed")
+      progress:finish(i18n.t("editor.progress.scan-failed"))
     end
     error(ir, 0)
   end
@@ -80,7 +80,7 @@ function M.run(ctx, opts)
   local tally = docmap.tally(findings)
 
   if progress then
-    progress:finish(("wrote %d artifacts"):format(#written))
+    progress:finish(i18n.t("editor.progress.wrote", { count = #written }))
   end
 
   report_timing(ctx, ir)
@@ -170,7 +170,7 @@ function M.check(ctx)
       }
     end
   end
-  list.qf(items, "Module map drift", { open = "auto" })
+  list.qf(items, i18n.t("editor.qf.drift"), { open = "auto" })
 end
 
 return M

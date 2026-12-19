@@ -35,7 +35,8 @@ function M.run(ctx, full)
 
   local docmap = require("docmap")
   local total = #cfg.projects
-  local progress = require("docmap.bindings.progress").create(ctx, "generating maps", total)
+  local progress =
+    require("docmap.bindings.progress").create(ctx, i18n.t("editor.progress.generating"), total)
 
   ctx.notify.info(
     i18n.t(
@@ -60,7 +61,10 @@ function M.run(ctx, full)
       end
 
       if progress then
-        progress:finish(("%d/%d generated"):format(total - #failed, total))
+        progress:finish(i18n.t("editor.progress.generated", {
+          done = ("%d"):format(total - #failed),
+          total = ("%d"):format(total),
+        }))
       end
 
       if #failed > 0 then

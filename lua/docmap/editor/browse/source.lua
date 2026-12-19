@@ -151,7 +151,7 @@ function M.acquire(opts)
   if not ir then
     return nil, nil, err
   end
-  return ir, nil, M.stale(opts) and "map is stale — run :DocMap" or nil
+  return ir, nil, M.stale(opts) and require("docmap.core.i18n").t("editor.browse.stale") or nil
 end
 
 return M

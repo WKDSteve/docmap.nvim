@@ -577,7 +577,7 @@ function M.write_artifacts(ir, findings, opts)
   local out_dir = safe_out_dir(opts.out_dir)
   if not out_dir then
     error(
-      ("docmap: opts.out_dir is not a safe relative path: %s"):format(tostring(opts.out_dir)),
+      require("docmap.core.i18n").t("report.refuse.out-dir", { path = tostring(opts.out_dir) }),
       0
     )
   end
@@ -608,7 +608,7 @@ function M.write_artifacts(ir, findings, opts)
     -- Level 0: the message is the whole message. `core/cli.lua` prints it
     -- as it stands, and a `[string "docmap"]:594:` in front of it
     -- says nothing to the person whose `docs/map` is a link.
-    error(("docmap: refusing to write the map: %s"):format(refusal), 0)
+    error(require("docmap.core.i18n").t("report.refuse.map", { reason = refusal }), 0)
   end
 
   for name, content in pairs(artifacts) do

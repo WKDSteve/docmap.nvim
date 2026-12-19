@@ -132,12 +132,11 @@ function M.summary(ir)
   if scopes == 0 then
     return nil
   end
-  return ("%d scope%s owning %d of %d functions"):format(
-    scopes,
-    scopes == 1 and "" or "s",
-    owned,
-    total
-  )
+  return require("docmap.core.i18n").t("report.scopes.summary", {
+    count = scopes,
+    owned = ("%d"):format(owned),
+    total = ("%d"):format(total),
+  })
 end
 
 return M

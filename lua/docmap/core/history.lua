@@ -486,22 +486,21 @@ function M.quickfix_items(impact, ir, root, reach)
       filename = node_file(t.node),
       lnum = t.line or 1,
       col = 1,
-      text = ("changed: %s   (%d caller%s)%s"):format(
-        t.signature or t.fn,
-        #callers,
-        #callers == 1 and "" or "s",
-        note and note(row and row.calls or nil, row and row.calls_recent or nil) or ""
-      ),
+      text = require("docmap.core.i18n").t("editor.qf.impact-changed", {
+        signature = t.signature or t.fn,
+        count = #callers,
+        note = note and note(row and row.calls or nil, row and row.calls_recent or nil) or "",
+      }),
     }
     for _, c in ipairs(callers) do
       items[#items + 1] = {
         filename = node_file(c.node),
         lnum = c.line or 1,
         col = 1,
-        text = ("  ← %s calls it   (%s)"):format(
-          c.fn or "?",
-          (ir.nodes[c.node] or {}).module or c.node
-        ),
+        text = require("docmap.core.i18n").t("editor.qf.impact-caller", {
+          fn = c.fn or "?",
+          module = (ir.nodes[c.node] or {}).module or c.node,
+        }),
       }
     end
   end
@@ -511,7 +510,7 @@ function M.quickfix_items(impact, ir, root, reach)
       filename = root .. "/" .. path,
       lnum = 1,
       col = 1,
-      text = "changed, nothing to trace (not a scanned function)",
+      text = require("docmap.core.i18n").t("editor.qf.impact-untraced"),
     }
   end
 

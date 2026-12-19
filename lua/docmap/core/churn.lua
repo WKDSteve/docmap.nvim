@@ -193,14 +193,16 @@ function M.quickfix_items(result, root)
     items[i] = {
       filename = root .. "/" .. (e.source or ""),
       lnum = 1,
-      text = ("%s · %d commits × complexity %d = %d%s%s"):format(
-        e.module or e.node,
-        e.commits,
-        e.complexity,
-        e.score,
-        runtime_note(e),
-        e.hottest and ("  · hottest: " .. e.hottest) or ""
-      ),
+      text = require("docmap.core.i18n").t("editor.qf.churn-line", {
+        module = e.module or e.node,
+        count = e.commits,
+        complexity = ("%d"):format(e.complexity),
+        score = ("%d"):format(e.score),
+        runtime = runtime_note(e),
+        hottest = e.hottest
+            and require("docmap.core.i18n").t("editor.qf.churn-hottest", { name = e.hottest })
+          or "",
+      }),
     }
   end
   return items

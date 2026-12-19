@@ -77,6 +77,17 @@ ensure("docmap.core.cli", "docmap.nvim")
 -- still written and the page is skipped with a message.
 local has_ui = ensure("ui.contextmenu", "ui.nvim", true)
 
+-- The lines below are said through the catalog. The ones above are not: they are printed while the engine, and
+-- with it the catalog, may be the thing that was not found.
+local i18n = require("docmap.core.i18n")
+do
+  local locale_flag
+  for _, a in ipairs(_G.arg or {}) do
+    locale_flag = a:match("^%-%-locale=(.*)$") or locale_flag
+  end
+  i18n.configure_run(locale_flag, vim.env.DOCMAP_LOCALE)
+end
+
 --- Where `config.build`'s degradation warnings go in this host.
 ---
 --- Same reason `scripts/action_run.lua` and `standalone/docmap.lua` each
@@ -138,10 +149,7 @@ for _, a in ipairs(_G.arg or {}) do
 end
 
 if not checking and not has_ui then
-  io.stderr:write(
-    "not writing docs/BINDINGS.md: ui.nvim not found (set UI_NVIM_DIR, clone it to .deps/ui.nvim, "
-      .. "or check it out beside this repo)\n"
-  )
+  io.stderr:write(i18n.t("cli.gen-map.no-ui") .. "\n")
 elseif not checking then
   local ok_bindings, rendered = pcall(function()
     return require("docmap.bindings.docs").render()
@@ -154,17 +162,17 @@ elseif not checking then
     local plain, refusal =
       require("docmap.core.safe_fs").check_output(opts.root, "docs", { "BINDINGS.md" })
     if not plain then
-      io.stderr:write("not writing docs/BINDINGS.md: " .. tostring(refusal) .. "\n")
+      io.stderr:write(i18n.t("cli.gen-map.refused", { reason = tostring(refusal) }) .. "\n")
     else
       local fd = io.open(opts.root .. "/docs/BINDINGS.md", "wb")
       if fd then
         fd:write(rendered)
         fd:close()
-        io.stdout:write("wrote docs/BINDINGS.md\n")
+        io.stdout:write(i18n.t("cli.gen-map.wrote") .. "\n")
       end
     end
   else
-    io.stderr:write("could not render docs/BINDINGS.md: " .. tostring(rendered) .. "\n")
+    io.stderr:write(i18n.t("cli.gen-map.render-failed", { error = tostring(rendered) }) .. "\n")
   end
 end
 

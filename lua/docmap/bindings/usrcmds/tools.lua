@@ -68,13 +68,13 @@ function M.run(ctx)
 
   list.qf(items, "docmap tools")
 
-  local variant = #result.errors == 0 and ""
-    or (#result.errors == 1 and "-invalid-one" or "-invalid-many")
-  ctx.notify.info(i18n.t("editor.tools.summary" .. variant, {
-    tools = #result.tools,
-    source = result.source,
-    invalid = #result.errors,
-  }))
+  ctx.notify.info(
+    i18n.t(#result.errors == 0 and "editor.tools.summary" or "editor.tools.summary-invalid", {
+      tools = #result.tools,
+      source = result.source,
+      count = #result.errors,
+    })
+  )
 end
 
 return M
