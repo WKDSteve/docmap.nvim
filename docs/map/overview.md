@@ -279,6 +279,7 @@ flowchart LR
   nlua_docmap_core_tagfiles_lua --> nlua_docmap_core_find_lua
   nlua_docmap_core_telemetry_join_lua --> nlua_docmap_core_check_lua
   nlua_docmap_core_telemetry_join_lua --> nlua_docmap_core_doccoverage_lua
+  nlua_docmap_core_telemetry_join_lua --> nlua_docmap_core_i18n
   nlua_docmap_core_telemetry_join_lua --> nlua_docmap_core_soft_require_lua
   nlua_docmap_core_telemetry_self_lua --> nlua_docmap_core_soft_require_lua
   nlua_docmap_core_tools_lua --> nlua_docmap_core_safe_fs_lua
@@ -343,7 +344,7 @@ flowchart LR
 | &nbsp;&nbsp;`docmap.bindings.usrcmds` | The user commands: `:DocMap` and `:DocBrowse` — registration, argument dispatch and completion. | 10 | [README](../../lua/docmap/bindings/usrcmds/README.md) · [src](../../lua/docmap/bindings/usrcmds/init.lua) |
 | `docmap.config` | Resolving a full `Docmap.Opts` for a repository: the defaults in [`DEFAULTS.lua`](../../lua/docmap/config/DEFAULTS.lua), what can be derived from `root`, and the merge rule every… | 7 | [README](../../lua/docmap/config/README.md) · [src](../../lua/docmap/config/init.lua) |
 | `core` |  |  | [README](../../lua/docmap/core/README.md) |
-| &nbsp;&nbsp;`docmap.core.i18n` | The interface catalog: one JSON file per locale, and the Lua `t(key, params)` that reads it. | 20 | [src](../../lua/docmap/core/i18n/init.lua) |
+| &nbsp;&nbsp;`docmap.core.i18n` | The interface catalog: one JSON file per locale, and the Lua `t(key, params)` that reads it. | 21 | [src](../../lua/docmap/core/i18n/init.lua) |
 | &nbsp;&nbsp;`lang` |  |  |  |
 | &nbsp;&nbsp;&nbsp;&nbsp;`glossary` |  |  |  |
 | &nbsp;&nbsp;`render` |  |  |  |
@@ -372,9 +373,9 @@ flowchart LR
 |---|---|
 | `dead-function` | M._reset is marked @internal and nothing in the tree calls it |
 | `missing-readme` | lua/docmap/core/render/html/js has no README.md |
-| `undocumented-param` | M.rank has 4 parameter(s) but only 3 @param line(s) |
-| `undocumented-param` | complexity has 3 parameter(s) but only 2 @param line(s) |
-| `undocumented-param` | is_ignorable has 2 parameter(s) but only 0 @param line(s) |
+| `undocumented-param` | M.rank: parameters declared 4, with an @param line 3 |
+| `undocumented-param` | complexity: parameters declared 3, with an @param line 2 |
+| `undocumented-param` | is_ignorable: parameters declared 2, with an @param line 0 |
 | `unreferenced-module` | docmap.bindings.docs is required by no other file in the tree |
 | `unreferenced-module` | docmap.core.cli is required by no other file in the tree |
 | `unreferenced-module` | docmap.core.config is required by no other file in the tree |
