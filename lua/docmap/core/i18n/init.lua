@@ -330,6 +330,30 @@ function M.t(key, params, locale)
   return "‹missing:" .. tostring(key) .. "›"
 end
 
+---The separator `M.join` puts between the parts of a one-line summary.
+M.PART_SEPARATOR = " · "
+
+---A one-line summary made of several counted parts.
+---
+---A sentence that carries several counts cannot be one catalog entry: a plural table chooses its form by one
+---`count`. Each count is a message of its own (`{count} keymap` / `{count} keymaps`), and the parts are joined
+---with `M.PART_SEPARATOR`, the same in every locale.
+---@param parts { [1]: string, [2]: number|table }[] `{ key, count_or_params }` pairs; a number is the `count`, a table
+---is the parameters (with its own `count` when the part has a plural).
+---@param locale string? As in `M.t`.
+---@return string
+function M.join(parts, locale)
+  local out = {}
+  for _, part in ipairs(parts) do
+    local params = part[2]
+    if type(params) ~= "table" then
+      params = { count = params }
+    end
+    out[#out + 1] = M.t(part[1], params, locale)
+  end
+  return table.concat(out, M.PART_SEPARATOR)
+end
+
 ---The keys of the source catalog under a prefix, sorted.
 ---@param prefix string? `"finding."` lists the findings; nil lists everything.
 ---@return string[]

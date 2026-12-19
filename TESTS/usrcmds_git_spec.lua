@@ -341,7 +341,7 @@ return function(H)
         ok(wait_for_notify(calls, 15000), "impact: a real uncommitted change settles")
         eq(#calls.info, 1, "impact: a touched function is one info message")
         ok(
-          calls.info[1]:find("function(s) touched", 1, true) ~= nil,
+          calls.info[1]:find("function touched", 1, true) ~= nil,
           "impact: ...naming what was touched"
         )
         ok(#qf().items > 0, "impact: and a quickfix row for it")

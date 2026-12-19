@@ -111,12 +111,14 @@ function M.run(ctx)
 
   list.qf(items, "docmap plugins")
 
-  ctx.notify.info(
-    i18n.t(
-      ndup > 0 and "editor.plugins.summary-duplicates" or "editor.plugins.summary",
-      { specs = #all, files = nfiles, duplicates = ndup }
-    )
-  )
+  local parts = {
+    { "editor.plugins.summary.specs", #all },
+    { "editor.plugins.summary.files", nfiles },
+  }
+  if ndup > 0 then
+    parts[#parts + 1] = { "editor.plugins.summary.duplicates", ndup }
+  end
+  ctx.notify.info(i18n.join(parts))
 end
 
 return M

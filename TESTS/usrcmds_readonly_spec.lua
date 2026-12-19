@@ -460,7 +460,7 @@ return function(H)
         local q = qf()
         eq(#q.items, 3, "tools: one row per declared tool, plus one per invalid entry")
         ok(
-          calls.info[1]:find("2 tool(s) declared", 1, true) ~= nil,
+          calls.info[1]:find("2 tools declared", 1, true) ~= nil,
           "tools: the count excludes invalid entries"
         )
         ok(
@@ -583,17 +583,11 @@ return function(H)
         )
 
         ok(
-          calls.info[1]:find("4 keymap(s)", 1, true) ~= nil,
+          calls.info[1]:find("4 keymaps", 1, true) ~= nil,
           "bindings: keymap count includes buffer-local entries"
         )
-        ok(
-          calls.info[1]:find("1 command(s)", 1, true) ~= nil,
-          "bindings: usercmd counted separately"
-        )
-        ok(
-          calls.info[1]:find("1 autocmd(s)", 1, true) ~= nil,
-          "bindings: autocmd counted separately"
-        )
+        ok(calls.info[1]:find("1 command", 1, true) ~= nil, "bindings: usercmd counted separately")
+        ok(calls.info[1]:find("1 autocmd", 1, true) ~= nil, "bindings: autocmd counted separately")
         ok(
           calls.info[1]:find("1 bound more than once", 1, true) ~= nil,
           "bindings: the collision count is per (mode,lhs) pair, not per extra row"
@@ -700,11 +694,11 @@ return function(H)
         )
 
         ok(
-          calls.info[1]:find("3 plugin spec(s) across 2 file(s)", 1, true) ~= nil,
+          calls.info[1]:find("3 plugin specs · in 2 files", 1, true) ~= nil,
           "plugins: the summary counts specs and files"
         )
         ok(
-          calls.info[1]:find("1 repo(s) declared more than once", 1, true) ~= nil,
+          calls.info[1]:find("1 repo declared more than once", 1, true) ~= nil,
           "plugins: ...and repos declared twice, counted once per repo"
         )
       end
@@ -784,7 +778,7 @@ return function(H)
         ok(q.items[3].text:find("/b", 1, true) ~= nil, "endpoints: /b sorts last")
 
         ok(
-          calls.info[1]:find("3 route(s) across 2 file(s)", 1, true) ~= nil,
+          calls.info[1]:find("3 routes · in 2 files", 1, true) ~= nil,
           "endpoints: the summary counts routes and files"
         )
         ok(

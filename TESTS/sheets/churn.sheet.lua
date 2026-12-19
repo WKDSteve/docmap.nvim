@@ -9,7 +9,7 @@ return {
     { keys = ":edit lua/app/init.lua<CR>", note = "a file of the project is open" },
     { keys = ":DocMap churn<CR>", note = "the history is read" },
     {
-      wait = "P.said('commits — hottest')",
+      wait = "P.said('commits · hottest')",
       timeout = 15000,
       note = "the hottest module is named",
     },

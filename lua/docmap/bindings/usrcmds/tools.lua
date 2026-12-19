@@ -68,13 +68,13 @@ function M.run(ctx)
 
   list.qf(items, "docmap tools")
 
-  ctx.notify.info(
-    i18n.t(#result.errors == 0 and "editor.tools.summary" or "editor.tools.summary-invalid", {
-      tools = #result.tools,
-      source = result.source,
-      count = #result.errors,
-    })
-  )
+  local parts = {
+    { "editor.tools.summary.tools", { count = #result.tools, source = result.source } },
+  }
+  if #result.errors > 0 then
+    parts[#parts + 1] = { "editor.tools.summary.invalid", #result.errors }
+  end
+  ctx.notify.info(i18n.join(parts))
 end
 
 return M

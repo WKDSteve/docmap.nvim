@@ -10,7 +10,7 @@ return {
     { keys = ":edit lua/app/init.lua<CR>", note = "a file of the project is open" },
     { keys = ":DocMap checklist<CR>", note = "the ledger is checked against the history" },
     {
-      wait = "P.said('1 stale, 1 unverified')",
+      wait = "P.said('1 stale · 1 unverified')",
       timeout = 15000,
       note = "the summary counts both",
     },

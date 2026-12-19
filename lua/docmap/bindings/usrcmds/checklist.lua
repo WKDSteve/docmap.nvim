@@ -222,10 +222,10 @@ function M.run(ctx, arg)
         total = ("%d"):format(ledger.total),
       })
     )
-    ctx.notify.info(i18n.t("editor.checklist.summary", {
-      stale = ("%d"):format(stale),
-      unverified = ("%d"):format(unverified),
-      total = ("%d"):format(ledger.total),
+    ctx.notify.info(i18n.join({
+      { "editor.checklist.summary.stale", stale },
+      { "editor.checklist.summary.unverified", unverified },
+      { "editor.checklist.summary.total", ledger.total },
     }))
   end, ctx.cfg)
 end

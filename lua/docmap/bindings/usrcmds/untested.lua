@@ -85,10 +85,12 @@ function M.run(ctx)
   list.qf(items, i18n.t("editor.qf.untested", { namespace = namespace }))
 
   local top = rows[1]
-  ctx.notify.info(i18n.t("editor.untested.summary", {
-    functions = #rows,
-    ["function"] = (top.module or top.id) .. "." .. top.fn,
-    calls = ("%d"):format(top.calls),
+  ctx.notify.info(i18n.join({
+    { "editor.untested.summary.functions", #rows },
+    {
+      "editor.untested.summary.top",
+      { ["function"] = (top.module or top.id) .. "." .. top.fn, count = top.calls },
+    },
   }))
 end
 

@@ -145,15 +145,16 @@ function M.run(ctx)
 
   list.qf(items, "docmap bindings")
 
-  ctx.notify.info(
-    i18n.t(ndup > 0 and "editor.bindings.summary-duplicates" or "editor.bindings.summary", {
-      keymaps = ("%d"):format(counts.keymap),
-      commands = ("%d"):format(counts.usercmd),
-      autocmds = ("%d"):format(counts.autocmd),
-      files = nfiles,
-      duplicates = ndup,
-    })
-  )
+  local parts = {
+    { "editor.bindings.summary.keymaps", counts.keymap },
+    { "editor.bindings.summary.commands", counts.usercmd },
+    { "editor.bindings.summary.autocmds", counts.autocmd },
+    { "editor.bindings.summary.files", nfiles },
+  }
+  if ndup > 0 then
+    parts[#parts + 1] = { "editor.bindings.summary.duplicates", ndup }
+  end
+  ctx.notify.info(i18n.join(parts))
 end
 
 return M

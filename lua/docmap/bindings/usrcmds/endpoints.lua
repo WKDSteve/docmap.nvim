@@ -72,9 +72,11 @@ function M.run(ctx)
 
   list.qf(items, "docmap endpoints")
 
-  ctx.notify.info(
-    i18n.t("editor.endpoints.summary", { routes = #all, files = nfiles, documented = ndoc })
-  )
+  ctx.notify.info(i18n.join({
+    { "editor.endpoints.summary.routes", #all },
+    { "editor.endpoints.summary.files", nfiles },
+    { "editor.endpoints.summary.documented", ndoc },
+  }))
 end
 
 return M

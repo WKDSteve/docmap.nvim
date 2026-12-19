@@ -25,7 +25,7 @@ return {
     },
     { keys = ":DocMap impact<CR>", note = "the change is weighed" },
     {
-      wait = "P.said('function(s) touched')",
+      wait = "P.said('function touched')",
       timeout = 15000,
       note = "the summary counts the touched function",
     },

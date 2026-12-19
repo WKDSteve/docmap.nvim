@@ -63,11 +63,11 @@ local function answer(ctx, ref, rel, proc)
   if diff_mod.is_empty(result) then
     ctx.notify.info(i18n.t("editor.diff.unchanged", { ref = ref }))
   else
-    ctx.notify.info(i18n.t("editor.diff.summary", {
-      modules = #result.nodes_added + #result.nodes_removed,
-      functions = #result.functions_added + #result.functions_removed,
-      deps = #result.deps_added + #result.deps_removed,
-      ref = ref,
+    ctx.notify.info(i18n.join({
+      { "editor.diff.summary.modules", #result.nodes_added + #result.nodes_removed },
+      { "editor.diff.summary.functions", #result.functions_added + #result.functions_removed },
+      { "editor.diff.summary.deps", #result.deps_added + #result.deps_removed },
+      { "editor.diff.summary.since", { ref = ref } },
     }))
   end
 end

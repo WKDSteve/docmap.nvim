@@ -92,7 +92,7 @@ return function(H)
   -- One sentence for both surfaces.
   local sentence = require("docmap.core.findings").format_not_applicable(by["missing-module-tag"])
   ok(
-    sentence == "Not applicable: missing-module-tag on 2 node(s); no module_tag in zig",
+    sentence == "Not applicable: missing-module-tag on 2 nodes; no module_tag in zig",
     "shared sentence: " .. sentence
   )
 
@@ -128,13 +128,10 @@ return function(H)
   end
 
   local report, page = run_project(nil)
-  ok(
-    report:find("Not applicable: missing-module-tag on 1 node(s)", 1, true),
-    "CLI reports the skip"
-  )
+  ok(report:find("Not applicable: missing-module-tag on 1 node", 1, true), "CLI reports the skip")
   ok(
     page:find('<p class="na" data-i18n="report.not-applicable" data-i18n-params="', 1, true)
-      and page:find('">Not applicable: missing-module-tag on 1 node(s)', 1, true),
+      and page:find('">Not applicable: missing-module-tag on 1 node', 1, true),
     "page reports the skip"
   )
 

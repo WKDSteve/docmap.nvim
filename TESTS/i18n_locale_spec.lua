@@ -48,7 +48,7 @@ return function(H)
   )
   eq(
     findings.format_not_applicable(skipped, "en"),
-    "Not applicable: missing-summary on 2 node(s); no doc comments in c, go",
+    "Not applicable: missing-summary on 2 nodes; no doc comments in c, go",
     "locale: and English when a renderer names it"
   )
   -- A check the German catalog has not translated yet reads English, never blank.

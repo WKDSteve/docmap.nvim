@@ -178,20 +178,23 @@ function M.run(ctx, arg)
       )
 
       local top = result.entries[1]
-      ctx.notify.info(
-        i18n.t(
-          result.unmatched > 0 and "editor.churn.summary-unmatched" or "editor.churn.summary",
+      local parts = {
+        { "editor.churn.summary.modules", #result.entries },
+        { "editor.churn.summary.commits", seen_commits },
+        {
+          "editor.churn.summary.hottest",
           {
-            modules = #result.entries,
-            commits = ("%d"):format(seen_commits),
             module = top.module or top.node,
             module_commits = ("%d"):format(top.commits),
             complexity = ("%d"):format(top.complexity),
             score = ("%d"):format(top.score),
-            unmatched = ("%d"):format(result.unmatched),
-          }
-        )
-      )
+          },
+        },
+      }
+      if result.unmatched > 0 then
+        parts[#parts + 1] = { "editor.churn.summary.unmatched", result.unmatched }
+      end
+      ctx.notify.info(i18n.join(parts))
     end)
   end)
 end

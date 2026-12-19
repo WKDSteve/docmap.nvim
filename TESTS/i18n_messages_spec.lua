@@ -57,7 +57,7 @@ return function(H)
   }
 
   -- Calls whose literals are no message: a key and its parameters, or a module name.
-  local CATALOG_CALLS = { "i18n%.t%(", "i18n%.has%(", "advice%(", "require%(" }
+  local CATALOG_CALLS = { "i18n%.t%(", "i18n%.join%(", "i18n%.has%(", "advice%(", "require%(" }
 
   -- Literals with letters that a printing call may hold all the same, by file. The value says why.
   local DATA = {

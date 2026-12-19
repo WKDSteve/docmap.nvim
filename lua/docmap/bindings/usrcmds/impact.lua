@@ -130,14 +130,18 @@ local function answer(ctx, ref, out_dir, dproc, sproc)
     -- Said out loud rather than implied: an approximated span means the
     -- attribution over-reaches into the gaps between functions, and a
     -- reader deserves to know which kind of answer this is.
-    local variant = (result.approximate and "-approximate" or "")
-      .. (measured and "-measured" or "")
-    ctx.notify.info(i18n.t("editor.impact.summary" .. variant, {
-      touched = #result.touched,
-      callers = #result.calling_modules,
-      impacted = #result.impacted_modules,
-      measured = measured,
-    }))
+    local parts = {
+      { "editor.impact.summary.touched", #result.touched },
+      { "editor.impact.summary.callers", #result.calling_modules },
+      { "editor.impact.summary.impacted", #result.impacted_modules },
+    }
+    if result.approximate then
+      parts[#parts + 1] = { "editor.impact.summary.approximate", {} }
+    end
+    if measured then
+      parts[#parts + 1] = { "editor.impact.summary.measured", measured }
+    end
+    ctx.notify.info(i18n.join(parts))
   end
   vim.cmd("copen")
 end
