@@ -3715,6 +3715,21 @@ Overloads collapse into one target (a name is one index entry); telling them apa
   hand). **Not done:** the measurement on a real tree against a hand count (the earlier C measurement used
   `antirez/sds`); no real C tree is on this machine.
 
+## C and C++ calls through the includes of the includes (2026-12-19)
+
+A call whose header only another header brings in (`a.cpp` includes `b.hpp`, which includes `c.hpp`, which declares
+the callee) found no exact edge; the file's *direct* includes were all it searched. The search now goes on through the
+headers' own includes, breadth first, so a header one include away is tried before one two away and the nearer
+declaration wins. Bounded: `calls.MAX_INCLUDE_DEPTH` (8) levels and `calls.MAX_INCLUDED` (256) headers per file, and
+each header is visited once, so an include cycle (`b.hpp` and `c.hpp` including each other) ends. The qualified C++
+path (`ns::f`) takes the same list. The definition still comes from the header's own source of the same stem.
+
+- **Modules:** `core/calls.lua` (`includes_of`, `with_transitive`)
+- **Tests:** `c_calls_spec` (`TESTS/fixtures/ccalls_transitive`: `a.cpp -> b.hpp -> c.hpp -> b.hpp`; three edges by hand,
+  the nearer of two declarations wins; a generated chain checks the depth bound). **Not done:** the measurement on
+  `ai-desktop/src/models.cpp` (29 of 29 by hand count): that repository is not checked out here and belongs to the ai
+  family, which is not touched on this machine.
+
 ## Decorators and Rust panels, duplicate clusters (2026-11-06)
 
 **Decorators** (Analysis): which decorators a Python tree uses, how often, and on which

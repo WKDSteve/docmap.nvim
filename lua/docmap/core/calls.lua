@@ -45,6 +45,14 @@
 
 local M = {}
 
+---How far a call looks through `#include`s for the header that declares its callee: the file's own includes are depth
+---1, the includes of those depth 2, and so on up to this depth. A real tree reaches what it needs in a few steps; the
+---bound keeps one deep include chain from making every file read the whole tree.
+M.MAX_INCLUDE_DEPTH = 8
+
+---At most this many headers, own and reached, are searched for one file.
+M.MAX_INCLUDED = 256
+
 -- `name:` covers identifier, dot_index_expression and method_index_expression
 -- in one capture; splitting them into three patterns would only move the
 -- discrimination from `resolve_callee` (where it is one string match) into the
@@ -495,6 +503,67 @@ function M.build(ir, opts)
     return nil, nil, nil
   end
 
+  ---The nodes `id` itself `#include`s that sit in the tree, in source order. Memoized: a header is read once however
+  ---many files reach it.
+  ---@type table<string, string[]>
+  local direct_includes = {}
+  ---@param id string
+  ---@return string[]
+  local function includes_of(id)
+    if direct_includes[id] then
+      return direct_includes[id]
+    end
+    local out = {}
+    local from = ir.nodes[id]
+    for _, req in ipairs(from.requires_raw or {}) do
+      local target = require("docmap.core.deps").resolve_require(
+        by_module,
+        by_path,
+        from.source or from.path,
+        req
+      )
+      if target then
+        out[#out + 1] = target
+      end
+    end
+    direct_includes[id] = out
+    return out
+  end
+
+  ---The headers a file reaches through the headers it includes, nearest first: breadth first, so a header one include
+  ---away is tried before one two away and the nearer declaration wins. Bounded in depth and in count, and a header
+  ---is visited once, so an include cycle ends.
+  ---@param included string[] The file's own direct includes, in source order.
+  ---@param self_id string
+  ---@return string[] included The direct includes, then the transitive ones, each once.
+  local function with_transitive(included, self_id)
+    local out, seen_header = {}, { [self_id] = true }
+    for _, header in ipairs(included) do
+      if not seen_header[header] then
+        seen_header[header] = true
+        out[#out + 1] = header
+      end
+    end
+    local level, depth = vim.list_slice(out), 1
+    while #level > 0 and depth < M.MAX_INCLUDE_DEPTH and #out < M.MAX_INCLUDED do
+      local nextlevel = {}
+      for _, header in ipairs(level) do
+        local language = ir.nodes[header].language
+        if language and via_includes[language] then
+          for _, deeper in ipairs(includes_of(header)) do
+            if not seen_header[deeper] and #out < M.MAX_INCLUDED then
+              seen_header[deeper] = true
+              out[#out + 1] = deeper
+              nextlevel[#nextlevel + 1] = deeper
+            end
+          end
+        end
+      end
+      level, depth = nextlevel, depth + 1
+    end
+    return out
+  end
+
   local edges = {}
   local seen = {}
 
@@ -550,6 +619,10 @@ function M.build(ir, opts)
           imports[localname] = { external = req.module, member = exported }
         end
       end
+    end
+
+    if include_resolved and #included > 0 then
+      included = with_transitive(included, id)
     end
 
     ---@type table<string, table<string, integer>>

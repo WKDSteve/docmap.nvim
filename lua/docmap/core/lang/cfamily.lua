@@ -7,7 +7,9 @@
 ---
 --- **Calls across a header and its source (decided 2026-11-12).** A call resolves in the calling file first, then
 --- through the files it `#include`s: the first included header that declares the name, and from there the definition
---- in the header's source of the same stem (`a.h` -> `a.c`/`a.cpp`/...) when there is one, else the prototype. See
+--- in the header's source of the same stem (`a.h` -> `a.c`/`a.cpp`/...) when there is one, else the prototype. The
+--- includes are followed through the headers' own includes too (a header that only another header brings in), nearest
+--- first, so a closer declaration wins, bounded in depth and count and safe against include cycles. See
 --- `call_via_includes` at the end of this file; the resolver step is in `core/calls.lua`.
 ---
 --- **The problem Phase 5 of the multi-language work warned about,
@@ -889,7 +891,8 @@ function M.backend(name, grammar, extensions, roots)
 
     ---**The resolution rule for a call across a header and its source.** A call to `f(...)` that is not declared in
     ---the calling file resolves through the files it `#include`s (`Docmap.LangBackend.call_via_includes`): the
-    ---first included header that declares `f` is the callee's home. The edge then goes to the *definition* when that
+    ---first included header that declares `f` is the callee's home, looked for in the file's own includes first and
+    ---then in what those include (`calls.MAX_INCLUDE_DEPTH` levels, nearest first). The edge then goes to the *definition* when that
     ---header has a source file of the same stem next to it (`a.h` and `a.c`, `a.cpp`, `a.cc`, `a.cxx`) that defines
     ---`f`, and to the header's prototype when it does not. The prototype is the published surface, but an edge that
     ---stopped there would leave every body unreached, and a function with no inbound call is what `dead-function`

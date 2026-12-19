@@ -144,4 +144,65 @@ return function(H)
     order["./caller.cpp#call_member>./helper.cpp#run"],
     "c_calls ns order: app::Helper::run is the member\n" .. vim.inspect(vim.tbl_keys(order))
   )
+
+  -- Through the includes of the includes (`TESTS/fixtures/ccalls_transitive`): a.cpp includes only b.hpp, b.hpp
+  -- includes c.hpp, and c.hpp includes b.hpp back (a cycle). Worked out by hand, heuristic off:
+  --   a.cpp run -> c.cpp deep     (declared in c.hpp, two includes away, to its definition in c.cpp)
+  --   a.cpp run -> b.hpp shared   (b.hpp and c.hpp both declare it: the nearer header wins, and b.hpp has no source)
+  --   a.cpp run -> c.cpp mutate   (`cfg::mutate`, qualified, declared in c.hpp)
+  -- c.cpp includes c.hpp, which includes b.hpp: its own calls stay in c.cpp.                       = 3 edges
+  local tr_root = (vim.fn.getcwd():gsub("\\", "/")) .. "/TESTS/fixtures/ccalls_transitive"
+  local tr_ir = require("docmap.core.scan").scan(
+    require("docmap.config").build(tr_root, { calls_heuristic = false })
+  )
+  local tr, tr_count = {}, 0
+  for _, e in ipairs(tr_ir.edges or {}) do
+    if e.kind == "call" then
+      tr_count = tr_count + 1
+      tr[e.from .. "#" .. e.from_fn .. ">" .. e.to .. "#" .. e.to_fn] = e
+    end
+  end
+  eq(tr_count, 3, "c_calls transitive: three edges, no more\n" .. vim.inspect(vim.tbl_keys(tr)))
+  for _, key in ipairs({
+    "./a.cpp#run>./c.cpp#deep",
+    "./a.cpp#run>./b.hpp#shared",
+    "./a.cpp#run>./c.cpp#mutate",
+  }) do
+    ok(tr[key], "c_calls transitive: " .. key .. "\n" .. vim.inspect(vim.tbl_keys(tr)))
+    eq(tr[key] and tr[key].confidence, "exact", "c_calls transitive: exact, " .. key)
+  end
+  ok(not tr["./a.cpp#run>./c.cpp#shared"], "c_calls transitive: the nearer declaration wins")
+
+  -- The depth is bounded: a header 12 includes away is not reached, one within the bound is.
+  local chain = vim.fn.tempname()
+  vim.fn.mkdir(chain, "p")
+  local function write(name, text)
+    local out = assert(io.open(chain .. "/" .. name, "w"))
+    out:write(text)
+    out:close()
+  end
+  local depth = require("docmap.core.calls").MAX_INCLUDE_DEPTH + 4
+  write("start.c", '#include "h1.h"\nint go(void) { return near_fn() + far_fn(); }\n')
+  for i = 1, depth do
+    local nxt = i < depth and ('#include "h' .. (i + 1) .. '.h"\n') or ""
+    local decl = ""
+    if i == 2 then
+      decl = "int near_fn(void);\n"
+    elseif i == depth then
+      decl = "int far_fn(void);\n"
+    end
+    write("h" .. i .. ".h", nxt .. decl)
+  end
+  local chain_ir = require("docmap.core.scan").scan(
+    require("docmap.config").build(chain, { calls_heuristic = false })
+  )
+  local reached = {}
+  for _, e in ipairs(chain_ir.edges or {}) do
+    if e.kind == "call" then
+      reached[e.to_fn] = true
+    end
+  end
+  ok(reached.near_fn, "c_calls transitive: a header within the depth bound is reached")
+  ok(not reached.far_fn, "c_calls transitive: a header beyond the depth bound is not")
+  vim.fn.delete(chain, "rf")
 end
