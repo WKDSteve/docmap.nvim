@@ -46,7 +46,16 @@ return {
       expect = SIG .. ".querySelector('.fn-snip').getAttribute('tabindex') === '0'",
       note = "the snippet takes focus, so the lines are reachable without a pointer",
     },
-    { click = "#sigpop .fn-snip", note = "click a line of the snippet" },
+    {
+      -- A real click lands on a word, whose own card then covers the snippet (the pointer rests on a trigger), so the
+      -- click is made at the caret of the second line: the selection a click leaves, and the click event itself.
+      expect = "(function(){ var s = document.querySelector('#sigpop .fn-snip'), w = document.createTreeWalker(s, NodeFilter.SHOW_TEXT),"
+        .. " n, seen = 0, want = s.textContent.indexOf('\\n') + 3, at = null;"
+        .. " while((n = w.nextNode())){ if(want <= seen + n.length){ at = [n, want - seen]; break; } seen += n.length; }"
+        .. " getSelection().collapse(at[0], at[1]);"
+        .. " s.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: 60, clientY: 80 })); return true; })()",
+      note = "click a line of the snippet",
+    },
     {
       wait = shown("first: the sources of the fixture"),
       note = "the card names the commit that wrote the line",
