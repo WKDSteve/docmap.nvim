@@ -14,11 +14,11 @@ return {
     { keys = ":edit lua/app/init.lua<CR>", note = "a file of the project is open" },
     { keys = ":DocMap all<CR>", note = "the maps are generated" },
     {
-      expect = "P.said('Generating 1 project map(s) asynchronously')",
+      expect = "P.said('Generating 1 project map asynchronously')",
       note = "it says it started",
     },
     {
-      wait = "P.said('All 1 project map(s) generated')",
+      wait = "P.said('All 1 project map generated')",
       timeout = 60000,
       note = "and that it is done",
     },
