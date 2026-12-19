@@ -1002,7 +1002,14 @@ local function check_one_test_file(findings, root, path, idx, surface_of)
     if module and bound[m.alias] == 1 then
       local surface = surface_of(module)
       local key = module .. "." .. m.field
-      if surface.enumerable and not surface.members[m.field] and not reported[key] then
+      -- `kit.async` after `local kit = require("lib.ui.kit")`: a field that is itself a module of the tree
+      -- (a submodule reached through the alias) is a member, whatever the module's own table holds.
+      if
+        surface.enumerable
+        and not surface.members[m.field]
+        and not idx.modules[key]
+        and not reported[key]
+      then
         reported[key] = true
         add(
           findings,
@@ -1144,6 +1151,12 @@ local function check_test_references(ir, findings, opts)
         or line:match("^%s*function%s+" .. exported .. "[%.:]([%w_]+)%s*%(")
       if name then
         entry.members[name] = true
+      end
+      -- A lazy field map (`keys = "viewer_keys"`, resolved by a `__index`): the field is a member when its value
+      -- names a submodule of this module.
+      local field, target = line:match('^%s*([%w_]+)%s*=%s*"([%w_]+)"%s*,?%s*$')
+      if field and idx.modules[module .. "." .. target] then
+        entry.members[field] = true
       end
     end
     for _, s in ipairs(node.symbols or {}) do

@@ -40,12 +40,34 @@ return function(H)
     "--- An ordinary module.",
     "local M = {}",
     "M.CONST = 1",
+    "local LAZY = {",
+    '  renamed = "sub",',
+    "}",
     "M.reexport = require('t.other').alive",
     "---A real export.",
     "function M.alive()",
     "  return true",
     "end",
     "return M",
+  })
+
+  -- A submodule of `t.mod`: a spec reaches it through the alias (`mod.sub`, like `kit.async` in lib.nvim).
+  dwrite("lua/t/mod/sub.lua", {
+    "---@module 't.mod.sub'",
+    "--- A submodule.",
+    "local M = {}",
+    "---A real export.",
+    "function M.go()",
+    "  return true",
+    "end",
+    "return M",
+  })
+
+  dwrite("SPECS/submodule_spec.lua", {
+    "local mod = require('t.mod')",
+    "return function()",
+    "  return mod.sub.go(), mod.renamed",
+    "end",
   })
 
   dwrite("lua/t/other/init.lua", {
@@ -177,6 +199,12 @@ return function(H)
     nil,
     "test-references-missing: a module whose surface is built at runtime is left alone — "
       .. "the lazy __index and the class factory both measured in lib.nvim"
+  )
+
+  eq(
+    in_file("submodule_spec.lua"),
+    nil,
+    "test-references-missing: a field that is a submodule of the aliased module is a member (kit.async)"
   )
 
   eq(#mine, 1, "test-references-missing: exactly one finding across the whole fixture")
