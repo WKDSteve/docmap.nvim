@@ -236,7 +236,12 @@ function M.declared_kinds(text)
               keys = nil
               break
             end
-            keys[name] = { kinds = M.declared_kinds(typ), optional = opt == "?" }
+            -- `id: string | undefined` is as optional as `id?: string`: JSON leaves an undefined value out.
+            local optional = opt == "?"
+            for _, member in ipairs(split_top(typ, { ["|"] = true })) do
+              optional = optional or member:lower() == "undefined"
+            end
+            keys[name] = { kinds = M.declared_kinds(typ), optional = optional }
           end
         end
       end

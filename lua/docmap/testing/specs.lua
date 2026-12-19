@@ -116,7 +116,10 @@ function M.discover(root, tests_dir, spec_roots)
         problems[#problems + 1] = {
           kind = "invalid_spec_root",
           path = r.rel,
-          message = ("spec root %s is not read: %s"):format(r.rel, safe_fs.describe(why, detail)),
+          message = ("spec root %s is not read: %s"):format(
+            r.rel,
+            safe_fs.describe(why, detail, "en")
+          ),
         }
       elseif not r.implicit then
         -- The conventional directory missing is a normal state (a project
@@ -164,7 +167,7 @@ end
 function M.read_capped(abs, root)
   local st, why, detail = safe_fs.stat(root, abs)
   if why and why ~= "missing" then
-    return nil, "not read: " .. safe_fs.describe(why, detail)
+    return nil, "not read: " .. safe_fs.describe(why, detail, "en")
   end
   if not st or st.type ~= "file" then
     return nil, "not a regular file"

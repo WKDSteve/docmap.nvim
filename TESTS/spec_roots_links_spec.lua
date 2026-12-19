@@ -67,6 +67,16 @@ return function(H)
   )
   eq(problems[1].kind, "invalid_spec_root", "...as a spec root that cannot be used")
 
+  -- The problem list is read by a program: its text stays English whatever language the editor speaks.
+  local i18n = require("docmap.core.i18n")
+  i18n.configure({ locale = "de" })
+  local _, german = specs.discover(root, "TESTS")
+  i18n.configure({ locale = "en" })
+  ok(
+    said(german):find("outside the project", 1, true) ~= nil,
+    "discover: the reason is English while the interface is German: " .. said(german)
+  )
+
   found, problems = specs.discover(root, "NOPE")
   eq(#found + #problems, 0, "discover: no tests folder at all is still a normal state")
 
@@ -114,6 +124,13 @@ return function(H)
     ok(
       tostring(why):find("outside the project", 1, true) ~= nil,
       "...and the reason is the link's: " .. tostring(why)
+    )
+    require("docmap.core.i18n").configure({ locale = "de" })
+    local _, german_why = specs.read_capped(root .. "/x.lua", root)
+    require("docmap.core.i18n").configure({ locale = "en" })
+    ok(
+      tostring(german_why):find("outside the project", 1, true) ~= nil,
+      "read_capped: the reason stays English too: " .. tostring(german_why)
     )
     eq(specs.read(root, "y.lua").unreadable, nil, "read: a link inside is read")
   end

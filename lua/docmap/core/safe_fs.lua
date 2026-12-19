@@ -374,9 +374,14 @@ end
 ---Why a path was refused, as a clause: "it leads outside the project".
 ---@param why string One of the reasons `resolve` returns.
 ---@param detail string?
+---@param locale string? Pin the language (`"en"` for text that goes into machine-read output); default the active one.
 ---@return string
-function M.describe(why, detail)
-  local i18n = require("docmap.core.i18n")
+function M.describe(why, detail, locale)
+  local i18n = {
+    t = function(key, params)
+      return require("docmap.core.i18n").t(key, params, locale)
+    end,
+  }
   if why == "leaves" then
     return i18n.t("report.link.leaves")
   elseif why == "foreign" then

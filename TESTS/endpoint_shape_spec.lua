@@ -91,6 +91,18 @@ return function(H)
       "drift: an array answers an array"
     )
     ok(drift("string", { type = "string" }) == nil, "drift: a JSON string")
+    -- JSON leaves an `undefined` value out, so `x: T | undefined` is as optional as `x?: T`.
+    ok(
+      drift(
+        "{ id: number, note: string | undefined }",
+        { type = "object", keys = { id = "number" } }
+      ) == nil,
+      "drift: a key typed `| undefined` may be missing"
+    )
+    ok(
+      drift("{ id: number, note: string }", { type = "object", keys = { id = "number" } }) ~= nil,
+      "drift: a required key that is missing is still a drift"
+    )
     ok(drift("string", { content_type = "text/html" }) == nil, "drift: a text answer for a string")
     ok(drift("number | null", { type = "null" }) == nil, "drift: null where null is allowed")
     ok(
