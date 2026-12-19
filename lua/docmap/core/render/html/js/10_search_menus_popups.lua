@@ -914,6 +914,9 @@ return [[
        (ev.target.closest("#kwpop") || ev.target.closest("#sigpop"))) return;
     // the scroll the focus itself caused: keep the card, follow its keyword
     if(kwAnchor && Date.now() < kwFocusScrollUntil){ kwPlace(kwAnchor); return; }
+    // a card opened on a line of a snippet stays until Escape or a click elsewhere (a scroll of the page that was
+    // already under way when it opened must not take it down)
+    if(kwPinned) return;
     kwClose();
   }, true);
   window.addEventListener("resize", kwClose);

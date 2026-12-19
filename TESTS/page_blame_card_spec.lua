@@ -25,9 +25,10 @@ return function(H)
     "blame: the popup makes its snippets reachable"
   )
   ok(popups:find('lookup("blame"', 1, true) ~= nil, "blame: a line asks the kind")
+  local _, guards = popups:gsub("if%(kwPinned%) return;", "")
   ok(
-    popups:find("if(kwPinned) return;", 1, true) ~= nil,
-    "blame: a card opened by a click is not closed by the pointer leaving"
+    guards >= 2,
+    "blame: a card opened by a click is closed by neither the pointer leaving nor a scroll"
   )
   if not kind or vim.fn.executable("node") == 0 then
     return
