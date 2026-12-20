@@ -22,13 +22,7 @@ local TEST_QUERY = vim.treesitter.query.parse(
   (variable_declaration (assignment_statement (variable_list (identifier) @bind)))
   (parameters (identifier) @bind)
 
-  (variable_declaration
-    (assignment_statement
-      (variable_list (identifier) @alias)
-      (expression_list
-        (function_call
-          name: (identifier) @req (#eq? @req "require")
-          arguments: (arguments (string) @module)))))
+  (variable_declaration (assignment_statement (variable_list) @vars (expression_list) @exprs))
 
   (dot_index_expression table: (identifier) @tbl field: (identifier) @field)
 ]]
@@ -38,7 +32,8 @@ local TEST_QUERY = vim.treesitter.query.parse(
 ---@field names table<string, boolean> Every identifier mentioned.
 ---@field bound table<string, integer> Times each name is bound in the file.
 ---@field module_of table<string, string> `local alias = require("module")`.
----@field members { alias: string, field: string, row: integer }[] `alias.field` accesses, 0-based row.
+---@field members { alias: string, field: string, row: integer, negative: boolean }[] `alias.field` accesses, 0-based row; `negative`: the access only asserts the field is absent (`x.f == nil`, `is_nil(x.f)`, `not x.f`).
+---@field assigned table<string, boolean> `alias.field` that the file itself assigns (`alias.field = …`): a seam or a stub of the spec, not a reference.
 
 ---First node of a capture, across both `iter_matches` shapes.
 ---@param match table
@@ -52,10 +47,90 @@ local function first(match, id)
   return type(v) == "table" and v[1] or v
 end
 
+---`local a, b = require("x"), require("y")`: each name is paired with the expression in its own position (a name
+---with no require beside it binds nothing).
+---@param facts Docmap.SpecFacts
+---@param vars TSNode
+---@param exprs TSNode
+---@param src string
+local function bind_requires(facts, vars, exprs, src)
+  local names, values = {}, {}
+  for child in vars:iter_children() do
+    if child:named() then
+      names[#names + 1] = child
+    end
+  end
+  for child in exprs:iter_children() do
+    if child:named() then
+      values[#values + 1] = child
+    end
+  end
+  for i, name_node in ipairs(names) do
+    local call = values[i]
+    if call and call:type() == "function_call" then
+      local callee = call:field("name")[1]
+      local args = call:field("arguments")[1]
+      local first_arg = args and args:named_child(0)
+      if
+        callee
+        and vim.treesitter.get_node_text(callee, src) == "require"
+        and first_arg
+        and first_arg:type() == "string"
+      then
+        local text = vim.treesitter.get_node_text(first_arg, src)
+        facts.module_of[vim.treesitter.get_node_text(name_node, src)] = (
+          text:gsub("^[\"']", ""):gsub("[\"']$", "")
+        )
+      end
+    end
+  end
+end
+
+---What a `alias.field` access does where it stands: it is assigned to (a seam the spec sets), or it only asserts that
+---the field is absent. Both are no reference to a member that has to exist.
+---@param access TSNode The `dot_index_expression`.
+---@param src string
+---@return boolean assigned
+---@return boolean negative
+local function access_kind(access, src)
+  local parent = access and access:parent()
+  if not parent then
+    return false, false
+  end
+  local kind = parent:type()
+  if kind == "variable_list" then
+    local up = parent:parent()
+    return up ~= nil and up:type() == "assignment_statement", false
+  end
+  if kind == "unary_expression" then
+    return false, vim.treesitter.get_node_text(parent, src):match("^not%s") ~= nil
+  end
+  local function has_nil(node)
+    for child in node:iter_children() do
+      if child:type() == "nil" then
+        return true
+      end
+    end
+    return false
+  end
+  if kind == "binary_expression" then
+    local text = vim.treesitter.get_node_text(parent, src)
+    return false,
+      has_nil(parent) and (text:find("==", 1, true) ~= nil or text:find("~=", 1, true) ~= nil)
+  end
+  if kind == "arguments" then
+    local call = parent:parent()
+    local callee = call and call:field("name")[1]
+    local name = callee and vim.treesitter.get_node_text(callee, src) or ""
+    return false, has_nil(parent) or name:match("is_nil$") ~= nil or name:match("falsy$") ~= nil
+  end
+  return false, false
+end
+
 ---@param src string
 ---@return Docmap.SpecFacts
 local function parse(src)
-  local facts = { names = {}, bound = {}, module_of = {}, members = {} }
+  local facts = { names = {}, bound = {}, module_of = {}, members = {}, assigned = {} }
   local root = require("docmap.core.ts_parse").root(src, "lua")
   if not root then
     return facts
@@ -78,21 +153,26 @@ local function parse(src)
       facts.bound[name] = (facts.bound[name] or 0) + 1
     end
 
-    local alias_node = first(match, cap.alias)
-    local module_node = first(match, cap.module)
-    if alias_node and module_node then
-      local alias = vim.treesitter.get_node_text(alias_node, src)
-      local module = vim.treesitter.get_node_text(module_node, src)
-      facts.module_of[alias] = (module:gsub("^['\"]", ""):gsub("['\"]$", ""))
+    local vars_node = first(match, cap.vars)
+    local exprs_node = first(match, cap.exprs)
+    if vars_node and exprs_node then
+      bind_requires(facts, vars_node, exprs_node, src)
     end
 
     local tbl_node = first(match, cap.tbl)
     local field_node = first(match, cap.field)
     if tbl_node and field_node then
+      local alias = vim.treesitter.get_node_text(tbl_node, src)
+      local field = vim.treesitter.get_node_text(field_node, src)
+      local assigned, negative = access_kind(tbl_node:parent(), src)
+      if assigned then
+        facts.assigned[alias .. "." .. field] = true
+      end
       facts.members[#facts.members + 1] = {
-        alias = vim.treesitter.get_node_text(tbl_node, src),
-        field = vim.treesitter.get_node_text(field_node, src),
+        alias = alias,
+        field = field,
         row = select(1, tbl_node:range()),
+        negative = negative,
       }
     end
   end

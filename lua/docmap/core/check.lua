@@ -999,7 +999,14 @@ local function check_one_test_file(findings, root, path, idx, surface_of)
   local reported = {}
   for _, m in ipairs(members) do
     local module = module_of[m.alias]
-    if module and bound[m.alias] == 1 then
+    -- A field the spec sets itself (a seam, a stub) or only asserts to be absent (`eq(mod.removed, nil)`) names
+    -- nothing that has to exist.
+    if
+      module
+      and bound[m.alias] == 1
+      and not m.negative
+      and not facts.assigned[m.alias .. "." .. m.field]
+    then
       local surface = surface_of(module)
       local key = module .. "." .. m.field
       -- `kit.async` after `local kit = require("lib.ui.kit")`: a field that is itself a module of the tree
@@ -1143,6 +1150,17 @@ local function check_test_references(ir, findings, opts)
     end
     if not literal then
       return entry
+    end
+
+    -- A table the module fills at runtime (`setmetatable(M, …)` for a lazy field, `M["copy_" .. kind] = …`) has
+    -- members no static reader sees: like a surface that is not a plain table, it has nothing to say.
+    for _, line in ipairs(lines) do
+      if
+        line:find("setmetatable%(%s*" .. exported .. "%s*,")
+        or line:match("^%s*" .. exported .. "%[[^%]]+%]%s*=[^=]")
+      then
+        return entry
+      end
     end
 
     entry.enumerable = true
@@ -1830,9 +1848,13 @@ end
 --- map — same reasoning as `dead-readme-link` for README links. A target
 --- resolves against a node's `module` path, a qualified `module.bare_name`,
 --- or a function's raw declared name (e.g. "M.scan_full", as written).
+---
+--- A `---@class` or `---@alias` of the tree is a target as well (`---@see MyProvider`): a type is something to read
+--- about, and it is declared in the source files the map covers and in each node's `@types` file.
 ---@param ir Docmap.IR
 ---@param findings Docmap.Finding[]
-local function check_see_targets(ir, findings)
+---@param opts Docmap.Opts?
+local function check_see_targets(ir, findings, opts)
   -- The same name -> entity index the documentation-reference resolver uses
   -- (`docs.build_index`), rather than a second loop building a boolean
   -- version of it here. Two answers to "what names does this tree export"
@@ -1841,11 +1863,48 @@ local function check_see_targets(ir, findings)
   -- paths, declared function names, and qualified `module.bare` forms.
   local known = require("docmap.core.docs").build_index(ir).exact
 
+  -- Only read when a target does not resolve, and only the files that can declare a type.
+  local types
+  local function is_type(target)
+    if not types then
+      types = {}
+      local root = opts and opts.root and opts.root:gsub("\\", "/"):gsub("/+$", "")
+      local seen = {}
+      local function read(rel)
+        if not root or not rel or seen[rel] then
+          return
+        end
+        seen[rel] = true
+        local fd = io.open(root .. "/" .. rel, "rb")
+        if not fd then
+          return
+        end
+        for line in fd:lines() do
+          local name = line:match("^%s*%-%-%-@class%s+%b()%s*([%w_%.]+)")
+            or line:match("^%s*%-%-%-@class%s+([%w_%.]+)")
+            or line:match("^%s*%-%-%-@alias%s+([%w_%.]+)")
+          if name then
+            types[name] = true
+          end
+        end
+        fd:close()
+      end
+      for _, id in ipairs(ir.order) do
+        local node = ir.nodes[id]
+        read(node.source)
+        for _, t in ipairs(node.types or {}) do
+          read(t)
+        end
+      end
+    end
+    return types[target] == true
+  end
+
   for _, id in ipairs(ir.order) do
     local node = ir.nodes[id]
     for _, fn in ipairs(node.functions) do
       for _, target in ipairs(fn.see) do
-        if not known[target] then
+        if not known[target] and not is_type(target) then
           add(findings, "warn", "dead-see-target", id, { fn = fn.name, target = target })
         end
       end
@@ -2309,7 +2368,7 @@ function M.run(ir, opts)
   check_unused_requires(ir, findings, opts)
   check_consumer_requires(ir, findings, opts)
   check_layers(ir, findings, opts)
-  check_see_targets(ir, findings)
+  check_see_targets(ir, findings, opts)
   check_type_vs_class(ir, findings, opts)
   check_undocumented_params(ir, findings)
   check_param_name_mismatch(ir, findings)

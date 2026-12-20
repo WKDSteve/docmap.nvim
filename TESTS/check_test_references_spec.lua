@@ -137,6 +137,61 @@ return function(H)
     "end",
   })
 
+  -- The classes measured on the fleet on 2026-12-20, all four no defect of the spec:
+  -- a field asserted to be gone, a seam the spec sets itself, `local a, b = require(…), require(…)`, and a
+  -- table the module fills under computed keys.
+  dwrite("lua/t/gen/init.lua", {
+    "---@module 't.gen'",
+    "--- A module that generates members.",
+    "local M = {}",
+    "for _, kind in ipairs({ 'a' }) do",
+    "  M['x_' .. kind] = function() end",
+    "end",
+    "return M",
+  })
+  dwrite("SPECS/negative_spec.lua", {
+    "local mod = require('t.mod')",
+    "return function(eq, ok)",
+    "  eq(mod.removed_a, nil, 'is gone')",
+    "  ok(mod.removed_b == nil)",
+    "  ok(not mod.removed_c)",
+    "  assert.is_nil(mod.removed_d)",
+    "end",
+  })
+  dwrite("SPECS/seam_spec.lua", {
+    "local mod = require('t.mod')",
+    "return function()",
+    "  local saved = mod.seam",
+    "  mod.seam = function() end",
+    "  return saved",
+    "end",
+  })
+  dwrite("SPECS/multi_spec.lua", {
+    "local mod, other = require('t.mod'), require('t.other')",
+    "return function()",
+    "  return mod.CONST, other.alive",
+    "end",
+  })
+  dwrite("SPECS/computed_spec.lua", {
+    "local gen = require('t.gen')",
+    "return function()",
+    "  return gen.x_a",
+    "end",
+  })
+
+  -- `@see` of a declared class resolves; one of a name nothing declares does not.
+  dwrite("lua/t/seeing/init.lua", {
+    "---@module 't.seeing'",
+    "--- A module that points at a class.",
+    "---@class t.Klass",
+    "local M = {}",
+    "---@see t.Klass",
+    "function M.f() end",
+    "---@see t.NoSuchThing",
+    "function M.g() end",
+    "return M",
+  })
+
   local ir = scan.scan({ root = dr, source = "lua/t", lua_root = "lua" })
   local opts = {
     root = dr,
@@ -207,7 +262,40 @@ return function(H)
     "test-references-missing: a field that is a submodule of the aliased module is a member (kit.async)"
   )
 
+  eq(
+    in_file("negative_spec.lua"),
+    nil,
+    "test-references-missing: a field asserted to be absent (== nil, not, is_nil, an eq against nil) is no reference"
+  )
+  eq(
+    in_file("seam_spec.lua"),
+    nil,
+    "test-references-missing: a field the spec assigns itself is a seam, read or written"
+  )
+  eq(
+    in_file("multi_spec.lua"),
+    nil,
+    "test-references-missing: `local a, b = require(x), require(y)` pairs each name with its own module"
+  )
+  eq(
+    in_file("computed_spec.lua"),
+    nil,
+    "test-references-missing: a table filled under computed keys has no enumerable surface"
+  )
+
   eq(#mine, 1, "test-references-missing: exactly one finding across the whole fixture")
+
+  local dead = {}
+  for _, f in ipairs(findings) do
+    if f.check == "dead-see-target" then
+      dead[#dead + 1] = fmsg(f)
+    end
+  end
+  ok(
+    #dead == 1 and dead[1]:find("t.NoSuchThing", 1, true) ~= nil,
+    "dead-see-target: a declared class is a target, a name nothing declares is dead: "
+      .. vim.inspect(dead)
+  )
 
   -- Specs that name one missing member give findings that tie in `check.run`'s
   -- sort, so they come out in the order the tests directory was listed in --
