@@ -515,9 +515,10 @@ return [[
     // A tinted diagram is exported tinted, with its legend as a line below it.
     var tintLine = tintLegendText();
     var graphH = h;
-    if(tintLine){ h = String(parseFloat(h) + 26); w = String(Math.max(parseFloat(w), 760)); }
+    if(tintLine){ h = String(parseFloat(h) + 26); w = String(Math.max(parseFloat(w), 760, Math.ceil(tintLine.length * 6.2 + 16))); }
     var parts = ['<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" '+
       'viewBox="0 0 '+w+' '+h+'" font-family="monospace">'];
+    var ptDefs = {};
     parts.push('<rect width="100%" height="100%" fill="'+cs.backgroundColor+'"/>');
 
     // Markers first: the paths below reference them by id.
@@ -590,7 +591,27 @@ return [[
       // The tint as a second rectangle over the box (colour plus opacity, which every SVG reader
       // understands) and the value as text, so the file says what the screen said.
       var tinted = el.dataset.tint !== undefined;
-      if(tinted && el.dataset.tint !== "na" && el.dataset.tint !== "0"){
+      if(tinted && el.dataset.tint === "p"){
+        // The pattern layer: the fill (striped below 0.6, through a <pattern> in the defs) and the frame.
+        if(el.dataset.ptFill){
+          var pf = tintPatternPaint(el.dataset.ptFill);
+          var fillRef = pf.rgb;
+          if(el.dataset.ptFillLow){
+            ptDefs[el.dataset.ptFill] = '<pattern id="pt-' + el.dataset.ptFill + '" width="10" height="10" ' +
+              'patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="10" fill="' +
+              pf.rgb + '" fill-opacity="' + pf.opacity + '"/></pattern>';
+            fillRef = "url(#pt-" + el.dataset.ptFill + ")";
+          }
+          parts.push('<rect x="'+x+'" y="'+y+'" width="'+BOX_W+'" height="'+BOX_H+'" rx="7" fill="'+fillRef+'"'+
+            (el.dataset.ptFillLow ? '' : ' fill-opacity="'+pf.opacity+'"')+'/>');
+        }
+        if(el.dataset.ptFrame){
+          var pb = tintPatternPaint(el.dataset.ptFrame);
+          parts.push('<rect x="'+(x+1.5)+'" y="'+(y+1.5)+'" width="'+(BOX_W-3)+'" height="'+(BOX_H-3)+'" rx="6" '+
+            'fill="none" stroke="'+pb.rgb+'" stroke-width="3"'+(el.dataset.ptFrameLow ? ' stroke-dasharray="1 3"' : '')+'/>');
+        }
+      }
+      if(tinted && el.dataset.tint !== "na" && el.dataset.tint !== "0" && el.dataset.tint !== "p"){
         var paint = tintPaint(el.dataset.tint);
         parts.push('<rect x="'+x+'" y="'+y+'" width="'+BOX_W+'" height="'+BOX_H+'" rx="7" '+
           'fill="'+paint.rgb+'" fill-opacity="'+paint.opacity+'"/>');
@@ -628,6 +649,9 @@ return [[
       parts.push('<text x="8" y="'+(parseFloat(graphH)+17)+'" font-size="10" fill="'+cs.color+'">'+
         esc(tintLine)+'</text>');
     }
+    // The stripes of the pattern layer's low-confidence fills (see `tintPatternPaint`), once per pattern.
+    var ptIds = Object.keys(ptDefs);
+    if(ptIds.length) parts.splice(1, 0, '<defs>' + ptIds.map(function(k){ return ptDefs[k]; }).join("") + '</defs>');
     parts.push('</svg>');
     return parts.join("\n");
   }

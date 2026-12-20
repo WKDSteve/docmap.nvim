@@ -14,7 +14,7 @@ return [[
   // shape, and the Modules view already has the shape. So the boxes are
   // tinted, and nothing is laid out again.
   //
-  // One switch, four readings:
+  // One switch, five readings (four of them measures, the fifth a category, see "Pattern layer" below):
   //   doc   share of the functions that are documented (`fn.documented`;
   //         `@internal` functions are left out, as in the Documentation panel)
   //   test  share of the functions a spec names (`fn.tested`)
@@ -38,7 +38,8 @@ return [[
     doc:  { name: "page.tint.doc", share: true, tip: "page.tint.tip.doc" },
     test: { name: "page.tint.test", share: true, tip: "page.tint.tip.test" },
     fix:  { name: "page.tint.fix", share: false, tip: "page.tint.tip.fix" },
-    debt: { name: "page.tint.debt", share: false, tip: "page.tint.tip.debt" }
+    debt: { name: "page.tint.debt", share: false, tip: "page.tint.tip.debt" },
+    patterns: { name: "page.tint.patterns", patterns: true }
   };
   // The stated thresholds. A share below the bound of a step lands in it;
   // a density (markers per 1,000 lines) above it does.
@@ -114,6 +115,127 @@ return [[
              tip: t(spec.tip, { count: count, lines: lines, per: I18N.decimal(per, 1) }) };
   }
 
+  // ---------------------------------------------------------------------
+  // Pattern layer: what `lib.nvim.patterns.detect` found, per file.
+  //
+  // Not a measure but a category, so it does not use the four steps. Two channels that never share a job:
+  //   FILL   the file builds the pattern by hand (`uses_lib: false`); the colour names the pattern
+  //   FRAME  the file uses the lib.nvim module of the pattern (`uses_lib: true`); the same colour, as an outline
+  // A file can carry both (a fill of one pattern and a frame of another). Findings below the detector's 0.6 are
+  // kept and marked: stripes instead of a plain fill, a dotted frame instead of a solid one, and a `?` after the
+  // letter. Confidence is the detector's own and is never re-weighed here.
+  //
+  // Never colour alone: every box prints the letter of each pattern (`[R]` for a lib.nvim use, `R` for own code),
+  // the legend names each letter, the tooltip lists the findings with confidence and line. A box without findings
+  // of its own but with some below says how many (`↓3`). Data: `node.patterns` (absent = the map was made without
+  // `patterns`, which is "not scanned", never "no patterns").
+  // ---------------------------------------------------------------------
+  var PATTERNS = [
+    { id: "registry", code: "R", name: "page.tint.pattern.registry" },
+    { id: "debounce", code: "D", name: "page.tint.pattern.debounce" },
+    { id: "event_bus", code: "E", name: "page.tint.pattern.event_bus" },
+    { id: "retry_backoff", code: "B", name: "page.tint.pattern.retry_backoff" },
+    { id: "state_machine", code: "S", name: "page.tint.pattern.state_machine" },
+    { id: "memoize", code: "M", name: "page.tint.pattern.memoize" }
+  ];
+  var PATTERN_LOW = 0.6;
+  function patternSpec(id){
+    for(var i = 0; i < PATTERNS.length; i++) if(PATTERNS[i].id === id) return PATTERNS[i];
+    return null;
+  }
+  // Did this map carry the scan at all: one node with the field is enough.
+  var patternsScannedCache = null;
+  function patternsScanned(){
+    if(patternsScannedCache === null){
+      patternsScannedCache = Object.keys(byId).some(function(k){ return Array.isArray(byId[k].patterns); });
+    }
+    return patternsScannedCache;
+  }
+  // Strongest finding first; the table order breaks a tie, so the colour of a box never depends on file order.
+  function patternRank(a, b){
+    if(a.confidence !== b.confidence) return b.confidence - a.confidence;
+    var ia = PATTERNS.indexOf(patternSpec(a.pattern)), ib = PATTERNS.indexOf(patternSpec(b.pattern));
+    return ia - ib;
+  }
+  function patternBest(list, lib){
+    var best = null;
+    list.forEach(function(f){
+      if((f.uses_lib === true) === lib && patternSpec(f.pattern) && (!best || patternRank(f, best) < 0)) best = f;
+    });
+    return best;
+  }
+  var patternBelowCache = {};
+  function patternBelow(id){
+    if(patternBelowCache[id] !== undefined) return patternBelowCache[id];
+    patternBelowCache[id] = 0;
+    var n = byId[id], count = 0;
+    if(!n) return 0;
+    (n.children || []).forEach(function(c){
+      if(!byId[c]) return;
+      count += ((byId[c].patterns || []).filter(function(f){ return patternSpec(f.pattern); }).length) + patternBelow(c);
+    });
+    patternBelowCache[id] = count;
+    return count;
+  }
+  // One box's reading: the fill and frame findings, the letters printed on the box, the tooltip lines.
+  function patternOf(id){
+    var n = byId[id] || {};
+    if(!patternsScanned()) return { scanned: false, text: "–", tip: t("page.tint.tip.pattern.unscanned") };
+    var own = (n.patterns || []).filter(function(f){ return patternSpec(f.pattern); }).sort(patternRank);
+    var below = patternBelow(id);
+    var codes = own.map(function(f){
+      var c = patternSpec(f.pattern).code;
+      return (f.uses_lib === true ? "[" + c + "]" : c) + (f.confidence < PATTERN_LOW ? "?" : "");
+    });
+    var text = codes.length > 3 ? codes.slice(0, 3).join(" ") + " +" + (codes.length - 3) : codes.join(" ");
+    if(!own.length && below) text = "↓" + below;
+    var lines = own.map(function(f){
+      var line = t(f.uses_lib === true ? "page.tint.tip.pattern.lib" : "page.tint.tip.pattern.own", {
+        pattern: t(patternSpec(f.pattern).name), confidence: I18N.decimal(f.confidence, 2), line: f.line });
+      return f.confidence < PATTERN_LOW ? line + " · " + t("page.tint.tip.pattern.low") : line;
+    });
+    if(!own.length) lines.push(below ? t("page.tint.tip.pattern.below", { count: below }) : t("page.tint.tip.pattern.none"));
+    return { scanned: true, fill: patternBest(own, false), frame: patternBest(own, true),
+             text: text, below: below, tip: lines.join("\n") };
+  }
+  var PATTERN_CLASS = /^(pfill|pframe|plow-f|plow-b|pf-.+|pb-.+)$/;
+  function clearPattern(el){
+    Array.prototype.slice.call(el.classList).forEach(function(c){ if(PATTERN_CLASS.test(c)) el.classList.remove(c); });
+    delete el.dataset.ptFill; delete el.dataset.ptFillLow; delete el.dataset.ptFrame; delete el.dataset.ptFrameLow;
+  }
+  function paintPattern(el, key){
+    var r = patternOf(key);
+    if(!r.scanned){
+      el.classList.add("tint-na");
+      el.dataset.tint = "na";
+    } else {
+      el.dataset.tint = "p";
+      if(r.fill){
+        var low = r.fill.confidence < PATTERN_LOW;
+        el.classList.add("pfill", "pf-" + r.fill.pattern);
+        if(low) el.classList.add("plow-f");
+        el.dataset.ptFill = r.fill.pattern;
+        if(low) el.dataset.ptFillLow = "1";
+      }
+      if(r.frame){
+        var lowb = r.frame.confidence < PATTERN_LOW;
+        el.classList.add("pframe", "pb-" + r.frame.pattern);
+        if(lowb) el.classList.add("plow-b");
+        el.dataset.ptFrame = r.frame.pattern;
+        if(lowb) el.dataset.ptFrameLow = "1";
+      }
+    }
+    el.dataset.tintText = r.text;
+    if(r.text){
+      var badge = document.createElement("span");
+      badge.className = "htv";
+      badge.classList.add("htv-pt");
+      badge.textContent = r.text;
+      el.appendChild(badge);
+    }
+    return r;
+  }
+
   // Paints the current tint onto the boxes `reconcile()` just wrote. Called
   // at the end of every draw: reconcile resets a box's class and markup, so
   // a tint set once would not survive a re-centre. Hide, dim and the
@@ -122,15 +244,22 @@ return [[
   function applyTint(){
     var mode = tintMode();
     hstage.classList.toggle("tinted", !!mode);
+    hstage.classList.toggle("tint-patterns", mode === "patterns");
     Object.keys(hboxes).forEach(function(key){
       var el = hboxes[key];
       for(var i = 1; i <= 4; i++) el.classList.remove("tint-" + i);
       el.classList.remove("tint-na");
+      clearPattern(el);
       delete el.dataset.tint;
       delete el.dataset.tintText;
       var old = el.querySelector(".htv");
       if(old) old.remove();
       if(!mode || !byId[key]) return;
+      if(mode === "patterns"){
+        var pr = paintPattern(el, key);
+        el.title = (el._spec ? el._spec.title : el.title) + "\n" + t(TINT_MODES[mode].name) + ": " + pr.tip;
+        return;
+      }
       var r = tintOf(key, mode);
       if(r.level === null) el.classList.add("tint-na");
       else if(r.level > 0) el.classList.add("tint-" + r.level);
@@ -150,6 +279,7 @@ return [[
     var mode = tintMode();
     if(!mode) return [];
     var spec = TINT_MODES[mode];
+    if(spec.patterns) return patternLegend();
     var labels = spec.share ? TINT_SHARE_LABELS : TINT_DENSITY_LABELS;
     var items = ['<span class="lg lg-tint"><b>' +
       esc(t(spec.share ? "page.tint.legend.share" : "page.tint.legend.density", { name: t(spec.name) })) +
@@ -163,11 +293,36 @@ return [[
     return items;
   }
 
+  // The legend of the pattern layer: one entry per pattern (swatch + letter + name), then what fill, frame, the
+  // stripes and the arrow mean, so each fact the colour carries is also written.
+  function patternLegend(){
+    var items = ['<span class="lg lg-tint"><b>' + esc(t("page.tint.legend.patterns")) + "</b></span>"];
+    if(!patternsScanned()){
+      items.push('<span class="lg lg-tint"><span class="bx tint-na"></span>' + esc(t("page.tint.legend.unscanned")) + "</span>");
+      return items;
+    }
+    PATTERNS.forEach(function(p){
+      items.push('<span class="lg lg-tint"><span class="bx pfill pf-' + p.id + '"></span><b class="pk">' + p.code +
+        "</b>" + esc(t(p.name)) + "</span>");
+    });
+    items.push('<span class="lg lg-tint"><span class="bx pfill pf-registry"></span>' + esc(t("page.tint.legend.own")) + "</span>");
+    items.push('<span class="lg lg-tint"><span class="bx pframe pb-registry"></span>' + esc(t("page.tint.legend.lib")) + "</span>");
+    items.push('<span class="lg lg-tint"><span class="bx pfill plow-f pf-registry"></span>' +
+      '<span class="bx pframe plow-b pb-registry"></span>' + esc(t("page.tint.legend.low")) + "</span>");
+    items.push('<span class="lg lg-tint">' + esc(t("page.tint.legend.below")) + "</span>");
+    return items;
+  }
+
   // The same legend as one line of text, for the SVG export.
   function tintLegendText(){
     var mode = tintMode();
     if(!mode) return "";
     var spec = TINT_MODES[mode];
+    if(spec.patterns){
+      if(!patternsScanned()) return t("page.tint.legend.unscanned");
+      return t("page.tint.export.patterns", { steps: PATTERNS.map(function(p){
+        return p.code + " " + t(p.name); }).join(" · ") });
+    }
     var labels = spec.share ? TINT_SHARE_LABELS : TINT_DENSITY_LABELS;
     // In the reader's language, like everything else the export copies from the screen.
     return t(spec.share ? "page.tint.export.share" : "page.tint.export.density", {
@@ -180,6 +335,12 @@ return [[
     var cs = getComputedStyle(document.documentElement);
     return { rgb: "rgb(" + cs.getPropertyValue("--tint").trim() + ")",
              opacity: cs.getPropertyValue("--ta" + level).trim() };
+  }
+
+  // The colour of one pattern (three numbers in the stylesheet) and the fill opacity, for the export.
+  function tintPatternPaint(id){
+    var cs = getComputedStyle(document.documentElement);
+    return { rgb: "rgb(" + cs.getPropertyValue("--pt-" + id).trim() + ")", opacity: cs.getPropertyValue("--pa").trim() };
   }
 
   document.getElementById("htint").addEventListener("change", function(ev){

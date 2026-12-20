@@ -11,6 +11,7 @@ return [[
   --mod:#3b6ea8; --ns:#7a7a76; --file:#5c8a5c;
   --dep:#a35a2a; --call:#6b4c9a; --fn:#8a5a00; --ext:#2a7a6f;
   --tint:200,100,0; --ta1:.14; --ta2:.3; --ta3:.48; --ta4:.68;
+  --pt-registry:0,70,140; --pt-debounce:185,135,0; --pt-event_bus:0,125,90; --pt-retry_backoff:175,70,140; --pt-state_machine:150,40,10; --pt-memoize:45,135,195; --pa:.5;
   --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
 }
 @media (prefers-color-scheme:dark){
@@ -21,6 +22,7 @@ return [[
     --mod:#7aa9dd; --ns:#9a9a95; --file:#8fbf8f;
     --dep:#d99b6a; --call:#b09ada; --fn:#e0b060; --ext:#6fc0b3;
     --tint:240,150,40; --ta1:.14; --ta2:.26; --ta3:.38; --ta4:.5;
+  --pt-registry:60,120,220; --pt-debounce:235,190,40; --pt-event_bus:30,180,130; --pt-retry_backoff:225,130,190; --pt-state_machine:245,110,70; --pt-memoize:110,200,245; --pa:.4;
   }
 }
 :root[data-theme="light"]{
@@ -30,6 +32,7 @@ return [[
   --mod:#3b6ea8; --ns:#7a7a76; --file:#5c8a5c;
   --dep:#a35a2a; --call:#6b4c9a; --fn:#8a5a00; --ext:#2a7a6f;
   --tint:200,100,0; --ta1:.14; --ta2:.3; --ta3:.48; --ta4:.68;
+  --pt-registry:0,70,140; --pt-debounce:185,135,0; --pt-event_bus:0,125,90; --pt-retry_backoff:175,70,140; --pt-state_machine:150,40,10; --pt-memoize:45,135,195; --pa:.5;
 }
 :root[data-theme="dark"]{
   --bg:#16171a; --panel:#1d1f23; --ink:#e6e6e3; --muted:#9a9a95; --line:#2e3136;
@@ -38,6 +41,7 @@ return [[
   --mod:#7aa9dd; --ns:#9a9a95; --file:#8fbf8f;
   --dep:#d99b6a; --call:#b09ada; --fn:#e0b060; --ext:#6fc0b3;
   --tint:240,150,40; --ta1:.14; --ta2:.26; --ta3:.38; --ta4:.5;
+  --pt-registry:60,120,220; --pt-debounce:235,190,40; --pt-event_bus:30,180,130; --pt-retry_backoff:225,130,190; --pt-state_machine:245,110,70; --pt-memoize:110,200,245; --pa:.4;
 }
 *{box-sizing:border-box}
 /* Type scale: 9.5 / 10.5 / 11.5 / 12.5 / 13 / 14 / 15 / 17 / 19 / 20px.
@@ -144,6 +148,7 @@ main{grid-template-columns:minmax(300px,1.1fr) minmax(0,1.4fr);gap:0;align-items
     --mod:#245; --ns:#666; --file:#363; --dep:#743; --call:#534;
     --fn:#750; --ext:#255;
     --tint:200,100,0; --ta1:.14; --ta2:.3; --ta3:.48; --ta4:.68;
+  --pt-registry:0,70,140; --pt-debounce:185,135,0; --pt-event_bus:0,125,90; --pt-retry_backoff:175,70,140; --pt-state_machine:150,40,10; --pt-memoize:45,135,195; --pa:.5;
   }
   @page{margin:14mm}
   body{background:#fff;color:#111;font-size:10.5pt}
@@ -1002,6 +1007,27 @@ li:hover>.marki,tr:hover .marki{opacity:.8}
 .hnode.tint-3 .hnm,.hnode.tint-4 .hnm,.hnode.tint-3 .hsm,.hnode.tint-4 .hsm{color:var(--ink)}
 .hnode.tint-na,.hlegend .bx.tint-na{border-style:dashed}
 #hstage.tinted .hnode .hnm{padding-right:38px}
+/* Pattern layer (tint=patterns). Two channels that never share a job: the FILL says "built by hand in this file"
+   (the colour of the pattern), the FRAME (an outline, so nothing moves) says "uses the lib.nvim module". Below the
+   detector's 0.6 the fill is striped and the frame dotted: shown, not hidden. The letters printed on the box and the
+   legend carry the same facts, so colour is never the only carrier; the colours are Okabe-Ito based and differ in
+   lightness, checked in light and dark against ink (text 4.5:1) and panel (frame 3:1). */
+.pf-registry{--pf:var(--pt-registry)} .pf-debounce{--pf:var(--pt-debounce)} .pf-event_bus{--pf:var(--pt-event_bus)}
+.pf-retry_backoff{--pf:var(--pt-retry_backoff)} .pf-state_machine{--pf:var(--pt-state_machine)}
+.pf-memoize{--pf:var(--pt-memoize)}
+.pb-registry{--pb:var(--pt-registry)} .pb-debounce{--pb:var(--pt-debounce)} .pb-event_bus{--pb:var(--pt-event_bus)}
+.pb-retry_backoff{--pb:var(--pt-retry_backoff)} .pb-state_machine{--pb:var(--pt-state_machine)}
+.pb-memoize{--pb:var(--pt-memoize)}
+.pfill{background-image:linear-gradient(rgba(var(--pf),var(--pa)),rgba(var(--pf),var(--pa)))}
+.pfill.plow-f{background-image:repeating-linear-gradient(135deg,rgba(var(--pf),var(--pa)) 0 5px,transparent 5px 10px)}
+.pframe{outline:3px solid rgb(var(--pb));outline-offset:-3px}
+.pframe.plow-b{outline-style:dotted}
+.hnode.pfill .hnm,.hnode.pfill .hsm{color:var(--ink)}
+#hstage.tinted.tint-patterns .hnode .hnm{padding-right:64px}
+.hnode .htv.htv-pt{font-size:10px;letter-spacing:.02em}
+.hlegend .bx.pfill,.hlegend .bx.pframe{width:14px;height:14px}
+.hlegend .bx.pfill{--pa:.85}
+.hlegend .lg-tint b.pk{font-family:var(--mono);margin-right:2px}
 .hnode .htv{position:absolute;top:6px;right:8px;font-family:var(--mono);font-size:10.5px;font-weight:600;
   color:var(--ink)}
 .htint{display:inline-flex;align-items:center;gap:6px}

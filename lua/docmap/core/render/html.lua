@@ -522,6 +522,7 @@ function M.render(ir, findings, opts)
     '<option data-i18n="page.hier.tint.test" value="test">tested</option>',
     '<option data-i18n="page.hier.tint.fix" value="fix">FIX markers</option>',
     '<option data-i18n="page.hier.tint.debt" value="debt">TODO / HACK / PERF</option>',
+    '<option data-i18n="page.hier.tint.patterns" value="patterns">design patterns</option>',
     "</select></label>",
     -- The Rings view only: which module the rings are counted from. A select, because a tree may have
     -- several roots of its require graph and none of them has to be an `init.lua`.

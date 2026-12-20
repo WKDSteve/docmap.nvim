@@ -33,7 +33,7 @@ return function(H)
     "the link carries the tint in the Modules view only, and only when on"
   )
   has(
-    'else if(k === "tint") s.tint = (v === "doc" || v === "test" || v === "fix" || v === "debt") ? v : null;',
+    'else if(k === "tint") s.tint = (v === "doc" || v === "test" || v === "fix" || v === "debt" || v === "patterns") ? v : null;',
     "an unknown tint in a link is no tint"
   )
   has("    applyTint();\n", "every draw paints the tint (reconcile resets a box)")

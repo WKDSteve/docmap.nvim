@@ -739,7 +739,7 @@ return [[
     // clears the other.
     hideroot: 0,
     // The tint of the Modules view: null (off, the default), "doc", "test",
-    // "fix" or "debt" (see the Tint section of the maps slice).
+    // "fix", "debt" or "patterns" (see the Tint section of the maps slice).
     tint: null,
     // The shape diff of the Hierarchy tab: null (off), or the two maps being
     // compared as `<older sha>` (against this map) or `<older>..<newer>`.
@@ -948,7 +948,7 @@ return [[
       else if(k === "hideroot"){ var hr = parseInt(v, 10); s.hideroot = (isNaN(hr) || hr < 0) ? 0 : hr; }
       else if(k === "fn") s.fn = v;
       // An unknown tint is no tint: a link with a typo opens the plain view.
-      else if(k === "tint") s.tint = (v === "doc" || v === "test" || v === "fix" || v === "debt") ? v : null;
+      else if(k === "tint") s.tint = (v === "doc" || v === "test" || v === "fix" || v === "debt" || v === "patterns") ? v : null;
       else if(k === "ext") s.ext = (v === "1" || v === "true");
       // Anything that is not one or two commit hashes is no comparison.
       else if(k === "cmp") s.cmp = shapeSpec(v);
