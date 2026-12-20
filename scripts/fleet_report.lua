@@ -13,6 +13,9 @@
 ---   --json              the joined data instead of Markdown
 ---   --top=<n>           rows per table (default 25)
 ---   --findings=<check>  list each single finding of that check (repo, file, line where known, message), repeatable
+---   --ignore-file=<f>   the user's list of repositories and folders a scan leaves out (default: `$DOCMAP_FLEET_IGNORE`, else
+---                       `docmap/fleet-ignore` in the Neovim config folder); see `docmap.core.fleet_ignore`
+---   --no-ignore         read without that list
 ---   --with-generated    keep built output (`dist-*`, bundles, `node_modules`), left out by default
 ---
 --- A `<root>` named on the command line is read even when it matches the private list, with a warning on stderr. A
@@ -73,6 +76,7 @@ local skips = { "%-wt%-" }
 local as_json, with_generated, include_private = false, false, false
 local top = 25
 local findings = {}
+local no_ignore, ignore_file = false, nil
 for _, a in ipairs(_G.arg or {}) do
   if a:match("^%-%-dir=") then
     dirs[#dirs + 1] = a:sub(#"--dir=" + 1)
@@ -90,6 +94,10 @@ for _, a in ipairs(_G.arg or {}) do
     with_generated = true
   elseif a == "--include-private" then
     include_private = true
+  elseif a == "--no-ignore" then
+    no_ignore = true
+  elseif a:match("^%-%-ignore%-file=") then
+    ignore_file = a:sub(#"--ignore-file=" + 1)
   elseif a:match("^%-%-top=") then
     top = tonumber(a:sub(#"--top=" + 1))
     if not top or top < 1 then
@@ -103,6 +111,17 @@ for _, a in ipairs(_G.arg or {}) do
 end
 
 local fleet = require("docmap.core.fleet")
+local fleet_ignore = require("docmap.core.fleet_ignore")
+
+-- The user's own list of what a scan leaves out (`docmap.core.fleet_ignore`): never a file of a repository.
+local ignore_path = ignore_file or fleet_ignore.default_path()
+local ignore_rules, ignore_problems = {}, {}
+if not no_ignore then
+  ignore_rules, ignore_problems = fleet_ignore.load(ignore_path)
+end
+for _, problem in ipairs(ignore_problems) do
+  io.stderr:write(("fleet_report: warning: %s: %s\n"):format(ignore_path, problem))
+end
 
 -- A root named on the command line was asked for: read, but say so when its name looks private. Its name is the one
 -- of the resolved folder (`.` in a private repository is that repository). A root that is no repository itself but
@@ -157,7 +176,11 @@ for _, dir in ipairs(dirs) do
     end
     if kind == "directory" and not skipped and vim.uv.fs_stat(dir .. "/" .. name .. "/.git") then
       local private = not include_private and fleet.private_match(name)
-      if private then
+      if fleet_ignore.repo_ignored(ignore_rules, name) then
+        io.stderr:write(
+          ("fleet_report: skipped %s: on the ignore list (%s)\n"):format(name, ignore_path)
+        )
+      elseif private then
         io.stderr:write(
           ("fleet_report: skipped %s: a private repository (its name matches %q; --include-private reads it)\n"):format(
             name,
@@ -180,6 +203,7 @@ end
 
 local repos, failed = fleet.scan_roots(roots, {
   with_generated = with_generated,
+  ignore = ignore_rules,
   progress = function(line)
     io.stderr:write(line .. "\n")
   end,

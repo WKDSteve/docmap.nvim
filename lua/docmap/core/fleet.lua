@@ -63,7 +63,7 @@ end
 ---@param with_generated boolean?
 ---@return table[] shapes
 ---@return integer dropped Functions left out as built output.
-local function shapes_of(ir, with_generated)
+local function shapes_of(ir, with_generated, skip)
   local floor = (ir.duplicates and ir.duplicates.min_size)
     or require("docmap.core.duplicates").MIN_SIZE
   local out, dropped = {}, 0
@@ -71,7 +71,10 @@ local function shapes_of(ir, with_generated)
     local node = ir.nodes[id]
     for _, fn in ipairs((node and node.functions) or {}) do
       if fn.shape and (fn.shape_size or 0) >= floor then
-        if not with_generated and M.is_generated(node.source or node.path or id, node.language) then
+        if
+          (not with_generated and M.is_generated(node.source or node.path or id, node.language))
+          or (skip and skip(node.source or node.path or id))
+        then
           dropped = dropped + 1
         else
           out[#out + 1] = {
@@ -95,26 +98,43 @@ end
 ---@param name string
 ---@param ir Docmap.IR
 ---@param findings Docmap.Finding[]
----@param opts { with_generated: boolean? }?
+---@param opts { with_generated: boolean?, ignore: Docmap.FleetIgnoreRule[]? }? `ignore`: the user's list (`fleet_ignore`).
 ---@return table repo `{ repo, report, shapes, dropped }`
 function M.collect(name, ir, findings, opts)
   opts = opts or {}
   local report = require("docmap.core.report")
   local built = report.build(ir, findings, report.SECTIONS, name)
-  local shapes, dropped = shapes_of(ir, opts.with_generated)
+  -- what the user's own list leaves out (`fleet_ignore`), by the file a node comes from
+  local skip
+  if opts.ignore and #opts.ignore > 0 then
+    local ignore = require("docmap.core.fleet_ignore")
+    skip = function(path)
+      return ignore.path_ignored(opts.ignore, name, path)
+    end
+  end
+  local shapes, dropped = shapes_of(ir, opts.with_generated, skip)
   -- the file each finding sits in, for `join`'s `--findings=<check>` listing
+  local kept = {}
   for _, item in ipairs(built.findings.items) do
     local node = item.node and ir.nodes[item.node]
     item.file = node and (node.source or node.path) or nil
+    if skip and item.file and skip(item.file) then
+      built.findings.tally[item.severity] = (built.findings.tally[item.severity] or 1) - 1
+    else
+      kept[#kept + 1] = item
+    end
   end
-  if not opts.with_generated then
+  built.findings.items = kept
+  if skip or not opts.with_generated then
     -- the same rule for the groups the repository reports about itself
     local groups, functions = {}, 0
     for _, g in ipairs(built.duplicates.groups) do
       local members = {}
       for _, m in ipairs(g.members) do
         local member = ir.nodes[m.node]
-        if not M.is_generated(m.node, member and member.language) then
+        local out = (not opts.with_generated and M.is_generated(m.node, member and member.language))
+          or (skip and skip(member and (member.source or member.path) or m.node))
+        if not out then
           members[#members + 1] = m
         end
       end
@@ -351,7 +371,7 @@ end
 ---Scan every root and collect it. A root that cannot be scanned is reported in `failed` and does not stop the others.
 ---A root given twice is scanned once.
 ---@param roots string[]
----@param opts { with_generated: boolean?, progress: fun(line: string)? }?
+---@param opts { with_generated: boolean?, progress: fun(line: string)?, ignore: Docmap.FleetIgnoreRule[]? }?
 ---@return table[] repos
 ---@return { root: string, error: string }[] failed
 function M.scan_roots(roots, opts)
@@ -690,8 +710,13 @@ function M.main(args, out, err)
       err:write(("%s: not scanned: not a folder\n"):format(clean))
     end
   end
+  local ignore_rules, ignore_problems = require("docmap.core.fleet_ignore").load()
+  for _, note in ipairs(ignore_problems) do
+    err:write("warning: fleet-ignore: " .. note .. "\n")
+  end
   local repos, scan_failed = M.scan_roots(roots, {
     with_generated = opts.with_generated,
+    ignore = ignore_rules,
     progress = function(line)
       err:write(line .. "\n")
     end,

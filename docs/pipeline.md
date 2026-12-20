@@ -519,6 +519,8 @@ nvim -n -i NONE --headless -u NONE -l scripts/fleet_report.lua --dir=E:/repos --
 | `--dir=<folder>` | add every subfolder that holds a `.git`; repeatable |
 | `--skip=<pattern>` | Lua pattern of folder names `--dir` leaves out; repeatable (a Lua pattern has no alternation); `%-wt%-`, worktree copies, is always skipped |
 | `--include-private` | let `--dir` take folders whose name matches the built-in private list |
+| `--ignore-file=<file>` | the list of what a scan leaves out (default: see below) |
+| `--no-ignore` | read without that list |
 | `--top=<n>` | rows per table (default 25) |
 | `--json` | the joined data instead of Markdown |
 | `--findings=<check>` | list each single finding of that check (repo, file, line where known, message); repeatable; in `--json` a top-level `findings` list |
@@ -528,6 +530,24 @@ nvim -n -i NONE --headless -u NONE -l scripts/fleet_report.lua --dir=E:/repos --
 (`docmap.core.fleet.PRIVATE`, Lua patterns on the last folder name, any case); stderr names each one it left out,
 and only `--include-private` lifts that. The list does not depend on `--skip`, so a mistyped skip pattern cannot let
 one in. A `<root>` named on the command line is read even when it matches, with a warning on stderr.
+
+What a scan leaves out is also the choice of the person running it: notes, dotfiles, vendored plugins, an archive
+folder. That list is a file of the user's own, never of a repository, so nothing in a checkout changes and nobody
+else's scan is affected. It is `$DOCMAP_FLEET_IGNORE` when set, else `docmap/fleet-ignore` in the Neovim config
+folder (`stdpath("config")`); a missing file is an empty list. One entry per line, `#` starts a comment, `*` and `?`
+are wildcards, names are compared in any case:
+
+```
+# whole repositories (`--dir` does not take them)
+notes
+dot*
+# a folder inside a repository: its findings, duplicates and shapes are dropped
+my-zsh/plugins
+tasks-vault/*/_archive
+```
+
+A repository named as a `<root>` is asked for and read although it is on the list (only the folder entries still
+apply); `docmap --fleet` reads the same file. A lone `*` is refused. Format: `docmap.core.fleet_ignore`.
 
 Built output is left out by default: the library inside an app bundle is a copy of somebody else's code and would
 be the biggest "duplicate" of the fleet. `dist-*/`, `node_modules/`, `.deps/`, minified (`.min.`) and

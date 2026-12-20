@@ -3,7 +3,7 @@
 > **Generated** by `docmap`. Do not edit by hand — run `:DocMap`
 > (or `nvim --headless -l scripts/gen_map.lua`) to regenerate.
 
-**8 modules** · 8 namespaces · 168 helper files
+**8 modules** · 8 namespaces · 169 helper files
 
 The [interactive map](index.html) has filtering, full descriptions and
 source links; this page is the version the code host renders directly.
@@ -80,6 +80,7 @@ flowchart LR
   nlua_docmap_core_find_lua["docmap.core.find"]
   nlua_docmap_core_findings_lua["docmap.core.findings"]
   nlua_docmap_core_fleet_lua["docmap.core.fleet"]
+  nlua_docmap_core_fleet_ignore_lua["docmap.core.fleet_ignore"]
   nlua_docmap_core_functions_lua["docmap.core.functions"]
   nlua_docmap_core_history_lua["docmap.core.history"]
   nlua_docmap_core_i18n["docmap.core.i18n"]
@@ -221,6 +222,7 @@ flowchart LR
   nlua_docmap_core_find_lua --> nlua_docmap_core_check_lua
   nlua_docmap_core_findings_lua --> nlua_docmap_core_i18n
   nlua_docmap_core_fleet_lua --> nlua_docmap_core_duplicates_lua
+  nlua_docmap_core_fleet_lua --> nlua_docmap_core_fleet_ignore_lua
   nlua_docmap_core_fleet_lua --> nlua_docmap_core_json_lua
   nlua_docmap_core_fleet_lua --> nlua_docmap_core_report_lua
   nlua_docmap_core_functions_lua --> nlua_docmap_core_bindings_lua
@@ -358,7 +360,7 @@ flowchart LR
 
 ## Drift
 
-0 errors · 2 warnings · 47 info
+0 errors · 2 warnings · 48 info
 
 | Severity | Check | Message |
 |---|---|---|
@@ -366,7 +368,7 @@ flowchart LR
 | warn | `layer-violation` | docmap.core.lang.rust requires docmap.core.lang.line_header, but docmap.core.lang.rust must not reach into docmap.core.lang.line_header — a backend stands alone; what two backends share lives in a shared module, not in one of them |
 
 <details>
-<summary>47 informational findings</summary>
+<summary>48 informational findings</summary>
 
 
 | Check | Message |
@@ -374,6 +376,7 @@ flowchart LR
 | `dead-function` | M._reset is marked @internal and nothing in the tree calls it |
 | `missing-readme` | lua/docmap/core/render/html/js has no README.md |
 | `undocumented-param` | M.rank: parameters declared 4, with an @param line 3 |
+| `undocumented-param` | shapes_of: parameters declared 3, with an @param line 2 |
 | `undocumented-param` | complexity: parameters declared 3, with an @param line 2 |
 | `undocumented-param` | is_ignorable: parameters declared 2, with an @param line 0 |
 | `unreferenced-module` | docmap.bindings.docs is required by no other file in the tree |
