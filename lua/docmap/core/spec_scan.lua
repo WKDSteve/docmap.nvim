@@ -55,15 +55,11 @@ end
 ---@param src string
 local function bind_requires(facts, vars, exprs, src)
   local names, values = {}, {}
-  for child in vars:iter_children() do
-    if child:named() then
-      names[#names + 1] = child
-    end
+  for i = 0, vars:named_child_count() - 1 do
+    names[#names + 1] = vars:named_child(i)
   end
-  for child in exprs:iter_children() do
-    if child:named() then
-      values[#values + 1] = child
-    end
+  for i = 0, exprs:named_child_count() - 1 do
+    values[#values + 1] = exprs:named_child(i)
   end
   for i, name_node in ipairs(names) do
     local call = values[i]

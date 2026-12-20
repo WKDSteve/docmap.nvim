@@ -27,7 +27,7 @@ M.ENV = "DOCMAP_FLEET_IGNORE"
 ---Where the list is read from.
 ---@return string
 function M.default_path()
-  local env = vim.env[M.ENV]
+  local env = os.getenv(M.ENV)
   if env and env ~= "" then
     return env
   end
@@ -60,7 +60,7 @@ end
 function M.parse(lines)
   local rules, problems = {}, {}
   for n, raw in ipairs(lines) do
-    local line = vim.trim(raw)
+    local line = raw:gsub("^%s+", ""):gsub("%s+$", "")
     if line ~= "" and line:sub(1, 1) ~= "#" then
       local clean = line:gsub("\\", "/"):gsub("^/+", ""):gsub("/+$", "")
       local repo, path = clean:match("^([^/]+)/(.+)$")
