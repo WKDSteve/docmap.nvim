@@ -31,6 +31,20 @@ local list = require("lib.nvim.ui.list")
 
 local M = {}
 
+---The quickfix text of one row: the function, how often it ran, and why it is listed.
+---@param r { module: string?, id: string, fn: string, internal: boolean?, calls: integer, calls_recent: integer }
+---@return string
+function M.row_text(r)
+  return table.concat({
+    (r.module or r.id)
+      .. "."
+      .. r.fn
+      .. (r.internal and i18n.t("editor.untested.row.internal") or ""),
+    i18n.t("editor.session-note.active", { count = r.calls, recent = r.calls_recent }),
+    i18n.t("editor.untested.row.no-spec"),
+  }, i18n.PART_SEPARATOR)
+end
+
 ---@param ctx Docmap.Bindings.Ctx
 function M.run(ctx)
   local join = require("docmap.core.telemetry_join")
@@ -73,12 +87,7 @@ function M.run(ctx)
       -- carries a line only for functions it parsed a signature for. Pointing
       -- at the file is accurate; pointing at a guessed line is not.
       lnum = 1,
-      text = ("%s%s · %d calls, %d this week (yours) · no spec names it"):format(
-        (r.module or r.id) .. "." .. r.fn,
-        r.internal and " [internal]" or "",
-        r.calls,
-        r.calls_recent
-      ),
+      text = M.row_text(r),
     }
   end
 

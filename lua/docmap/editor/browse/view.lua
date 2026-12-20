@@ -892,6 +892,26 @@ end
 
 -- ── Detail pane ─────────────────────────────────────────────────────────────
 
+local DETAIL = "editor.browse.detail."
+
+---A catalog text of the detail pane.
+---@param key string The key below `editor.browse.detail.`.
+---@param params table<string, any>?
+---@return string
+local function dt(key, params)
+  return i18n.t(DETAIL .. key, params)
+end
+
+---A catalog text that runs over several lines (`\n` in the message), appended line by line.
+---@param out string[]
+---@param key string The key below `editor.browse.detail.`.
+---@param params table<string, any>?
+local function add_lines(out, key, params)
+  for _, l in ipairs(vim.split(dt(key, params), "\n", { plain = true })) do
+    out[#out + 1] = l
+  end
+end
+
 ---@param node Docmap.Node
 ---@param ir Docmap.IR
 ---@return string[]
@@ -903,43 +923,40 @@ local function node_detail(node, ir)
     out[#out + 1] = ""
   end
 
-  out[#out + 1] = ("kind    %s"):format(node.kind)
-  out[#out + 1] = ("path    %s"):format(node.path or node.id)
+  out[#out + 1] = dt("node.kind", { value = node.kind })
+  out[#out + 1] = dt("node.path", { value = node.path or node.id })
   if node.export then
-    out[#out + 1] = ("export  %s"):format(node.export)
+    out[#out + 1] = dt("node.export", { value = node.export })
   end
 
   local s = node.stats
   if s then
     out[#out + 1] = ""
-    out[#out + 1] = ("%d modules · %d namespaces · %d lua · %d md"):format(
-      s.modules or 0,
-      s.namespaces or 0,
-      s.files_lua or 0,
-      s.files_md or 0
-    )
-    out[#out + 1] = ("%d lines · %d functions · %d symbols · %d types"):format(
-      s.lines or 0,
-      s.functions or 0,
-      s.symbols or 0,
-      s.types or 0
-    )
+    out[#out + 1] = i18n.join({
+      { DETAIL .. "stats.modules", s.modules or 0 },
+      { DETAIL .. "stats.namespaces", s.namespaces or 0 },
+      { DETAIL .. "stats.files-lua", s.files_lua or 0 },
+      { DETAIL .. "stats.files-md", s.files_md or 0 },
+    })
+    out[#out + 1] = i18n.join({
+      { DETAIL .. "stats.lines", s.lines or 0 },
+      { DETAIL .. "stats.functions", s.functions or 0 },
+      { DETAIL .. "stats.symbols", s.symbols or 0 },
+      { DETAIL .. "stats.types", s.types or 0 },
+    })
   end
 
   out[#out + 1] = ""
-  out[#out + 1] = ("requires %d · required by %d · external %d"):format(
-    #(node.requires or {}),
-    #(node.required_by or {}),
-    #(node.requires_external or {})
-  )
+  out[#out + 1] = i18n.join({
+    { DETAIL .. "deps.requires", #(node.requires or {}) },
+    { DETAIL .. "deps.required-by", #(node.required_by or {}) },
+    { DETAIL .. "deps.external", #(node.requires_external or {}) },
+  })
 
   -- Blast radius. Stated even at zero, because "nothing depends on this" is
   -- itself the answer to "is this safe to change".
   local hull = require("docmap.core.deps").impact(ir, node.id)
-  out[#out + 1] = ("impact   %d module%s would be affected  (gI for the list)"):format(
-    #hull,
-    #hull == 1 and "" or "s"
-  )
+  out[#out + 1] = dt("impact", { count = #hull })
 
   if node.body and node.body ~= "" then
     out[#out + 1] = ""
@@ -951,7 +968,7 @@ local function node_detail(node, ir)
   local syms = node.symbols or {}
   if #syms > 0 then
     out[#out + 1] = ""
-    out[#out + 1] = ("Symbols (%d)"):format(#syms)
+    out[#out + 1] = dt("symbols.header", { count = #syms })
     for _, sym in ipairs(syms) do
       out[#out + 1] = ("  %-22s %s  %s"):format(sym.name, sym.kind, sym.detail or "")
     end
@@ -980,19 +997,19 @@ local function function_detail(node, fn_name, ir, node_id)
     return {
       fn_name or "?",
       "",
-      ("in %s"):format((node and (node.module or node.name)) or node_id or "?"),
+      dt("fn.in", { module = (node and (node.module or node.name)) or node_id or "?" }),
       "",
-      "(no declaration detail for this function in the map)",
+      dt("fn.missing"),
     }
   end
 
   local out = { fn.signature or fn.name, "" }
   if node then
-    out[#out + 1] = ("in %s"):format(node.module or node.name)
+    out[#out + 1] = dt("fn.in", { module = node.module or node.name })
     out[#out + 1] = ""
   end
   if fn.deprecated then
-    out[#out + 1] = ("DEPRECATED  %s"):format(fn.deprecated)
+    out[#out + 1] = dt("fn.deprecated", { reason = fn.deprecated })
     out[#out + 1] = ""
   end
   if fn.summary and fn.summary ~= "" then
@@ -1044,12 +1061,15 @@ local function function_detail(node, fn_name, ir, node_id)
     end
   end
   out[#out + 1] = ""
-  out[#out + 1] = ("%d callers · %d callees      (3 to browse them)"):format(callers, callees)
-  out[#out + 1] = ("key  %s"):format(key)
+  out[#out + 1] = i18n.join({
+    { DETAIL .. "fn.callers", callers },
+    { DETAIL .. "fn.callees", callees },
+  }) .. "      " .. dt("fn.browse-hint")
+  out[#out + 1] = dt("fn.key", { value = key })
 
   if fn.example then
     out[#out + 1] = ""
-    out[#out + 1] = "Example"
+    out[#out + 1] = dt("fn.example")
     for _, l in ipairs(vim.split(fn.example, "\n", { plain = true })) do
       out[#out + 1] = "  " .. l
     end
@@ -1064,7 +1084,7 @@ end
 local function type_detail(node, type_name)
   for _, t in ipairs((node and node.types_detail) or {}) do
     if t.name == type_name then
-      local out = { t.name, "", ("%s in %s"):format(t.kind, t.file or "?"), "" }
+      local out = { t.name, "", dt("type.kind-in", { kind = t.kind, file = t.file or "?" }), "" }
       if t.desc and t.desc ~= "" then
         out[#out + 1] = t.desc
         out[#out + 1] = ""
@@ -1075,7 +1095,7 @@ local function type_detail(node, type_name)
       return out
     end
   end
-  return { type_name or "?", "", "(not found in this node's types)" }
+  return { type_name or "?", "", dt("type.missing") }
 end
 
 -- ── History detail ──────────────────────────────────────────────────────────
@@ -1090,19 +1110,16 @@ end
 ---@return string[]
 local function history_caveat(st)
   if st.impact_has_map == false then
-    return {
-      "⚠ This revision predates the committed map, so nothing could be",
-      "  attributed to functions — only the changed files are known.",
-      "",
-    }
+    local out = {}
+    add_lines(out, "history.no-map")
+    out[#out + 1] = ""
+    return out
   end
   if st.impact and st.impact.approximate then
-    return {
-      "⚠ Function spans were approximated: the map at this revision predates",
-      "  `line_end`, so a function's extent was taken as up to the next one.",
-      "  Attribution errs toward over-reaching into the gaps between them.",
-      "",
-    }
+    local out = {}
+    add_lines(out, "history.approximate")
+    out[#out + 1] = ""
+    return out
   end
   return {}
 end
@@ -1111,12 +1128,12 @@ end
 ---@return string[]
 local function commit_detail(c)
   if not c then
-    return { "(no commit)" }
+    return { dt("commit.none") }
   end
   local out = { c.subject or "", "" }
-  out[#out + 1] = ("commit  %s"):format(c.sha or "?")
-  out[#out + 1] = ("author  %s"):format(c.author or "?")
-  out[#out + 1] = ("date    %s"):format(c.date or "?")
+  out[#out + 1] = dt("commit.sha", { value = c.sha or "?" })
+  out[#out + 1] = dt("commit.author", { value = c.author or "?" })
+  out[#out + 1] = dt("commit.date", { value = c.date or "?" })
   out[#out + 1] = ""
   if c.body and c.body ~= "" then
     for _, l in ipairs(vim.split(c.body, "\n", { plain = true })) do
@@ -1124,7 +1141,7 @@ local function commit_detail(c)
     end
     out[#out + 1] = ""
   end
-  out[#out + 1] = "<CR> analyse this commit · gD show its diff"
+  out[#out + 1] = dt("commit.hint")
   return out
 end
 
@@ -1134,18 +1151,17 @@ end
 ---@return string[]
 local function history_fallback_detail(st)
   if not st.sha then
-    return { "History", "", "Commits, newest first.", "", "<CR> opens one." }
+    return { dt("history.title"), "", dt("history.intro"), "", dt("history.open") }
   end
   local out = { st.sha:sub(1, 10), "" }
   vim.list_extend(out, history_caveat(st))
   local im = st.impact
   if im then
-    out[#out + 1] = ("%d file(s) changed."):format(#(im.files or {}))
+    out[#out + 1] = dt("history.files", { count = #(im.files or {}) })
     out[#out + 1] = ""
-    out[#out + 1] = "No scanned function contains any of the changed lines."
-    out[#out + 1] = "(module-level code, docs, or paths outside the scanned tree)"
+    add_lines(out, "history.no-function")
     out[#out + 1] = ""
-    out[#out + 1] = "gD shows the diff · - goes back to the commit list"
+    out[#out + 1] = dt("history.back-hint")
   end
   return out
 end
@@ -1161,18 +1177,17 @@ local function history_function_detail(ir, st, entry)
   local out = { entry.fn or "?", "" }
   vim.list_extend(out, history_caveat(st))
 
-  out[#out + 1] = ("in      %s"):format(node and (node.module or node.path) or entry.id)
+  out[#out + 1] = dt("history.in", { value = node and (node.module or node.path) or entry.id })
   if entry.line then
-    out[#out + 1] = ("line    %d"):format(entry.line)
+    out[#out + 1] = dt("history.line", { value = entry.line })
   end
   out[#out + 1] = ""
 
   local callers = entry.callers or {}
   if #callers == 0 then
-    out[#out + 1] = "No resolved caller in the tree."
-    out[#out + 1] = "(a public entry point, or reached by dynamic dispatch)"
+    add_lines(out, "history.no-caller")
   else
-    out[#out + 1] = ("Called by %d:"):format(#callers)
+    out[#out + 1] = dt("history.called-by", { count = #callers })
     for _, c in ipairs(callers) do
       local cn = ir.nodes[c.node]
       out[#out + 1] = ("  ← %-26s %s"):format(
@@ -1185,13 +1200,13 @@ local function history_function_detail(ir, st, entry)
   local im = st.impact
   if im then
     out[#out + 1] = ""
-    out[#out + 1] = ("%d module(s) hold a call site · %d impacted transitively"):format(
-      #(im.calling_modules or {}),
-      #(im.impacted_modules or {})
-    )
+    out[#out + 1] = i18n.join({
+      { DETAIL .. "history.call-sites", #(im.calling_modules or {}) },
+      { DETAIL .. "history.impacted", #(im.impacted_modules or {}) },
+    })
   end
   out[#out + 1] = ""
-  out[#out + 1] = "<CR> callers · gd source · gq list to quickfix · gD diff"
+  out[#out + 1] = dt("history.fn-hint")
   return out
 end
 
@@ -1227,16 +1242,13 @@ function M.detail(ir, st, entry)
     -- Fall back to the centered node so the pane is never blank — an empty
     -- list still has a subject.
     local node = ir.nodes[st.id]
-    return node and node_detail(node, ir) or { "(nothing to show)" }
+    return node and node_detail(node, ir) or { dt("node.none") }
   end
 
   if entry.kind == "external" then
-    return {
-      (entry.label or ""):gsub("^%s*○%s*", ""),
-      "",
-      "An external require: this module path resolves to nothing",
-      "inside the scanned tree, so the map has no node for it.",
-    }
+    local out = { (entry.label or ""):gsub("^%s*○%s*", ""), "" }
+    add_lines(out, "external.text")
+    return out
   end
 
   if entry.kind == "function" then
@@ -1254,10 +1266,10 @@ function M.detail(ir, st, entry)
       "",
     }
     if spec.framework then
-      out[#out + 1] = "Framework: " .. spec.framework
+      out[#out + 1] = dt("endpoint.framework", { value = spec.framework })
     end
-    out[#out + 1] = "Handler: " .. (spec.handler or "(inline — no name to show)")
-    out[#out + 1] = spec.documented and "Documented" or "Not documented"
+    out[#out + 1] = dt("endpoint.handler", { value = spec.handler or dt("endpoint.inline") })
+    out[#out + 1] = dt(spec.documented and "endpoint.documented" or "endpoint.undocumented")
 
     -- runtime-analysis.nvim — `endpoint_sends` is
     -- `nil` when no history data was available at all (plugin absent, or
@@ -1268,15 +1280,12 @@ function M.detail(ir, st, entry)
     if entry.endpoint_sends then
       out[#out + 1] = ""
       if #entry.endpoint_sends == 0 then
-        out[#out + 1] = "Never sent — no matching request in this project's history."
+        out[#out + 1] = dt("endpoint.never-sent")
       else
-        out[#out + 1] = ("Sent %d time%s (newest first):"):format(
-          #entry.endpoint_sends,
-          #entry.endpoint_sends == 1 and "" or "s"
-        )
+        out[#out + 1] = dt("endpoint.sent", { count = #entry.endpoint_sends })
         for i, e in ipairs(entry.endpoint_sends) do
           if i > 5 then
-            out[#out + 1] = ("  … and %d more"):format(#entry.endpoint_sends - 5)
+            out[#out + 1] = dt("endpoint.more", { count = #entry.endpoint_sends - 5 })
             break
           end
           local outcome = e.status and tostring(e.status) or (e.note or "?")
@@ -1296,7 +1305,7 @@ function M.detail(ir, st, entry)
     end
 
     out[#out + 1] = ""
-    out[#out + 1] = "gd source · gs send a request (needs runtime-analysis.nvim)"
+    out[#out + 1] = dt("endpoint.hint")
     return out
   end
 
@@ -1307,25 +1316,24 @@ function M.detail(ir, st, entry)
       "",
     }
     if not row then
-      out[#out + 1] = "No telemetry data for this function."
-      out[#out + 1] = "Neither a matched telemetry key nor a live call count —"
-      out[#out + 1] = "not evidence of anything, just nothing recorded yet."
+      add_lines(out, "telemetry.none")
     else
-      out[#out + 1] = ("Calls: %d"):format(row.calls)
-      out[#out + 1] = "Static caller: " .. (row.has_static_caller and "yes" or "no")
+      out[#out + 1] = dt("telemetry.calls", { count = row.calls })
+      out[#out + 1] = dt(
+        "telemetry.static-caller",
+        { value = dt(row.has_static_caller and "word.yes" or "word.no") }
+      )
       out[#out + 1] = ""
       if row.calls > 0 and not row.has_static_caller then
-        out[#out + 1] = "dead-function false positive — telemetry proves this is alive"
-        out[#out + 1] = "(a callback, dynamic dispatch, or a cross-repo consumer)."
+        add_lines(out, "telemetry.false-positive")
       elseif row.calls == 0 and row.has_static_caller then
-        out[#out + 1] = "Cold path: reachable, but nothing exercised it recently."
+        out[#out + 1] = dt("telemetry.cold")
       elseif row.calls == 0 and not row.has_static_caller then
-        out[#out + 1] = "High-confidence dead: no static caller and never called."
-        out[#out + 1] = "A prompt to look, not a delete list."
+        add_lines(out, "telemetry.dead")
       end
     end
     out[#out + 1] = ""
-    out[#out + 1] = "gd source · gq quickfix"
+    out[#out + 1] = dt("hint.source-quickfix")
     return out
   end
 
@@ -1336,33 +1344,33 @@ function M.detail(ir, st, entry)
     local res = assert(entry.rules_row)
     local out = {
       ("%s  [%s]"):format(res.rule.id, res.rule.severity),
-      ("status: %s"):format(res.status),
+      dt("rules.status", { value = res.status }),
       "",
     }
     if res.status == "manual" then
-      out[#out + 1] = "No automated check — review the rule's prose by hand."
-      out[#out + 1] = ("Source: %s:%d"):format(res.rule.source_file, res.rule.source_line)
+      out[#out + 1] = dt("rules.manual-detail")
+      out[#out + 1] =
+        dt("rules.source", { file = res.rule.source_file, line = res.rule.source_line })
     elseif res.status == "waived" then
-      out[#out + 1] = ("Waived: %s"):format(res.waiver_reason)
-      out[#out + 1] = ("%d finding(s) suppressed"):format(#res.findings)
+      out[#out + 1] = dt("rules.waived-reason", { reason = res.waiver_reason })
+      out[#out + 1] = dt("rules.suppressed", { count = #res.findings })
     elseif res.status == "error" then
-      out[#out + 1] = "Check errored:"
-      out[#out + 1] = res.findings[1] and res.findings[1].text or "(no message)"
+      out[#out + 1] = dt("rules.errored")
+      out[#out + 1] = res.findings[1] and res.findings[1].text or dt("rules.no-message")
     elseif res.status == "pass" then
-      out[#out + 1] = "Passed — no findings."
+      out[#out + 1] = dt("rules.passed")
     else
-      out[#out + 1] = ("%d finding(s):"):format(#res.findings)
+      out[#out + 1] = dt("rules.findings", { count = #res.findings })
       for i, f in ipairs(res.findings) do
         if i > 10 then
-          out[#out + 1] = ("  … and %d more"):format(#res.findings - 10)
+          out[#out + 1] = dt("endpoint.more", { count = #res.findings - 10 })
           break
         end
         out[#out + 1] = ("  %s:%d: %s"):format(f.file, f.line, f.text)
       end
     end
     out[#out + 1] = ""
-    out[#out + 1] = entry.source and "gd source · gq quickfix"
-      or "gq quickfix (no source in this checkout to jump to)"
+    out[#out + 1] = entry.source and dt("hint.source-quickfix") or dt("rules.no-source")
     return out
   end
 
@@ -1379,31 +1387,38 @@ function M.detail(ir, st, entry)
       out[#out + 1] = ""
       for _, window in ipairs({ "d7", "d30", "d90" }) do
         local w = m[window]
-        out[#out + 1] = ("%s: %d (%d uniques)"):format(window, w.count, w.uniques)
+        out[#out + 1] =
+          dt("traffic.window", { window = window, count = w.count, uniques = w.uniques })
       end
       if m.trend then
-        out[#out + 1] = ("trend: %+.1f%% (last 7 days vs. the 7 before)"):format(m.trend)
+        out[#out + 1] = dt("traffic.trend", { value = ("%+.1f%%"):format(m.trend) })
       end
       out[#out + 1] = ""
       if digest.span then
-        out[#out + 1] = ("span: %s … %s"):format(digest.span.from, digest.span.to)
+        out[#out + 1] = dt("traffic.span", { from = digest.span.from, to = digest.span.to })
       end
-      out[#out + 1] = ("data as of: %s"):format(digest.fetched or digest.generated or "?")
+      out[#out + 1] = dt("traffic.as-of", { value = digest.fetched or digest.generated or "?" })
     elseif row.section == "referrer" then
       local r = assert(row.referrer)
-      out[#out + 1] = "referrer"
+      out[#out + 1] = dt("traffic.referrer")
       out[#out + 1] = ""
       out[#out + 1] = r.referrer
-      out[#out + 1] = ("%d view(s), %d unique"):format(r.count, r.uniques)
+      out[#out + 1] = i18n.join({
+        { DETAIL .. "traffic.views", r.count },
+        { DETAIL .. "traffic.uniques", r.uniques },
+      })
     else
       local p = assert(row.path)
-      out[#out + 1] = "top page — GitHub's own top 10, not a per-file view count"
+      out[#out + 1] = dt("traffic.top-page")
       out[#out + 1] = ""
       out[#out + 1] = p.title or p.path
       if p.title then
         out[#out + 1] = p.path
       end
-      out[#out + 1] = ("%d view(s), %d unique"):format(p.count, p.uniques)
+      out[#out + 1] = i18n.join({
+        { DETAIL .. "traffic.views", p.count },
+        { DETAIL .. "traffic.uniques", p.uniques },
+      })
     end
     return out
   end
@@ -1417,29 +1432,23 @@ function M.detail(ir, st, entry)
     local mod = (node and node.module) or entry.id
     local out = { ("%s#%s"):format(mod, row.name), "" }
     if row.kind == "declared_only" then
-      out[#out + 1] = ("Declared as `%s`, not on package.loaded[%q] right now."):format(
-        row.declared_name,
-        mod
-      )
+      out[#out + 1] =
+        dt("loaded.declared-only", { declared = row.declared_name, module = ("%q"):format(mod) })
       out[#out + 1] = ""
-      out[#out + 1] = "Either this file was never required this session, or it is"
-      out[#out + 1] = "genuinely lazy-loaded and simply hasn't fired yet — package.loaded"
-      out[#out + 1] = "reflects THIS process, not every process that ever ran this tree."
+      add_lines(out, "loaded.declared-only-why")
     else
-      out[#out + 1] = ("A function-valued key on package.loaded[%q], no matching"):format(mod)
-      out[#out + 1] = "declaration anywhere in the source."
+      add_lines(out, "loaded.extra", { module = ("%q"):format(mod) })
       out[#out + 1] = ""
-      out[#out + 1] = "Generated at runtime, wrapped with an extra key (see :RA provenance"
-      out[#out + 1] = "if runtime-analysis.nvim is installed), or a typo'd export name."
+      add_lines(out, "loaded.extra-why")
     end
     out[#out + 1] = ""
-    out[#out + 1] = row.kind == "declared_only" and "gd source · gq quickfix"
-      or "gq quickfix (no static declaration to jump to)"
+    out[#out + 1] = row.kind == "declared_only" and dt("hint.source-quickfix")
+      or dt("loaded.no-declaration")
     return out
   end
 
   local node = ir.nodes[entry.id]
-  return node and node_detail(node, ir) or { "(no such node)" }
+  return node and node_detail(node, ir) or { dt("node.missing") }
 end
 
 -- ── Status line ─────────────────────────────────────────────────────────────
