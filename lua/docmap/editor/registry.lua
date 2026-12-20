@@ -387,7 +387,8 @@ function M.install(opts, install_opts)
 
   local function rescan(rescan_opts)
     local scan_opts = rescan_opts and vim.tbl_extend("force", opts, rescan_opts) or opts
-    entry.ir, entry.findings = docmap.scan_full(scan_opts)
+    entry.ir, entry.findings =
+      docmap.scan_full(vim.tbl_extend("force", scan_opts, { patterns = false }))
     notify_watchers(entry)
     return entry.ir, entry.findings
   end
@@ -398,7 +399,8 @@ function M.install(opts, install_opts)
   ---@return Docmap.IR
   local function current_ir()
     if entry.ir == nil then
-      entry.ir, entry.findings = docmap.scan_full(opts)
+      entry.ir, entry.findings =
+        docmap.scan_full(vim.tbl_extend("force", opts, { patterns = false }))
     end
     return entry.ir
   end

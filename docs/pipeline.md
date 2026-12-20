@@ -885,6 +885,21 @@ If `lua-language-server` isn't on `PATH`, or the run fails, this degrades to
 an `info`-severity `luals-unavailable` finding rather than failing the scan —
 everything else in the IR is still valid.
 
+## Design patterns (`opts.patterns`)
+
+Off by default. When on, `scan_full` runs `lib.nvim.patterns.detect` once over the repository (about 1 to 4 s on a
+large tree, so the editor's live rescans in `editor/registry.lua` keep it off) and hands each finding to the node whose
+source file it names, as `node.patterns`: `pattern`, `confidence`, `uses_lib` and `line` — see
+[`patterns.lua`](../lua/docmap/core/patterns.lua). docmap detects nothing itself and does not re-weigh the confidence:
+a finding below 0.6 stays in the list.
+
+`module_map.json` (schema 7) carries the field on every node once the map was generated with the option; an absent key
+means "not scanned" (option off, or no lib.nvim on the runtimepath), an empty array "scanned, none found". A
+repository turns it on with `"patterns": true` in `.docmap.json` (this one does); `docs/docmap.schema.json` declares
+the key. The layer on the page is a later step.
+
+- **Tests:** `TESTS/patterns_layer_spec.lua`.
+
 ## Using it for another plugin
 
 Nothing outside [`config/`](../lua/docmap/config/init.lua) knows any one repository's layout. Another

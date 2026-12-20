@@ -41,7 +41,7 @@ M.MAX_LINKED_DIRS = 10000
 ---the thing that actually decides whether two artifacts are comparable, so
 ---it is the correct answer to that question rather than a semver nobody
 ---bumps.
-M.SCHEMA = 6
+M.SCHEMA = 7
 
 ---Directories the walk never descends into, and the same list
 ---`core/lang/ecma.lua` consults when deciding whether a candidate directory
@@ -1131,6 +1131,7 @@ function M.scan(opts)
       -- artifact predates marker scanning" (schema 3, field absent). The
       -- Notes tab would otherwise render an older map as a repository
       -- with nothing left to do.
+      -- 7: nodes may carry `patterns` (core/patterns.lua), written only when the map was made with `opts.patterns`.
       schema = M.SCHEMA,
       counts = counts,
     },

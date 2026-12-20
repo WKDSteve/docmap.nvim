@@ -155,6 +155,8 @@
     "snippet_max_lines": { "type": "integer", "minimum": 0, "description": "Lines kept per function's embedded source snippet." },
     "scan_cache": { "type": "boolean", "description": "Keep what reading each source file produced under stdpath('cache'), keyed by content, so an unchanged file is not parsed again. On by default; DOCMAP_SCAN_CACHE=0 also switches it off." },
 
+    "patterns": { "type": "boolean", "description": "Scan the repository once with lib.nvim.patterns.detect when the map is generated and give each module the design patterns found in it (pattern, confidence, uses_lib) as `patterns` in module_map.json. Off by default; costs about 1 to 4 s on a large tree and needs lib.nvim." },
+
     "badge": { "type": "boolean", "description": "Also write coverage.svg beside the other artifacts." },
     "godbolt": { "type": "boolean", "description": "Experimental. Add a Compiler Explorer link beside every module and function in the page." },
     "theme": {

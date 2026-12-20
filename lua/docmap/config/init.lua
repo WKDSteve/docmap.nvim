@@ -88,6 +88,7 @@ M.KNOWN_OPTS_KEYS = {
   bindings = true,
   snippet_max_lines = true,
   scan_cache = true,
+  patterns = true,
   generate_all = true,
   browse = true,
   diagram = true,

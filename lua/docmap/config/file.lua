@@ -135,6 +135,7 @@ M.REPO_KEYS = {
   docs_heuristic = true,
   snippet_max_lines = true,
   scan_cache = true,
+  patterns = true,
   badge = true,
   godbolt = true,
   theme = true,

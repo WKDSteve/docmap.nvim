@@ -200,6 +200,14 @@ local function scan_full_body(opts)
     end)
   end
 
+  -- Opt-in (`opts.patterns`), one detector scan over the repository; see core/patterns.lua. Not for the editor's
+  -- live rescans (registry.lua turns it off), because it costs seconds on a large tree.
+  if opts.patterns then
+    timing.stage(t, "patterns", function()
+      require("docmap.core.patterns").resolve(ir, opts)
+    end)
+  end
+
   local luals_err
   if opts.luals then
     local luals = require("docmap.core.luals")
@@ -452,6 +460,9 @@ function M.to_json(ir)
       -- scanning", and the Notes tab shows very different things for the
       -- two.
       '"markers": ' .. json.encode(n.markers or {}),
+      -- Present only when `opts.patterns` ran (core/patterns.lua): absent means "not scanned", an empty array
+      -- "scanned, nothing found". Emitted as null when absent, like `language` above (a null key is read back as absent).
+      '"patterns": ' .. (n.patterns and json.encode(n.patterns) or "null"),
       '"export": ' .. (n.export and str(n.export) or "null"),
       '"parent": ' .. (n.parent and str(n.parent) or "null"),
       '"depth": ' .. tostring(n.depth),

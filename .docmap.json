@@ -2,6 +2,7 @@
   "$schema": "./docs/docmap.schema.json",
   "repo_url": "https://github.com/WKDSteve/docmap.nvim",
   "branch": "main",
+  "patterns": true,
   "layers": [
     {
       "from": "docmap.core",
