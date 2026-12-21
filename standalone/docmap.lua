@@ -152,17 +152,6 @@ local function ensure_soft(modname, dirname)
 end
 
 package.path = self_root .. "/lua/?.lua;" .. self_root .. "/lua/?/init.lua;" .. package.path
-ensure("lib.nvim.fs.read", "lib.nvim")
-ensure("docmap.core.cli", "docmap.nvim")
--- One call, not one per module: both `runtime-analysis.telemetry` and
--- `runtime-analysis.loaded` (loaded/snapshots routes) live in the same
--- checkout, so putting it on package.path once resolves both.
-ensure_soft("runtime-analysis.telemetry", "runtime-analysis.nvim")
--- `rules.nvim`'s engine, for the `rules/*` routes (`core/rules_api.lua`). Soft for the same reason: a binary built
--- without it answers those routes with a reason and says so in `--capabilities` (`rules` is absent there), rather
--- than refusing to start for a dependency only one tab of the app needs.
-ensure_soft("rules.settings", "rules.nvim")
-
 -- The language of everything below, decided before the first line is printed: the usage line, and the warnings
 -- `config.build` hands to `notify`. `--locale=`, then `$DOCMAP_LOCALE`, else English, and never `$LANG`: hosts
 -- and CI scripts read this output as text (`docs/i18n.md`, "Choosing a language"). The flag is looked for in
@@ -180,12 +169,23 @@ do
   i18n.configure({ locale = i18n.resolve(locale_flag, os.getenv("DOCMAP_LOCALE")) })
 end
 
--- Below the dependency search rather than above it since the usage line comes out of the catalog, which is
--- only reachable once this repository's `lua/` is on the path. Still before any work is done.
+-- Above the dependency search on purpose: the catalog lives in this repository's own `lua/` (on the path since the
+-- line above), so a flag in root position prints the usage and exits 2 even when `lib.nvim` cannot be found.
 if not capabilities_only and not fleet_mode and root:sub(1, 1) == "-" then
   io.stderr:write(i18n.t("cli.usage") .. "\n")
   os.exit(2)
 end
+
+ensure("lib.nvim.fs.read", "lib.nvim")
+ensure("docmap.core.cli", "docmap.nvim")
+-- One call, not one per module: both `runtime-analysis.telemetry` and
+-- `runtime-analysis.loaded` (loaded/snapshots routes) live in the same
+-- checkout, so putting it on package.path once resolves both.
+ensure_soft("runtime-analysis.telemetry", "runtime-analysis.nvim")
+-- `rules.nvim`'s engine, for the `rules/*` routes (`core/rules_api.lua`). Soft for the same reason: a binary built
+-- without it answers those routes with a reason and says so in `--capabilities` (`rules` is absent there), rather
+-- than refusing to start for a dependency only one tab of the app needs.
+ensure_soft("rules.settings", "rules.nvim")
 
 -- What a host asks before trusting this binary with anything else.
 --
