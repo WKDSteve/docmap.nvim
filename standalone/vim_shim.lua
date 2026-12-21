@@ -2453,10 +2453,14 @@ end
 ---@param mtime number
 ---@return boolean|nil ok
 ---@return string|nil err
+---@return string|nil code
 function uv.fs_utime(path, atime, mtime)
+  if not lfs.attributes(path, "mode") then
+    return nil, "ENOENT: no such file or directory: " .. path, "ENOENT"
+  end
   local ok, err = lfs.touch(path, atime, mtime)
   if not ok then
-    return nil, "EPERM: " .. tostring(err)
+    return nil, "EPERM: " .. tostring(err), "EPERM"
   end
   return true
 end

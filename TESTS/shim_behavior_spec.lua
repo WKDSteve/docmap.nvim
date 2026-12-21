@@ -73,6 +73,10 @@ return function(H)
       chdir = function(path)
         return pcall(vim.uv.chdir, path) and true or nil
       end,
+      -- `touch`: what `uv.fs_utime` of the shim sets a time with.
+      touch = function(path, atime, mtime)
+        return vim.uv.fs_utime(path, atime, mtime)
+      end,
       attributes = function(path, what)
         -- Loud rather than nil: the shim asks for `"mode"` and nothing else,
         -- and a silently-nil answer to some future third argument would look
@@ -474,6 +478,10 @@ return function(H)
     step("rename left no source", uv.fs_stat(dir .. "/b.txt") == nil)
     local moved = uv.fs_rename(dir .. "/a.txt", dir .. "/c.txt")
     step("rename to a new name", moved and true or false, read_all(dir .. "/c.txt"))
+    local stamped = uv.fs_utime(dir .. "/c.txt", 1700000000, 1700000000)
+    step("utime", stamped and true or false, uv.fs_stat(dir .. "/c.txt").mtime.sec)
+    local unstamped, unstamped_err = uv.fs_utime(dir .. "/missing.txt", 1700000000, 1700000000)
+    step("utime missing", unstamped and true or false, code_of(unstamped_err))
     local listing = {}
     for name in vim.fs.dir(dir) do
       listing[#listing + 1] = name
@@ -547,6 +555,7 @@ return function(H)
     ["uv.fs_fsync"] = "compared above, outside the corpus: the write steps (a flush, said in the shim)",
     ["uv.fs_unlink"] = "compared above, outside the corpus: the write steps",
     ["uv.fs_rename"] = "compared above, outside the corpus: the write steps",
+    ["uv.fs_utime"] = "compared above, outside the corpus: the write steps",
     ["uv.os_getpid"] = "a number of this process: held to its shape above, not to the editor's own pid",
     ["uv.os_uname"] = "compared above: sysname",
     ["in_fast_event"] = "compared above, outside a callback",
