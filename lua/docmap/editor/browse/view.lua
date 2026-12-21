@@ -53,7 +53,9 @@ end
 local function structure_entries(ir, st)
   local node = ir.nodes[st.id]
   if not node then
-    return { { kind = "message", label = "no such node: " .. tostring(st.id) } }
+    return {
+      { kind = "message", label = i18n.t("editor.browse.list.no-node", { id = tostring(st.id) }) },
+    }
   end
 
   local out = {}
@@ -82,7 +84,7 @@ local function structure_entries(ir, st)
   end
 
   if #out == 0 then
-    out[1] = { kind = "message", label = "(nothing below this node)" }
+    out[1] = { kind = "message", label = i18n.t("editor.browse.list.structure.empty") }
   end
   return out
 end
@@ -135,7 +137,9 @@ end
 local function deps_entries(ir, st)
   local node = ir.nodes[st.id]
   if not node then
-    return { { kind = "message", label = "no such node: " .. tostring(st.id) } }
+    return {
+      { kind = "message", label = i18n.t("editor.browse.list.no-node", { id = tostring(st.id) }) },
+    }
   end
 
   local reached = M.walk_requires(ir, st.id, st.dir, st.depth)
@@ -172,7 +176,8 @@ local function deps_entries(ir, st)
   if #out == 0 then
     out[1] = {
       kind = "message",
-      label = st.dir == "in" and "(nothing requires this)" or "(this requires nothing in the tree)",
+      label = st.dir == "in" and i18n.t("editor.browse.list.deps.none-in")
+        or i18n.t("editor.browse.list.deps.none-out"),
     }
   end
   return out
@@ -251,8 +256,10 @@ local function calls_entries(ir, st)
     out[1] = {
       kind = "message",
       label = has_calls
-          and (st.dir == "in" and "(nothing calls into this)" or "(this calls nothing resolvable)")
-        or "(no call data in this map — regenerate with :DocMap)",
+          and (st.dir == "in" and i18n.t("editor.browse.list.calls.none-in") or i18n.t(
+            "editor.browse.list.calls.none-out"
+          ))
+        or i18n.t("editor.browse.list.calls.no-data"),
     }
   end
   return out
@@ -264,13 +271,15 @@ end
 local function types_entries(ir, st)
   local node = ir.nodes[st.id]
   if not node then
-    return { { kind = "message", label = "no such node: " .. tostring(st.id) } }
+    return {
+      { kind = "message", label = i18n.t("editor.browse.list.no-node", { id = tostring(st.id) }) },
+    }
   end
   if node.types_detail == nil then
     return {
       {
         kind = "message",
-        label = "(no type data — :DocMap full reads it through lua-language-server)",
+        label = i18n.t("editor.browse.list.types.no-data"),
       },
     }
   end
@@ -287,7 +296,7 @@ local function types_entries(ir, st)
     }
   end
   if #out == 0 then
-    out[1] = { kind = "message", label = "(this module declares no types)" }
+    out[1] = { kind = "message", label = i18n.t("editor.browse.list.types.none") }
   end
   return out
 end
@@ -306,10 +315,10 @@ end
 local function history_entries(ir, st)
   if not st.sha then
     if not st.commits then
-      return { { kind = "message", label = "(loading commits…)" } }
+      return { { kind = "message", label = i18n.t("editor.browse.list.history.loading") } }
     end
     if #st.commits == 0 then
-      return { { kind = "message", label = "(no commits)" } }
+      return { { kind = "message", label = i18n.t("editor.browse.list.history.no-commits") } }
     end
     local out = {}
     for _, c in ipairs(st.commits) do
@@ -326,7 +335,12 @@ local function history_entries(ir, st)
 
   local im = st.impact
   if not im then
-    return { { kind = "message", label = "(analysing " .. st.sha:sub(1, 8) .. "…)" } }
+    return {
+      {
+        kind = "message",
+        label = i18n.t("editor.browse.list.history.analysing", { sha = st.sha:sub(1, 8) }),
+      },
+    }
   end
 
   local out = {}
@@ -358,11 +372,14 @@ local function history_entries(ir, st)
   -- navigable, so they sit at the end as messages rather than pretending to
   -- be entries.
   for _, path in ipairs(im.unattributed or {}) do
-    out[#out + 1] = { kind = "message", label = "  · " .. path .. "  (nothing to trace)" }
+    out[#out + 1] = {
+      kind = "message",
+      label = i18n.t("editor.browse.list.history.nothing-to-trace", { path = path }),
+    }
   end
 
   if #out == 0 then
-    out[1] = { kind = "message", label = "(no scanned function contains the changed lines)" }
+    out[1] = { kind = "message", label = i18n.t("editor.browse.list.history.no-function") }
   end
   return out
 end
@@ -381,10 +398,10 @@ local function trail_entries(ir, st)
   local list = st.pins or {}
   if #list == 0 then
     return {
-      { kind = "message", label = "(nothing pinned)" },
+      { kind = "message", label = i18n.t("editor.browse.list.trail.empty") },
       { kind = "message", label = "" },
-      { kind = "message", label = "  p   pin the entry under the cursor, in any mode" },
-      { kind = "message", label = "  d   unpin, here" },
+      { kind = "message", label = i18n.t("editor.browse.list.trail.hint-pin") },
+      { kind = "message", label = i18n.t("editor.browse.list.trail.hint-unpin") },
     }
   end
 
@@ -405,7 +422,7 @@ local function trail_entries(ir, st)
       pin_index = i,
       source = not gone and p.source or nil,
       line = p.line,
-      label = gone and ("  %s   (no longer in the map)"):format(p.label)
+      label = gone and i18n.t("editor.browse.list.trail.gone", { label = p.label })
         or ("%d. %s"):format(i, p.label),
       detail = p.detail,
     }
@@ -471,7 +488,7 @@ local function endpoints_entries(ir, st)
   end
 
   if #out == 0 then
-    return { { kind = "message", label = "(no call-based route registrations found)" } }
+    return { { kind = "message", label = i18n.t("editor.browse.list.endpoints.none") } }
   end
 
   table.sort(out, function(a, b)
@@ -515,11 +532,10 @@ local function telemetry_entries(ir, st)
     return {
       {
         kind = "message",
-        label = namespace
-            and ("(no telemetry data for %q — install/enable runtime-analysis.nvim, or :RATelemetry start there)"):format(
-              namespace
-            )
-          or "(no telemetry namespace configured — set opts.title or opts.telemetry_namespace)",
+        label = namespace and i18n.t(
+          "editor.browse.list.telemetry.no-data",
+          { namespace = ("%q"):format(namespace) }
+        ) or i18n.t("editor.browse.list.telemetry.no-namespace"),
       },
     }
   end
@@ -575,7 +591,7 @@ local function telemetry_entries(ir, st)
   end)
 
   if #out == 0 then
-    return { { kind = "message", label = "(no functions in this tree)" } }
+    return { { kind = "message", label = i18n.t("editor.browse.list.telemetry.no-functions") } }
   end
   return out
 end
@@ -597,7 +613,7 @@ local function loaded_entries(ir, _st)
     return {
       {
         kind = "message",
-        label = "(no data — install/enable runtime-analysis.nvim to diff loaded-vs-declared)",
+        label = i18n.t("editor.browse.list.loaded.no-data"),
       },
     }
   end
@@ -605,7 +621,7 @@ local function loaded_entries(ir, _st)
     return {
       {
         kind = "message",
-        label = "(no discrepancies — everything declared is loaded, and vice versa)",
+        label = i18n.t("editor.browse.list.loaded.no-differences"),
       },
     }
   end
@@ -691,7 +707,7 @@ local function rules_entries(_ir, st)
   local gate_name = rules_join.gate(st.opts)
   if not gate_name then
     return {
-      { kind = "message", label = "(no rules gate configured — set opts.rules_gate)" },
+      { kind = "message", label = i18n.t("editor.browse.list.rules.no-gate") },
     }
   end
 
@@ -700,9 +716,7 @@ local function rules_entries(_ir, st)
     return {
       {
         kind = "message",
-        label = ("(no rules data for gate %q — install/enable rules.nvim, or check the gate name)"):format(
-          gate_name
-        ),
+        label = i18n.t("editor.browse.list.rules.no-data", { gate = ("%q"):format(gate_name) }),
       },
     }
   end
@@ -742,7 +756,7 @@ local function rules_entries(_ir, st)
   end
 
   if #out == 0 then
-    return { { kind = "message", label = "(no rules matched this gate)" } }
+    return { { kind = "message", label = i18n.t("editor.browse.list.rules.none") } }
   end
 
   table.sort(out, function(a, b)
@@ -773,7 +787,7 @@ local function traffic_entries(_ir, st)
     return {
       {
         kind = "message",
-        label = "(no repository resolved for traffic — set opts.traffic.repo, or check the git remote)",
+        label = i18n.t("editor.browse.list.traffic.no-repo"),
       },
     }
   end
@@ -784,13 +798,13 @@ local function traffic_entries(_ir, st)
       {
         kind = "message",
         -- The list column is narrow: the label says what, the detail pane says why.
-        label = "(traffic digest refused, see the detail)",
+        label = i18n.t("editor.browse.list.traffic.refused"),
         detail_lines = {
-          ("traffic digest of %s refused"):format(repo),
+          i18n.t("editor.browse.list.traffic.refused-title", { repo = repo }),
           "",
           refused,
           "",
-          "github_stats.nvim wrote it (or someone edited it); docmap.nvim shows no traffic from it.",
+          i18n.t("editor.browse.list.traffic.refused-why"),
         },
       },
     }
@@ -799,9 +813,7 @@ local function traffic_entries(_ir, st)
     return {
       {
         kind = "message",
-        label = ("(no traffic data for %q — install/enable github_stats.nvim, or run :GithubStats fetch there)"):format(
-          repo
-        ),
+        label = i18n.t("editor.browse.list.traffic.no-data", { repo = ("%q"):format(repo) }),
       },
     }
   end
@@ -843,7 +855,7 @@ local function traffic_entries(_ir, st)
   end
 
   if #out == 0 then
-    return { { kind = "message", label = "(no traffic rows)" } }
+    return { { kind = "message", label = i18n.t("editor.browse.list.traffic.none") } }
   end
   return out
 end

@@ -136,4 +136,20 @@ return function(H)
     "untested row: German, plural"
   )
   i18n.configure({ locale = "en" })
+
+  -- The message rows of the list column: an empty state, a row with a parameter and a `%q` one.
+  local function first_row(st)
+    return view.entries(ir, st)[1].label
+  end
+  local empty = { mode = "tree", id = "nope" }
+  local loading = { mode = "history", id = "a" }
+  local analysing = { mode = "history", id = "a", sha = "0123456789abcdef" }
+  eq(first_row(empty), "no such node: nope", "list row: English, with a parameter")
+  eq(first_row(loading), "(loading commits…)", "list row: English empty state")
+  eq(first_row(analysing), "(analysing 01234567…)", "list row: English, short sha")
+  i18n.configure({ locale = "de" })
+  eq(first_row(empty), "kein solcher Knoten: nope", "list row: German, with a parameter")
+  eq(first_row(loading), "(Commits werden geladen…)", "list row: German empty state")
+  eq(first_row(analysing), "(01234567 wird analysiert…)", "list row: German, short sha")
+  i18n.configure({ locale = "en" })
 end
