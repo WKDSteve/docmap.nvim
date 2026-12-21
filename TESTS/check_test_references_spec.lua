@@ -172,6 +172,19 @@ return function(H)
     "  return mod.CONST, other.alive",
     "end",
   })
+  -- `__` marks a metamethod or a test/debug hook and is not looked up; a single underscore is an ordinary field.
+  dwrite("SPECS/dunder_spec.lua", {
+    "local mod = require('t.mod')",
+    "return function()",
+    "  return mod.__debug_draw",
+    "end",
+  })
+  dwrite("SPECS/underscore_spec.lua", {
+    "local mod = require('t.mod')",
+    "return function()",
+    "  return mod._gone_private",
+    "end",
+  })
   dwrite("SPECS/computed_spec.lua", {
     "local gen = require('t.gen')",
     "return function()",
@@ -283,7 +296,17 @@ return function(H)
     "test-references-missing: a table filled under computed keys has no enumerable surface"
   )
 
-  eq(#mine, 1, "test-references-missing: exactly one finding across the whole fixture")
+  eq(
+    in_file("dunder_spec.lua"),
+    nil,
+    "test-references-missing: a field starting with `__` is not looked up"
+  )
+  ok(
+    in_file("underscore_spec.lua") ~= nil,
+    "test-references-missing: a field with one leading underscore is still looked up"
+  )
+
+  eq(#mine, 2, "test-references-missing: exactly two findings across the whole fixture")
 
   local dead = {}
   for _, f in ipairs(findings) do

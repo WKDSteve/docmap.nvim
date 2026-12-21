@@ -1000,11 +1000,13 @@ local function check_one_test_file(findings, root, path, idx, surface_of)
   for _, m in ipairs(members) do
     local module = module_of[m.alias]
     -- A field the spec sets itself (a seam, a stub) or only asserts to be absent (`eq(mod.removed, nil)`) names
-    -- nothing that has to exist.
+    -- nothing that has to exist. A name starting with `__` is a metamethod or a test/debug hook, often set from
+    -- another module (`term.__debug_draw`), and is not looked up.
     if
       module
       and bound[m.alias] == 1
       and not m.negative
+      and m.field:sub(1, 2) ~= "__"
       and not facts.assigned[m.alias .. "." .. m.field]
     then
       local surface = surface_of(module)
