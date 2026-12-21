@@ -522,13 +522,15 @@ function M.build_index(ir)
   return idx
 end
 
----Add a module's re-exports to its members.
+---Add a module's re-exports and the functions it declares on the returned table to its members.
 ---
 ---`M.fences = require("x.api.fences")` and `M.to_utf8 = require("x.enc").to_utf8`
 ---make `fences` and `to_utf8` members of the module, but `symbols.lua` drops a
 ---require binding (`deps` owns it) and `functions.lua` sees no declaration, so
----neither index holds them. Only unindented lines count (module scope), and
----only assignments to the table the file returns.
+---neither index holds them. The same holds for `function host.keep(...)` where
+---`host` is not a literal table (a factory's result): `functions.lua` reads only
+---the exported literal table. Only unindented lines count (module scope), and
+---only declarations on the table the file returns.
 ---@param idx Docmap.Docs.Index
 ---@param module string
 ---@param lines string[] The module's source, one entry per line.
@@ -551,8 +553,31 @@ function M.index_reexports(idx, module, lines)
   end
   for _, line in ipairs(lines) do
     local owner, name, rhs = line:match("^([%a_][%w_]*)%.([%a_][%w_]*)%s*=%s*(.*)$")
-    if owner == exported and rhs:match("^require%s*[%(\"']") then
+    if owner == exported and (rhs:match("^require%s*[%(\"']") or rhs:match("^function%s*%(")) then
       members[name] = true
+    end
+    owner, name = line:match("^function%s+([%a_][%w_]*)[.:]([%a_][%w_]*)%s*%(")
+    if owner == exported then
+      members[name] = true
+    end
+  end
+end
+
+---Autocmd groups are cited as `<module>.<name>` in documents while the source
+---creates them as `augroup("name")`. Records `prefix.name` for every dotted
+---prefix of the module that creates the group.
+---@param idx Docmap.Docs.Index
+---@param module string
+---@param line string
+local function index_augroups(idx, module, line)
+  if line:match("^%s*%-%-") then
+    return
+  end
+  for _, name in line:gmatch("augroup%s*%(%s*([\"'])([%a_][%w_]*)%1") do
+    local prefix
+    for segment in module:gmatch("[^.]+") do
+      prefix = prefix and (prefix .. "." .. segment) or segment
+      idx.strings[prefix .. "." .. name] = true
     end
   end
 end
@@ -593,6 +618,9 @@ function M.index_fields(idx, ir, root)
       M.index_reexports(idx, module, lines)
     end
     for _, line in ipairs(lines) do
+      if module then
+        index_augroups(idx, module, line)
+      end
       -- `M.CHECK = "language.check"`: a dotted id the code spells as a value.
       -- A `require("x.y")` argument is a module path, not a value: a document
       -- naming it is checked against the modules, so it is left out here.

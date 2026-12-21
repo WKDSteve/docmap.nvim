@@ -29,8 +29,24 @@ return function(H)
     "return M",
   })
 
+  -- A returned table that is no literal, and autocmd groups.
+  write("lua/demo/host.lua", {
+    'local host = require("demo.factory").make({})',
+    "function host.keep(root) end",
+    "host.save = function() end",
+    "function other.stray() end",
+    "return host",
+  })
+  write("lua/demo/bindings.lua", {
+    "local M = {}",
+    'local g = augroup("kitty_enter")',
+    "vim.api.nvim_create_augroup('kitty_leave', {})",
+    '-- augroup("commented_out")',
+    "return M",
+  })
+
   local ir = {
-    order = { "n/demo" },
+    order = { "n/demo", "n/host", "n/bindings" },
     nodes = {
       ["n/demo"] = {
         id = "n/demo",
@@ -38,6 +54,18 @@ return function(H)
         source = "lua/demo/init.lua",
         functions = { { name = "M.json" } },
         symbols = { { name = "M.CHECK", kind = "constant" } },
+      },
+      ["n/host"] = {
+        id = "n/host",
+        module = "demo.host",
+        source = "lua/demo/host.lua",
+        functions = {},
+      },
+      ["n/bindings"] = {
+        id = "n/bindings",
+        module = "demo.bindings",
+        source = "lua/demo/bindings.lua",
+        functions = {},
       },
     },
   }
@@ -74,6 +102,30 @@ return function(H)
     reported("demo.check"),
     nil,
     "docs-false-alarms: a string constant of the source is not a member access"
+  )
+
+  -- Declared on the returned table although it is no literal.
+  eq(reported("demo.host.keep"), nil, "docs-false-alarms: `function host.keep` is a member")
+  eq(reported("demo.host.save"), nil, "docs-false-alarms: `host.save = function` is a member")
+  eq(
+    reported("demo.host.stray"),
+    "demo.host:stray",
+    "docs-false-alarms: a function of another table is not a member"
+  )
+
+  -- An autocmd group name.
+  eq(reported("demo.kitty_enter"), nil, "docs-false-alarms: an augroup name under the plugin")
+  eq(reported("demo.kitty_leave"), nil, "docs-false-alarms: `nvim_create_augroup` too")
+  eq(reported("demo.bindings.kitty_enter"), nil, "docs-false-alarms: and under its module")
+  eq(
+    reported("demo.commented_out"),
+    "demo:commented_out",
+    "docs-false-alarms: a commented-out group names nothing"
+  )
+  eq(
+    reported("demo.host.kitty_enter"),
+    "demo.host:kitty_enter",
+    "docs-false-alarms: a group of another module does not count"
   )
 
   eq(
