@@ -88,8 +88,9 @@ local function headless_lib_source(root)
   end
   local main = main_checkout(root)
   if main then
+    -- A path shape like the other labels: it is put into a translated sentence.
     candidates[#candidates + 1] =
-      { "the sibling of the main checkout", vim.fs.dirname(main) .. "/lib.nvim" }
+      { "<main checkout>/../lib.nvim", vim.fs.dirname(main) .. "/lib.nvim" }
   end
   for _, c in ipairs(candidates) do
     if holds_lib(c[2]) then

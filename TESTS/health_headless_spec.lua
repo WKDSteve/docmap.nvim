@@ -112,7 +112,14 @@ return function(H)
       local f = assert(io.open(root .. "/.git", "w"))
       f:write("gitdir: " .. main .. "/.git/worktrees/x\n")
       f:close()
-      eq(headless_line(root).kind, "ok", "the sibling of the main checkout of a worktree")
+      line = headless_line(root)
+      eq(line.kind, "ok", "the sibling of the main checkout of a worktree")
+      -- a path shape, not words: the label goes into a translated sentence
+      eq(
+        line.message:find("<main checkout>/../lib.nvim", 1, true) ~= nil,
+        true,
+        "…named as a path"
+      )
 
       -- An override that is set decides alone, as in the script.
       root = project("override")
