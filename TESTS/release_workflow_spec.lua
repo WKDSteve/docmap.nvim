@@ -40,15 +40,19 @@ return function(H)
   publish = publish or ""
   local download = publish:find("actions/download-artifact@", 1, true)
   local sums = publish:find("sha256sum -- *", 1, true)
-  local create = publish:find("gh release create standalone-latest release-out/*", 1, true)
+  local create = publish:find("gh release create standalone-latest release-out/SHA256SUMS", 1, true)
   ok(sums ~= nil, "publish computes the sums with sha256sum over every downloaded asset")
   ok(
     download ~= nil and sums ~= nil and create ~= nil and download < sums and sums < create,
     "the sums are computed after the artifacts are downloaded and before the release is created"
   )
+  -- The order of appkit's release-kit: the release starts with the sums, then the files follow; the sums are taken
+  -- out of the directory first, so the glob of the upload does not send them a second time (an error for gh).
+  local removed = publish:find("rm release-out/SHA256SUMS", 1, true)
+  local upload = publish:find("gh release upload standalone-latest release-out/*", 1, true)
   ok(
-    publish:find('mv "$RUNNER_TEMP/SHA256SUMS" release-out/SHA256SUMS', 1, true) ~= nil,
-    "SHA256SUMS lands in release-out, so `release-out/*` uploads it with the assets"
+    create ~= nil and removed ~= nil and upload ~= nil and create < removed and removed < upload,
+    "the release is created with SHA256SUMS first, then the other files are uploaded"
   )
   ok(
     publish:find("sha256sum -c SHA256SUMS", 1, true) ~= nil,
