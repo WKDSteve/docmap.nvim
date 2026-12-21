@@ -266,6 +266,7 @@ return function(H)
     markers = "lua_object",
     parser = "lua_object",
     prune = "lua_object",
+    touch = "lua_object",
     scan_file = "lua_object",
     reset = "lua_object",
     -- Installed by standalone/treesitter.lua onto the node metatable.

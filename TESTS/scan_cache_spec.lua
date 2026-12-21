@@ -186,6 +186,83 @@ return function(H)
     ok(files() <= 2, "cap: the directory is pruned to MAX_ENTRIES, " .. files() .. " left")
     cache_mod.MAX_ENTRIES = own_max
 
+    -- prune by use: an entry a scan read is marked used, so an unread one that looks older goes first
+    do
+      local uv = vim.uv
+      local function cache_entries()
+        local list = {}
+        for _, f in ipairs(vim.fn.glob(cdir .. "/*/*.json", false, true)) do
+          list[#list + 1] = (f:gsub("\\", "/"))
+        end
+        return list
+      end
+      local function age(file, days)
+        local t = os.time() - days * 24 * 60 * 60
+        assert(uv.fs_utime(file, t, t))
+      end
+      local function mtime(file)
+        return uv.fs_stat(file).mtime.sec
+      end
+      local plain = {
+        name = "plain",
+        scan_file = function()
+          return {}, {}, {}, {}, {}, {}, 1, {}
+        end,
+      }
+      local files_of = {}
+      for _, name in ipairs({ "used", "unread" }) do
+        files_of[name] = base .. "/" .. name .. ".lua"
+        H.write(files_of[name], { "return '" .. name .. "'" })
+      end
+
+      vim.fn.delete(cdir, "rf")
+      local first = assert(cache_mod.open({ scan_cache = true, root = root }))
+      first:scan_file(plain, files_of.used)
+      local used_entry = cache_entries()[1]
+      first:scan_file(plain, files_of.unread)
+      local unread_entry
+      for _, f in ipairs(cache_entries()) do
+        if f ~= used_entry then
+          unread_entry = f
+        end
+      end
+      -- the one that gets read is the older of the two
+      age(used_entry, 20)
+      age(unread_entry, 10)
+
+      -- a warm scan stores nothing, and still marks what it read
+      local marking = assert(cache_mod.open({ scan_cache = true, root = root }))
+      marking:scan_file(plain, files_of.used)
+      eq(marking.stored, 0, "used: the scan was warm")
+      marking:prune()
+      ok(os.time() - mtime(used_entry) < 3600, "used: a read entry gets a fresh mtime")
+      ok(os.time() - mtime(unread_entry) > 3600, "used: an unread one keeps its age")
+
+      -- at most once a day per project: the same project does not touch again right away
+      age(used_entry, 20)
+      local repeated = assert(cache_mod.open({ scan_cache = true, root = root }))
+      repeated:scan_file(plain, files_of.used)
+      repeated:prune()
+      ok(os.time() - mtime(used_entry) > 3600, "used: not marked twice within the interval")
+
+      -- with the stamp aged out it is marked again, and the eviction takes the unread entry
+      for _, stamp in ipairs(vim.fn.glob(cdir .. "/used-*", false, true)) do
+        age(stamp, 2)
+      end
+      age(used_entry, 20)
+      cache_mod.MAX_ENTRIES = 2
+      local third = base .. "/third.lua"
+      H.write(third, { "return 3" })
+      local next_scan = assert(cache_mod.open({ scan_cache = true, root = root }))
+      next_scan:scan_file(plain, files_of.used)
+      next_scan:scan_file(plain, third)
+      next_scan:prune()
+      cache_mod.MAX_ENTRIES = own_max
+      ok(uv.fs_stat(used_entry) ~= nil, "used: the read entry is kept")
+      eq(uv.fs_stat(unread_entry), nil, "used: the unread one is pruned first")
+      vim.fn.delete(cdir, "rf")
+    end
+
     -- off: no env and no option, or the env says so, and nothing is written
     vim.fn.delete(cdir, "rf")
     vim.env.DOCMAP_SCAN_CACHE = nil

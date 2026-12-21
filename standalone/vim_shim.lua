@@ -50,7 +50,7 @@
 ---   vim.fn.sha256, vim.tbl_keys, vim.tbl_count, vim.list_slice, vim.deep_equal, vim.wait (a busy wait),
 ---   vim.notify (stderr; `lib.nvim.notify.popup` is preloaded to the same), vim.in_fast_event, vim.version (`none`),
 ---   the stat field `mode`, and vim.uv.{fs_open ("w", "wx"), fs_write, fs_fsync (a flush), fs_unlink, fs_rename,
----   os_getpid, os_uname}. What is weaker than libuv is said at each: `wx` is not exclusive against a racing
+---   fs_utime, os_getpid, os_uname}. What is weaker than libuv is said at each: `wx` is not exclusive against a racing
 ---   process, `fs_fsync` does not reach the disk, `fs_rename` over a file is not atomic on Windows, `os_getpid` is a
 ---   per-process number but not the pid off Linux. `docs/hosting.md` ("rules/accept and rules/waive") states what that
 ---   means for the two routes.
@@ -2443,6 +2443,20 @@ function uv.fs_unlink(path)
   local ok, err = os.remove(path)
   if not ok then
     return nil, "EPERM: " .. tostring(err), "EPERM"
+  end
+  return true
+end
+
+---Set the access and modification time of `path` (seconds since the epoch), as libuv does.
+---@param path string
+---@param atime number
+---@param mtime number
+---@return boolean|nil ok
+---@return string|nil err
+function uv.fs_utime(path, atime, mtime)
+  local ok, err = lfs.touch(path, atime, mtime)
+  if not ok then
+    return nil, "EPERM: " .. tostring(err)
   end
   return true
 end

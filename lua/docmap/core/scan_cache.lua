@@ -27,8 +27,9 @@
 --- miss. A result is stored only when it survives a JSON round trip unchanged (`vim.deep_equal`), so a warm
 --- read can never differ from the cold one in a way the cold one did not already show.
 ---
---- **Bounded.** After a scan that wrote entries the directory is pruned to `MAX_ENTRIES` files (oldest
---- first).
+--- **Bounded.** After a scan that wrote entries the directory is pruned to `MAX_ENTRIES` files, oldest mtime
+--- first. So that an entry in use does not age out, the entries a scan hit get a fresh mtime at its end, at most
+--- once a day per project (a `used-<project>` stamp file in the directory): one `stat` per scan, not one per hit.
 ---
 --- **Where.** `stdpath("cache")/docmap/scan`, or the directory in `$DOCMAP_SCAN_CACHE`; the values `0`, `off`
 --- and `false` there switch it off. A host without `vim.json`, `vim.fn.sha256` or a cache directory gets no
@@ -44,6 +45,9 @@ M.MAX_ENTRIES = 20000
 
 ---Entries larger than this (bytes of body) are not stored: one huge file must not fill the cache.
 M.MAX_ENTRY_BYTES = 4 * 1024 * 1024
+
+---How long (seconds) the entries of one project count as marked used before a scan marks them again.
+M.TOUCH_INTERVAL = 24 * 60 * 60
 
 local uv = vim.uv or vim.loop
 
@@ -205,6 +209,8 @@ end
 ---@field dir string
 ---@field engine string
 ---@field config string
+---@field root string The scanned project, what the `used-` stamp is named after.
+---@field used table<string, true> Entry files this scan read.
 ---@field stored integer Entries written by this scan.
 ---@field hits integer
 ---@field misses integer
@@ -303,6 +309,7 @@ function Cache:read(key)
     pcall(uv.fs_unlink, file)
     return nil
   end
+  self.used[file] = true
   return data
 end
 
@@ -427,8 +434,31 @@ function Cache:markers(backend, path)
   return out
 end
 
----Delete the oldest entries beyond `MAX_ENTRIES`.
+---Give the entries this scan read a fresh mtime, so `prune()` sees them as used; skipped while the project's
+---stamp is younger than `TOUCH_INTERVAL`.
+function Cache:touch()
+  if next(self.used) == nil then
+    return
+  end
+  local stamp = ("%s/used-%s"):format(self.dir, sha(self.root):sub(1, 16))
+  local now = os.time()
+  local st = uv.fs_stat(stamp)
+  if st and now - st.mtime.sec < M.TOUCH_INTERVAL then
+    return
+  end
+  for file in pairs(self.used) do
+    pcall(uv.fs_utime, file, now, now)
+  end
+  local fd = io.open(stamp, "wb")
+  if fd then
+    fd:close()
+    pcall(uv.fs_utime, stamp, now, now)
+  end
+end
+
+---Mark what was read as used, then delete the oldest entries beyond `MAX_ENTRIES`.
 function Cache:prune()
+  self:touch()
   if self.stored == 0 then
     return
   end
@@ -488,6 +518,8 @@ function M.open(opts)
     dir = dir,
     engine = engine,
     config = config_fingerprint(),
+    root = tostring(opts.root or ""),
+    used = {},
     stored = 0,
     hits = 0,
     misses = 0,
