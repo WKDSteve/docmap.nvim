@@ -45,6 +45,60 @@ local function h_info(msg, advice)
   h_info_raw(msg)
 end
 
+---The checkout `root` is a git worktree of, read from its `.git` file (`gitdir: <main>/.git/worktrees/<name>`);
+---nil when it is none. A network path is not followed: statting it would make the editor contact that host.
+---@param root string
+---@return string?
+local function main_checkout(root)
+  local text = require("docmap.core.safe_fs").read(root, root .. "/.git")
+  local gitdir = text and text:match("^gitdir:%s*([^\r\n]+)")
+  if not gitdir then
+    return nil
+  end
+  gitdir = gitdir:gsub("\\", "/")
+  if gitdir:sub(1, 2) == "//" then
+    return nil
+  end
+  return gitdir:match("^(.+)/%.git/worktrees/[^/]+/?$")
+end
+
+---Where `scripts/test.sh` finds lib.nvim, in its order (the comment at the top of that script): `$LIB_NVIM_DIR`
+---decides alone when set; else `.deps/`, the sibling, the lazy.nvim directory, `$REPOS_DIR`, and, in a git
+---worktree, the sibling of the main checkout.
+---@param root string
+---@return string? source The place that holds it, or nil.
+local function headless_lib_source(root)
+  local function holds_lib(dir)
+    return vim.fn.isdirectory(dir .. "/lua/lib/nvim") == 1
+  end
+
+  local override = vim.env.LIB_NVIM_DIR
+  if override and override ~= "" then
+    return holds_lib(override) and "$LIB_NVIM_DIR" or nil
+  end
+
+  local candidates = {
+    { ".deps/lib.nvim", root .. "/.deps/lib.nvim" },
+    { "../lib.nvim", vim.fs.dirname(root) .. "/lib.nvim" },
+    { "stdpath('data')/lazy/lib.nvim", vim.fn.stdpath("data") .. "/lazy/lib.nvim" },
+  }
+  local repos = vim.env.REPOS_DIR
+  if repos and repos ~= "" then
+    candidates[#candidates + 1] = { "$REPOS_DIR/lib.nvim", repos .. "/lib.nvim" }
+  end
+  local main = main_checkout(root)
+  if main then
+    candidates[#candidates + 1] =
+      { "the sibling of the main checkout", vim.fs.dirname(main) .. "/lib.nvim" }
+  end
+  for _, c in ipairs(candidates) do
+    if holds_lib(c[2]) then
+      return c[1]
+    end
+  end
+  return nil
+end
+
 ---The advice under a report line: one catalog text, one list entry per line of it.
 ---
 ---One text rather than a key per line: the lines are one paragraph broken to fit the report, and a translation
@@ -531,24 +585,12 @@ function M.check()
   -- The dependency section asks "does lib.nvim load right now", which a
   -- plugin-manager install satisfies. `scripts/test.sh` and `scripts/ci.sh` do
   -- not run inside that editor — they are `nvim --headless -u NONE`, with no
-  -- plugin manager and an empty rtp — so they resolve lib.nvim through
-  -- LIB_NVIM_DIR, `.deps/lib.nvim`, or a sibling checkout. A contributor can
-  -- pass everything above and still have `scripts/ci.sh tests` fail on its
-  -- first line.
-  local lib_candidates = {
-    { label = "$LIB_NVIM_DIR", path = vim.env.LIB_NVIM_DIR },
-    { label = ".deps/lib.nvim", path = cfg.root .. "/.deps/lib.nvim" },
-    { label = "../lib.nvim", path = vim.fs.dirname(cfg.root) .. "/lib.nvim" },
-  }
-  local found_lib
-  for _, c in ipairs(lib_candidates) do
-    if c.path and vim.fn.isdirectory(c.path) == 1 then
-      found_lib = c
-      break
-    end
-  end
-  if found_lib then
-    h_ok(i18n.t("health.headless.ok", { source = found_lib.label }))
+  -- plugin manager and an empty rtp — so they resolve lib.nvim from the places
+  -- `headless_lib_source` mirrors. A contributor can pass everything above and
+  -- still have `scripts/ci.sh tests` fail on its first line.
+  local lib_source = headless_lib_source(cfg.root)
+  if lib_source then
+    h_ok(i18n.t("health.headless.ok", { source = lib_source }))
   else
     h_info(i18n.t("health.headless.missing"), advice("health.headless.missing.advice"))
   end

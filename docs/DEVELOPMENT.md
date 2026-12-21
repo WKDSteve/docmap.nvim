@@ -175,14 +175,13 @@ configured by [`.testing.lua`](../.testing.lua); dependencies (lib.nvim, ui.nvim
 runtime-analysis.nvim) are found the same way, and a missing one is a loud
 failure. `scripts/ci.sh tests` runs the same runner.
 
-**One hundred and twenty-four specs**, every one driven by the tiny shared harness in
+Every spec is driven by the tiny shared harness in
 [`TESTS/harness.lua`](../TESTS/harness.lua) (`eq`, `ok`, `tmpfile`,
 `read_lines` — no framework). testing.nvim discovers them by their `_spec.lua`
 suffix and runs them in discovery order (sorted by path). The order does not
 matter for correctness
 (`check_policy_spec.lua`, which used to depend on what an earlier spec left in
-the working directory, has its own empty root since 00435d7); it keeps the
-fast-failing specs first. A spec on disk but not listed runs last, with a note. A handful are worth knowing by
+the working directory, has its own empty root since 00435d7). A handful are worth knowing by
 name before touching what they cover:
 
 | Spec | Covers |

@@ -541,7 +541,7 @@
     "health.git.missing.advice": ":DocMap diff, :DocMap impact, :DocMap serve and :DocBrowse history need it.\nEverything else — generate, check, open, graph, dot, why — does not.",
     "health.git.ok": "git — :DocMap diff/impact, :DocMap serve and :DocBrowse history",
     "health.headless.missing": "headless runs would not find lib.nvim",
-    "health.headless.missing.advice": "Only affects scripts/test.sh and scripts/ci.sh, not the plugin itself —\nthose run with -u NONE and have no plugin manager to supply it.\nFix with any one of: LIB_NVIM_DIR=<path>, a clone at .deps/lib.nvim,\nor a checkout beside this repository.",
+    "health.headless.missing.advice": "Only affects scripts/test.sh and scripts/ci.sh, not the plugin itself —\nthose run with -u NONE and have no plugin manager to supply it.\nFix with any one of: LIB_NVIM_DIR=<path>, a clone at .deps/lib.nvim, a checkout\nbeside this repository, a lazy.nvim install or $REPOS_DIR/lib.nvim.",
     "health.headless.ok": "headless runs resolve lib.nvim via {source}",
     "health.keymaps.none-global": "keymaps: none global — every binding is buffer-local to a :DocBrowse scratch buffer",
     "health.language.disabled": "{language} — files present, but this backend is not enabled",
