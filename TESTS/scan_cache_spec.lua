@@ -189,13 +189,6 @@ return function(H)
     -- prune by use: an entry a scan read is marked used, so an unread one that looks older goes first
     do
       local uv = vim.uv
-      local function cache_entries()
-        local list = {}
-        for _, f in ipairs(vim.fn.glob(cdir .. "/*/*.json", false, true)) do
-          list[#list + 1] = (f:gsub("\\", "/"))
-        end
-        return list
-      end
       local function age(file, days)
         local t = os.time() - days * 24 * 60 * 60
         assert(uv.fs_utime(file, t, t))
@@ -218,10 +211,10 @@ return function(H)
       vim.fn.delete(cdir, "rf")
       local first = assert(cache_mod.open({ scan_cache = true, root = root }))
       first:scan_file(plain, files_of.used)
-      local used_entry = cache_entries()[1]
+      local used_entry = entries()[1]
       first:scan_file(plain, files_of.unread)
       local unread_entry
-      for _, f in ipairs(cache_entries()) do
+      for _, f in ipairs(entries()) do
         if f ~= used_entry then
           unread_entry = f
         end
@@ -246,8 +239,10 @@ return function(H)
       ok(os.time() - mtime(used_entry) > 3600, "used: not marked twice within the interval")
 
       -- with the stamp aged out it is marked again, and the eviction takes the unread entry
-      for _, stamp in ipairs(vim.fn.glob(cdir .. "/used-*", false, true)) do
-        age(stamp, 2)
+      for _, name in ipairs(vim.fn.readdir(cdir)) do
+        if name:match("^used%-") then
+          age(cdir .. "/" .. name, 2)
+        end
       end
       age(used_entry, 20)
       cache_mod.MAX_ENTRIES = 2
