@@ -205,7 +205,8 @@ Anything but a plain drive path — `\\host\share`, `\\?\UNC\…`,
 a link to a share cannot make the machine contact that host. The standalone
 build recognises a link by asking `cmd.exe` (`dir /a:l` for every directory the
 walk enters) because `lfs.symlinkattributes` is `lfs.attributes` there. The
-directories below one are listed ahead in batches: one `cmd.exe` enters many of
+directories below one that is walked are listed ahead in batches (a question
+about a single entry lists its folder only): one `cmd.exe` enters many of
 them by relative path (`pushd`), prints where it stands, lists it and prints a
 mark that carries a per-run random value. A listing counts only when the printed
 location is the expected one and its mark arrived, so a link target that prints

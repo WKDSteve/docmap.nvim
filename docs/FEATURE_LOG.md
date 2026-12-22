@@ -3629,6 +3629,19 @@ each, 2046 processes and 33.4 s before, 51 processes and 7.9 s after; a lib.nvim
 checkout (2598 directories), 41.3 s before, 11.7 s after. What remains is
 `cmd.exe`'s own cost of changing directory, about 3.5 ms per directory.
 
+**Only a walk lists ahead (2026-12-22).** Having listed a directory was taken
+for walking it, and `uv.fs_realpath` lists every ancestor of a path. The next
+`lstat` below such an ancestor (`rules.nvim` asks it of `<vault>/.rules.json`)
+then listed up to 1024 directories beside the vault, in folders that had
+nothing to do with the project: every `rules/*` route took 4 to 10 s with
+`$RULES_VAULT` set and 0.4 s without. The shim now remembers which directories
+a caller iterated; `lstat`, `readlink` and `realpath` list the one folder they
+ask about, and a walk never sweeps the folders beside its root. The verdict on
+an entry is unchanged. Measured on one machine, a small project with the vault
+set: `rules/attach` 4.2 to 4.9 s before, 0.8 to 0.9 s after; `rules/catalog` 5.2 to
+10.2 s before, 1.5 to 1.9 s after; `rules/run` of two families over lib.nvim
+28 s before, 9 s after, the same answer byte for byte.
+
 - **Modules:** `standalone/win_links.lua` (`batchable`, `batch_command`,
   `parse_batch`), `standalone/vim_shim.lua` (`run_in`, `prefetch_below`)
 - **Tests:** `win_links` (the batch parse: forged marks, wrong location,

@@ -705,6 +705,57 @@ return function(H)
     return world
   end
 
+  -- A question about one entry walks nothing. `realpath` has listed the
+  -- ancestors by then, which used to read as "a walk is under way": `lstat` of
+  -- `<vault>/.rules.json` listed up to 1024 directories beside the vault, and
+  -- so did the walk of a project whose parent folder had only been listed.
+  do
+    local function in_world(body)
+      local world = windows_world()
+      local shim = load_shim(world.lfs, true)
+      local real_popen = io.popen
+      io.popen = world.popen
+      local ran, err = pcall(body, world, shim)
+      io.popen = real_popen
+      if not ran then
+        error(err, 0)
+      end
+    end
+
+    in_world(function(world, shim)
+      shim.uv.fs_realpath("C:/tree/src")
+      local st = shim.uv.fs_lstat("C:/tree/docs/guide")
+      eq(st and st.type, "directory", "lstat: beside a listed folder, the type")
+      eq(shim.uv.fs_lstat("C:/tree/src/jx").type, "link", "lstat: ...and a link is one")
+      eq(select(3, shim.uv.fs_readlink("C:/tree/docs/guide")), "EINVAL", "readlink: no link")
+      eq(#world.batches, 0, "lstat, readlink: list nothing ahead")
+      eq(#world.commands, 4, "lstat, readlink: `C:/`, the parent and the two folders asked about")
+
+      for _ in shim.fs.dir("C:/tree/src/core") do
+      end
+      ok(#world.batches > 0, "walk: lists ahead below the folder it starts in")
+      for _, run in ipairs(world.batches) do
+        eq(run.cwd, "C:/tree/src/core", "walk: ...and not beside it")
+      end
+    end)
+
+    -- The root's own listing came from an `lstat`: the walk still goes by batch.
+    in_world(function(world, shim)
+      shim.uv.fs_lstat("C:/tree/top.lua")
+      eq(#world.commands, 1, "walk after lstat: the root is listed")
+      local function walk(dir)
+        for name, ty in shim.fs.dir(dir) do
+          if ty == "directory" then
+            walk(dir .. "/" .. name)
+          end
+        end
+      end
+      walk("C:/tree")
+      eq(#world.commands, 3, "walk after lstat: only what no batch can answer is listed on its own")
+      eq(#world.batches, 4, "walk after lstat: ...the rest in the batches of a walk")
+    end)
+  end
+
   -- `uv.fs_realpath` asks about one entry per ancestor and walks nothing below
   -- them: listing ahead there cost over 60 s under `C:/Program Files (x86)` on a
   -- GitHub Windows runner. A walk that comes later still gets its batches.

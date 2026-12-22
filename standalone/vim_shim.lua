@@ -1993,8 +1993,12 @@ local batch_tried = {}
 ---@type table<string, true>
 local swept = {}
 
----Is `uv.fs_realpath` running? See `prefetch_below`.
-local resolving = false
+---Directories a caller has iterated (`vim.fs.dir`, `uv.fs_scandir`), by
+---`census_key`. Only below these is anything listed ahead: having the census
+---of a directory does not say that somebody walks it, a single `uv.fs_lstat`
+---or `uv.fs_realpath` takes one of every ancestor it asks about.
+---@type table<string, true>
+local walked = {}
 
 ---Does `dir` hold anything? An empty directory is never asked about: the
 ---walk finds no entry of it to classify.
@@ -2049,15 +2053,11 @@ end
 ---Done once per directory: a second sweep would only meet what the first
 ---could not list, and would read the whole directory again to find it.
 ---
----Off while `uv.fs_realpath` runs (`resolving`): it asks about one entry per
----ancestor and walks nothing below them, so a sweep of `C:/` or of
----`C:/Program Files (x86)` would be up to `MAX_PREFETCH` directories of work per
----ancestor for nothing (over 60 s on a GitHub Windows runner). A walk that comes
----later still sweeps: skipping sets no `swept` mark.
+---Only ever for a directory that is walked (see `windows_census`).
 ---@param dir string A directory that has been listed.
 ---@param census Standalone.WinLinks.Census Its listing.
 local function prefetch_below(dir, census)
-  if resolving or swept[census_key(dir)] then
+  if swept[census_key(dir)] then
     return
   end
   swept[census_key(dir)] = true
@@ -2102,17 +2102,29 @@ end
 ---
 ---Listed from inside `dir` (see `run_in`). `DIRCMD` is cleared because it
 ---presets `dir`'s switches for the whole machine, and `/b` among them removes
----the very labels this reads. A good listing also lists the directories below
----ahead, in batches (see `prefetch_below`), so the walk that follows finds
----them answered instead of starting a process for each.
+---the very labels this reads. For a caller that iterates `dir` (`walking`), a
+---good listing also lists the directories below ahead, in batches (see
+---`prefetch_below`), so the walk that follows finds them answered instead of
+---starting a process for each.
+---
+---A question about one entry (`uv.fs_lstat`, `uv.fs_readlink`, and
+---`uv.fs_realpath`, which asks one per ancestor) lists `dir` and nothing else.
+---Listing ahead there is up to `MAX_PREFETCH` directories of work for nothing,
+---in folders the caller never named: `lstat` of `<vault>/.rules.json` listed the
+---neighbours of the vault (5 to 10 s per `rules/*` route), `realpath` below
+---`C:/Program Files (x86)` took over 60 s on a GitHub Windows runner.
 ---
 ---Pessimistic on failure: the caller treats an entry it cannot classify as a
 ---link, which is not followed.
 ---@param dir string
+---@param walking boolean Whether the caller iterates `dir`.
 ---@return Standalone.WinLinks.Census? census
 ---@return string? err
-local function windows_census(dir)
+local function windows_census(dir, walking)
   local key = census_key(dir)
+  if walking then
+    walked[key] = true
+  end
   local cached = win_census[key]
   if cached ~= nil then
     if cached == false then
@@ -2138,12 +2150,18 @@ local function windows_census(dir)
   if not win_links then
     return fail("standalone.win_links is not available")
   end
-  -- Below a directory that has been listed, the directories beside this one
+  -- Below a directory that is being walked, the directories beside this one
   -- are likely to be asked about next: list them all in one batch (and what
   -- lies below them) rather than this one alone. This is what keeps a walk
-  -- cheap once a batch run has stopped at `MAX_PREFETCH`.
+  -- cheap once a batch run has stopped at `MAX_PREFETCH`. A parent that was
+  -- only listed says nothing of the kind: the root of a walk lies beside
+  -- folders nobody asked about.
   local parent = split_parent(dir)
-  local parent_census = census_key(parent) ~= key and cached_census(parent)
+  local parent_key = census_key(parent)
+  local parent_census = walking
+    and parent_key ~= key
+    and walked[parent_key]
+    and cached_census(parent)
   if parent_census then
     prefetch_below(parent, parent_census)
     if win_census[key] then
@@ -2163,7 +2181,9 @@ local function windows_census(dir)
     return fail("its entries cannot be listed")
   end
   win_census[key] = census
-  prefetch_below(dir, census)
+  if walking then
+    prefetch_below(dir, census)
+  end
   return census
 end
 
@@ -2179,7 +2199,7 @@ local entry_mode = (not IS_WINDOWS and lfs.symlinkattributes) or lfs.attributes
 ---@return string?
 local function entry_type(dir, name)
   if IS_WINDOWS then
-    local census = windows_census(dir)
+    local census = windows_census(dir, true)
     if not census or win_links.find(census, name) then
       return "link"
     end
@@ -2621,7 +2641,7 @@ function uv.fs_lstat(path)
     if not cached_census(dir) and lfs.attributes(dir, "mode") ~= "directory" then
       return nil, missing, "ENOENT"
     end
-    local census, err = windows_census(dir)
+    local census, err = windows_census(dir, false)
     if not census then
       return nil, "EIO: cannot tell whether " .. path .. " is a link: " .. tostring(err), "EIO"
     end
@@ -2654,7 +2674,7 @@ function uv.fs_readlink(path)
   local not_a_link = "EINVAL: invalid argument: " .. path
   if IS_WINDOWS then
     local dir, name = split_parent(path)
-    local census, err = windows_census(dir)
+    local census, err = windows_census(dir, false)
     if not census then
       return nil, "EIO: cannot read " .. path .. ": " .. tostring(err), "EIO"
     end
@@ -2742,7 +2762,7 @@ end
 ---@return string|nil resolved
 ---@return string|nil err
 ---@return string|nil code
-local function realpath(path)
+function uv.fs_realpath(path)
   if type(path) ~= "string" or path == "" then
     return nil, "ENOENT: no such file or directory: " .. tostring(path), "ENOENT"
   end
@@ -2833,22 +2853,6 @@ local function realpath(path)
     resolved = resolved:gsub("/", "\\")
   end
   return resolved
-end
-
----`realpath`, without listing ahead (see `prefetch_below`).
----@param path string
----@return string|nil resolved
----@return string|nil err
----@return string|nil code
-function uv.fs_realpath(path)
-  local outer = resolving
-  resolving = true
-  local ran, resolved, err, code = pcall(realpath, path)
-  resolving = outer
-  if not ran then
-    error(resolved, 0)
-  end
-  return resolved, err, code
 end
 
 ---@param path string
