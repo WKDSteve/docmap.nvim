@@ -134,12 +134,48 @@ local function host_trust(engine, trust)
   return engine.settings.trust_check({ entries = entries })
 end
 
+---Add the stand-in rules of the checklist items `ids` names (`core/checklist_agent.lua`) to `loaded.rules`. An item that
+---cannot be asked about is a rule too, listed in `loaded.refused` with the reason: it is named as not sent, never
+---dropped, and never planned (without a scope of its own it would fall back to one of the project's `agent.scopes`).
+---@param loaded table
+---@param opts table
+---@param ids table<string, true>
+local function add_checklist(loaded, opts, ids)
+  local items = require("docmap.core.checklist_agent")
+  local ledger = require("docmap.core.checklist").resolve(loaded.root, opts.checklist_dir)
+  if not ledger then
+    return
+  end
+  for _, entry in ipairs(items.items(ledger)) do
+    if ids[entry.id] then
+      local rule, why = items.rule(entry, M.one_path)
+      if not rule then
+        rule = { id = entry.id, severity = "info", title = entry.item.text, text = "" }
+        loaded.refused[entry.id] = why
+      end
+      loaded.rules[#loaded.rules + 1] = rule
+    end
+  end
+end
+
 ---The settings and the rules of the project, or the reason there are none to show.
+---
+---`ids` are the ids a caller names. The checklist items among them (`CHECKLIST-<hash>`) join the rules as stand-ins;
+---they need no ruleset, so a project without one can still ask about its checklist. They need the settings all the
+---same: `agent.deny` is there, and a `.rules.json` that cannot be used stays a refusal.
 ---@param engine table
 ---@param opts table
----@return table|nil loaded `{ res, rules, errors, root }`
+---@param ids string[]|nil
+---@return table|nil loaded `{ res, rules, errors, root, refused }`
 ---@return string|nil reason
-local function load(engine, opts)
+local function load(engine, opts, ids)
+  local wanted
+  for _, id in ipairs(ids or {}) do
+    if require("docmap.core.checklist_agent").is_id(id) then
+      wanted = wanted or {}
+      wanted[id] = true
+    end
+  end
   -- absolute: the findings are made relative to it, and the checks build their paths from it
   local root = slashed(vim.fn.fnamemodify(opts.root or ".", ":p"))
   local settings = engine.settings
@@ -148,15 +184,19 @@ local function load(engine, opts)
   if problem then
     return nil, problem
   end
-  if #res.rulesets == 0 then
+  if #res.rulesets == 0 and not wanted then
     return nil,
       "no ruleset is configured: name one in the project's .rules.json (rulesets), or set a vault"
   end
   local rules, errors = engine.loader.load(res.rulesets)
-  if #rules == 0 and #errors > 0 then
+  if #rules == 0 and #errors > 0 and not wanted then
     return nil, table.concat(errors, "\n")
   end
-  return { res = res, rules = rules, errors = errors, root = root }, nil
+  local loaded = { res = res, rules = rules, errors = errors, root = root, refused = {} }
+  if wanted then
+    add_checklist(loaded, opts, wanted)
+  end
+  return loaded, nil
 end
 
 ---@param engine table
@@ -510,6 +550,27 @@ local function agent_config(loaded)
   return loaded.res.agent or {}
 end
 
+---Plan `rules` with the project's agent config. The stand-ins of checklist items that cannot be asked about
+---(`loaded.refused`) do not reach the planner and come back as skipped.
+---@param agent table
+---@param loaded table
+---@param rules table[]
+---@return table planned `Rules.Agent.Plan`
+local function plan_rules(agent, loaded, rules)
+  local asked, refused = {}, {}
+  for _, rule in ipairs(rules) do
+    local why = loaded.refused[rule.id]
+    if why then
+      refused[#refused + 1] = { rule = rule, status = "manual", reason = why }
+    else
+      asked[#asked + 1] = rule
+    end
+  end
+  local planned = agent.plan.plan(asked, loaded.root, { agent = agent_config(loaded) })
+  vim.list_extend(planned.skipped, refused)
+  return planned
+end
+
 ---`/api/rules/plan`, `param` the selection (`M.parse_selection`) -- what an agent run over the selected rules would
 ---send, and what it would not, without sending anything.
 ---
@@ -535,7 +596,7 @@ local function plan(opts, param)
   if not selection then
     return { available = false, reason = refused }
   end
-  local loaded, reason = load(engine, opts)
+  local loaded, reason = load(engine, opts, selection.ids)
   if not loaded then
     return { available = false, reason = reason }
   end
@@ -564,7 +625,7 @@ local function plan(opts, param)
   end)
 
   local cfg = agent_config(loaded)
-  local planned = agent.plan.plan(manual, loaded.root, { agent = cfg })
+  local planned = plan_rules(agent, loaded, manual)
 
   local skipped = {}
   for _, entry in ipairs(planned.skipped) do
@@ -710,7 +771,7 @@ local function validate(opts, param)
   if not text then
     return { available = false, reason = refused }
   end
-  local loaded, reason = load(engine, opts)
+  local loaded, reason = load(engine, opts, { id })
   if not loaded then
     return { available = false, reason = reason }
   end
@@ -736,7 +797,7 @@ local function validate(opts, param)
     }
   end
 
-  local planned = agent.plan.plan({ rule }, loaded.root, { agent = agent_config(loaded) })
+  local planned = plan_rules(agent, loaded, { rule })
   local result, sent
   if planned.skipped[1] then
     sent = {}
@@ -779,11 +840,12 @@ end
 ---The longest path `rules/attach` takes, in bytes.
 M.MAX_ATTACH_PATH = 1024
 
----The path `rules/attach` was given, made relative and "/"-separated, or the reason it is not one file of the project.
+---A path a host or a checklist names (`rules/attach`, an `@ref`), made relative and "/"-separated, or the reason it is
+---not one file of the project.
 ---@param param string|nil
 ---@return string|nil path
 ---@return string|nil reason
-local function attach_path(param)
+function M.one_path(param)
   local raw = tostring(param or ""):gsub("\\", "/"):match("^%s*(.-)%s*$")
   if raw == "" then
     return nil, "name one file relative to the project (--select=<path>)"
@@ -835,7 +897,7 @@ local function attach(opts, param)
   if not agent then
     return { available = false, reason = M.NO_AGENT }
   end
-  local path, refused = attach_path(param)
+  local path, refused = M.one_path(param)
   if not path then
     return { available = false, reason = refused }
   end
@@ -904,6 +966,7 @@ M.WRITE_FLAGS = {
   proposal = "rules_proposal_file",
   by = "rules_by",
   note = "rules_note",
+  model = "rules_model",
   reason = "rules_reason",
   expires = "rules_expires",
   paths = "rules_paths",
@@ -916,6 +979,7 @@ M.WRITE_FLAGS = {
 M.INPUT_KEYS = {
   by = "rules_by",
   note = "rules_note",
+  model = "rules_model",
   reason = "rules_reason",
   expires = "rules_expires",
   paths = "rules_paths",
@@ -1061,14 +1125,14 @@ local function with_input(opts)
   text = require("lib.lua.strings.core").strip_bom(text)
   local ok, decoded = pcall(vim.json.decode, text, { luanil = { object = true, array = true } })
   if not ok or type(decoded) ~= "table" or (next(decoded) ~= nil and vim.islist(decoded)) then
-    return nil, "the input file is not a JSON object (by, note, reason, expires, paths)"
+    return nil, "the input file is not a JSON object (by, note, model, reason, expires, paths)"
   end
   local out = vim.deepcopy(opts)
   for key, value in pairs(decoded) do
     local field = M.INPUT_KEYS[key]
     if not field then
       return nil,
-        ("unknown key %q in the input file (keys: by, expires, note, paths, reason)"):format(
+        ("unknown key %q in the input file (keys: by, expires, model, note, paths, reason)"):format(
           tostring(key)
         )
     end
@@ -1100,8 +1164,10 @@ end
 ---link) is never overwritten, a change of the file between read and write stops it. What this route adds is what a
 ---host must not decide: the files the request carried (`sent`) are planned again here and replace whatever the
 ---proposal says, the rule must be the one named and one an agent answers (no check), and the person (`by`) comes from
----the host, never from the proposal. The date is today's: a host does not date a verdict.
----@param opts table A resolved `Docmap.Opts`; `rules_proposal[_file]`, `rules_by`, `rules_note`, `rules_input_file`.
+---the host, never from the proposal. The date is today's: a host does not date a verdict. The model that proposed
+---(`rules_model`, optional) is the host's to say as well, and is kept as the origin of the verdict (`from_proposal.model`).
+---@param opts table A resolved `Docmap.Opts`; `rules_proposal[_file]`, `rules_by`, `rules_note`, `rules_model`,
+---`rules_input_file`.
 ---@param param string|nil
 ---@return table
 local function accept(opts, param)
@@ -1137,6 +1203,10 @@ local function accept(opts, param)
   if bad_note then
     return { available = false, reason = bad_note }
   end
+  local model, bad_model = given_text(opts.rules_model, "model", false)
+  if bad_model then
+    return { available = false, reason = bad_model }
+  end
   local proposal, refused = proposal_of(opts)
   if not proposal then
     return { available = false, reason = refused }
@@ -1147,7 +1217,7 @@ local function accept(opts, param)
       reason = ("the proposal is about %s, not %s"):format(tostring(proposal.rule_id), id),
     }
   end
-  local loaded, reason = load(engine, opts)
+  local loaded, reason = load(engine, opts, { id })
   if not loaded then
     return { available = false, reason = reason }
   end
@@ -1165,7 +1235,7 @@ local function accept(opts, param)
   end
 
   -- What the request of this rule carried, planned again: the evidence is held against this list, not the host's.
-  local planned = agent.plan.plan({ rule }, loaded.root, { agent = agent_config(loaded) })
+  local planned = plan_rules(agent, loaded, { rule })
   if planned.skipped[1] then
     return {
       available = false,
@@ -1182,7 +1252,8 @@ local function accept(opts, param)
   local candidate = vim.deepcopy(proposal)
   candidate.sent = req.sent
 
-  local ok, err = writer.verdicts.accept(loaded.root, candidate, { by = by, note = note })
+  local ok, err =
+    writer.verdicts.accept(loaded.root, candidate, { by = by, note = note, model = model })
   if not ok then
     return { available = false, reason = err }
   end
@@ -1413,6 +1484,7 @@ local function judged(opts)
         verdict = e.verdict,
         date = e.date,
         by = e.by,
+        model = e.from_proposal and e.from_proposal.model or nil,
         note = e.note,
         commit = e.commit,
         evidence = #(e.evidence or {}),

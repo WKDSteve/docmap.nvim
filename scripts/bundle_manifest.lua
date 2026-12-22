@@ -179,6 +179,7 @@ for _, route in ipairs({
   "loaded",
   "loaded/snapshots",
   "checklist",
+  "checklist/items",
   "commits",
 }) do
   probe(root, { "--api=" .. route, "--out-dir=.deps/bundle-manifest-probe" })

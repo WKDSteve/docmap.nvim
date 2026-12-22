@@ -31,6 +31,7 @@ return function(H)
     "loaded",
     "loaded/snapshots",
     "checklist",
+    "checklist/items",
     "commits",
   }) do
     ok(type(api.routes[name]) == "function", "api: route " .. name .. " exists")

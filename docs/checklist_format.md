@@ -131,6 +131,13 @@ reading either: a blank Telemetry panel means "ask a server", a Checklist
 panel without verdicts means "the ledger is right here, the git part is
 not".
 
+## A model may propose, a person verifies
+
+A host can ask a model about an item whose file has moved: the item becomes one question over the file it cites, sent
+through the same deny list and size limit as a rule ([hosting.md](hosting.md#checklistitems-and-a-checklist-item-as-the-selection)).
+The answer is a proposal. Accepted by a person it is kept in `.rules-verdicts.json` with the model and the day, next to
+the ledger and never in it: `@verified` is only ever written by hand, and a stale item stays stale until it is.
+
 This repository keeps its own ledger in
 [`docs/CHECKLIST/architecture.md`](CHECKLIST/architecture.md) — eight facts (restored 2026-08-17; had been deleted from the tree without this link being updated)
 about layering, coexistence with other tooling, and the protocol surfaces,

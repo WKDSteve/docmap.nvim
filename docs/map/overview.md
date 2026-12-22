@@ -3,7 +3,7 @@
 > **Generated** by `docmap`. Do not edit by hand — run `:DocMap`
 > (or `nvim --headless -l scripts/gen_map.lua`) to regenerate.
 
-**8 modules** · 8 namespaces · 169 helper files
+**8 modules** · 8 namespaces · 170 helper files
 
 The [interactive map](index.html) has filtering, full descriptions and
 source links; this page is the version the code host renders directly.
@@ -65,6 +65,7 @@ flowchart LR
   nlua_docmap_core_check_lua["docmap.core.check"]
   nlua_docmap_core_check_policy_lua["docmap.core.check_policy"]
   nlua_docmap_core_checklist_lua["docmap.core.checklist"]
+  nlua_docmap_core_checklist_agent_lua["docmap.core.checklist_agent"]
   nlua_docmap_core_churn_lua["docmap.core.churn"]
   nlua_docmap_core_cli_lua["docmap.core.cli"]
   nlua_docmap_core_consumers_lua["docmap.core.consumers"]
@@ -162,6 +163,7 @@ flowchart LR
   nlua_docmap_core_annotate_lua --> nlua_docmap_core_safe_fs_lua
   nlua_docmap_core_api_lua --> nlua_docmap_core_artifact_lua
   nlua_docmap_core_api_lua --> nlua_docmap_core_checklist_lua
+  nlua_docmap_core_api_lua --> nlua_docmap_core_checklist_agent_lua
   nlua_docmap_core_api_lua --> nlua_docmap_core_diff_lua
   nlua_docmap_core_api_lua --> nlua_docmap_core_history_lua
   nlua_docmap_core_api_lua --> nlua_docmap_core_i18n
@@ -260,6 +262,8 @@ flowchart LR
   nlua_docmap_core_render --> nlua_docmap_core_tags_lua
   nlua_docmap_core_report_lua --> nlua_docmap_core_findings_lua
   nlua_docmap_core_report_lua --> nlua_docmap_core_i18n
+  nlua_docmap_core_rules_api_lua --> nlua_docmap_core_checklist_lua
+  nlua_docmap_core_rules_api_lua --> nlua_docmap_core_checklist_agent_lua
   nlua_docmap_core_rules_api_lua --> nlua_docmap_core_soft_require_lua
   nlua_docmap_core_rules_join_lua --> nlua_docmap_core_soft_require_lua
   nlua_docmap_core_safe_fs_lua --> nlua_docmap_core_i18n

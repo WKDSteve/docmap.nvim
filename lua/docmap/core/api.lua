@@ -320,6 +320,29 @@ function M.traffic(opts)
   return { available = true, rows = out }
 end
 
+---The commit dates of every path of the project, for `core/checklist.lua`'s pure `status`: from the host's git.
+---@param opts table
+---@return table<string, string[]>|nil dates
+---@return string|nil reason
+local function commit_dates(opts)
+  if not opts.git then
+    return nil, "no git access configured"
+  end
+  local out, err = opts.git(opts, {
+    "log",
+    "--no-merges",
+    "--format=%x1e%cs",
+    "--name-only",
+    "--",
+    ".",
+    (":(exclude)%s"):format(opts.out_dir or "docs/map"),
+  })
+  if not out then
+    return nil, err or "git log failed"
+  end
+  return require("docmap.core.checklist").parse_history(out), nil
+end
+
 ---`/api/checklist` — the staleness verdict for the Analysis → Checklist
 ---panel.
 ---
@@ -342,24 +365,12 @@ function M.checklist(opts)
     return { available = false, reason = "this repository has no checklist" }
   end
 
-  if not opts.git then
-    return { available = false, reason = "no git access configured" }
-  end
-  local out, err = opts.git(opts, {
-    "log",
-    "--no-merges",
-    "--format=%x1e%cs",
-    "--name-only",
-    "--",
-    ".",
-    (":(exclude)%s"):format(opts.out_dir or "docs/map"),
-  })
-  if not out then
-    return { available = false, reason = err or "git log failed" }
+  local dates, err = commit_dates(opts)
+  if not dates then
+    return { available = false, reason = err }
   end
 
-  local checklist = require("docmap.core.checklist")
-  local statuses = checklist.status(ledger, checklist.parse_history(out))
+  local statuses = require("docmap.core.checklist").status(ledger, dates)
 
   -- Keyed by `file:line`, not sent as an array: the page already holds
   -- every item from the baked ledger and only needs the verdict to attach
@@ -376,6 +387,84 @@ function M.checklist(opts)
   end
 
   return { available = true, counts = counts, status = by_key }
+end
+
+---`checklist/items` -- the items of the checklist as an agent run can be asked about them: each with its id
+---(`core/checklist_agent.lua`), its state, and whether a request could carry it. `stale` is the selection a host
+---offers: the ids of the items whose cited file has moved since a person verified them, for `rules/plan`.
+---
+---Unlike `/api/checklist` this reads the Markdown, not the map: `rules/plan` and `rules/accept` read it too, and an id
+---listed here must be one they find. Nothing is sent, nothing is written.
+---
+---An item a person accepted a model's answer about carries it as `answer`: what it said, the day, who accepted it and
+---the model. It never changes `state` or `verified`: a stale item under a model's answer is still a stale item.
+---`answers_unreadable` is the reason when the verdicts file is there and cannot be used.
+---@param opts table Needs `opts.git`.
+---@return table
+function M.checklist_items(opts)
+  local root = (vim.fn.fnamemodify(opts.root or ".", ":p"):gsub("\\", "/"):gsub("/+$", ""))
+  local checklist = require("docmap.core.checklist")
+  local ledger = checklist.resolve(root, opts.checklist_dir)
+  if not ledger then
+    return { available = false, reason = "this repository has no checklist" }
+  end
+  local dates, err = commit_dates(opts)
+  if not dates then
+    return { available = false, reason = err }
+  end
+
+  local agent = require("docmap.core.checklist_agent")
+  local one_path = require("docmap.core.rules_api").one_path
+  local entry_of = {}
+  for _, entry in ipairs(agent.items(ledger)) do
+    entry_of[entry.item] = entry
+  end
+  local answers, unreadable = {}, nil
+  local verdicts = require("docmap.core.soft_require").probe("rules.engine.verdicts")
+  if verdicts and type(verdicts.load) == "function" then
+    answers, unreadable = verdicts.load(root)
+  end
+
+  local items, stale = {}, {}
+  local counts = { stale = 0, unverified = 0, uncited = 0, current = 0 }
+  for _, status in ipairs(checklist.status(ledger, dates)) do
+    local item, entry = status.item, entry_of[status.item]
+    local rule, why = agent.rule(entry, one_path)
+    local answer = answers[entry.id]
+    items[#items + 1] = {
+      id = entry.id,
+      file = item.file,
+      line = item.line,
+      section = entry.section,
+      text = item.text,
+      ref = item.ref,
+      ref_line = item.ref_line,
+      verified = item.verified,
+      state = status.state,
+      commits = status.commits,
+      last_commit = status.last_commit,
+      askable = rule ~= nil,
+      reason = why,
+      answer = answer and {
+        verdict = answer.verdict,
+        date = answer.date,
+        by = answer.by,
+        model = answer.from_proposal and answer.from_proposal.model or nil,
+      } or nil,
+    }
+    counts[status.state] = counts[status.state] + 1
+    if status.state == "stale" and rule then
+      stale[#stale + 1] = entry.id
+    end
+  end
+  return {
+    available = true,
+    source = ledger.source,
+    items = items,
+    stale = stale,
+    counts = counts,
+    answers_unreadable = unreadable,
+  }
 end
 
 ---`/api/commits`, `param` an optional commit count — the list the History
@@ -589,6 +678,8 @@ M.routes = {
   loaded = M.loaded,
   ["loaded/snapshots"] = M.loaded_snapshots,
   checklist = M.checklist,
+  -- the checklist as an agent selection: ids for `rules/plan`, `rules/validate` and `rules/accept`
+  ["checklist/items"] = M.checklist_items,
   traffic = M.traffic,
   commits = M.commits,
   -- `rules.nvim`'s engine for the Rules tab (`core/rules_api.lua`): the catalog of the configured rulesets, and the

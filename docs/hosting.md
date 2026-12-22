@@ -112,6 +112,7 @@ instead of generating anything. Today's routes:
 | `loaded` | The loaded-versus-declared comparison. |
 | `loaded/snapshots` | Which named loaded snapshots exist. |
 | `checklist` | The hand-verified ledger and what has drifted. |
+| `checklist/items` | The items of the ledger as an agent run can be asked about them: id, state, whether a request could carry it, and the model's answer a person accepted. `stale` is the selection to offer. Sends nothing. See below. |
 | `traffic` | What `:RA send` recorded for the project, per endpoint: sends, status counts, median and maximum duration, size and shape of the last answer. Metadata only; read at request time, never in the committed map. |
 | `commits` | Recent commits, for the History tab. |
 | `commit/<sha>` | One commit's diff. Not in `routes` because its name carries the sha. |
@@ -224,6 +225,36 @@ the reading of the file (binary, too large, unreadable) are exactly those of `ru
   carry, not only the files a rule's scope names, and a page that can reach loopback must not be able to ask for
   that. `--capabilities` lists `rules-attach` when the agent functions are part of the build.
 
+### `checklist/items`, and a checklist item as the selection
+
+```bash
+docmap /path/to/project --api=checklist/items
+docmap /path/to/project --api=rules/plan --select=CHECKLIST-3f1c0a9b7e21,CHECKLIST-90ab12cd34ef
+```
+
+`rules/plan`, `rules/validate` and `rules/accept` take the items of the project's
+[checklist](checklist_format.md) next to rule ids. An item is planned as a stand-in rule without a check whose only
+scope is the file it cites, so the deny list, the links that are never sent, `agent.max_context_bytes`, the project's
+`agent.backends` and the check of every quote are those of a rules run, in both hosts (`core/checklist_agent.lua`).
+
+- `checklist/items` answers `{ "available": true, "source", "items", "stale", "counts", "answers_unreadable"? }`. An item
+  is `{ "id", "file", "line", "section", "text", "ref"?, "ref_line"?, "verified"?, "state", "commits", "last_commit"?,
+  "askable", "reason"?, "answer"? }`; `state` is `core/checklist.lua`'s (`stale`, `unverified`, `uncited`, `current`),
+  computed from the host's `git log`. Without git the route says so instead of calling an item current.
+- `stale` lists the ids whose cited file changed in a commit after a person verified them and that can be asked about.
+  Nothing asks by itself: a host offers them, a person starts the run.
+- The id is `CHECKLIST-` and twelve hex digits, a hash of the checklist file, the cited path and the text. Moving the
+  item, or a new `@verified`, keeps it; another text or citation is another question. The family alone (`CHECKLIST`)
+  selects nothing.
+- The Markdown is read, not the map, and no ruleset is needed. A `.rules.json` that cannot be used is still a refusal,
+  because the deny list is in it.
+- An item without `@ref`, one that cites a pattern (`*`) or a path outside the project, or one with more than 4000 bytes
+  of text is not sent and says why (`askable: false`, `reason`; `skipped` in a plan).
+- **The answer is never `@verified`.** Accepted by a person it is a verdict in `.rules-verdicts.json`; the checklist file
+  is not written by any route. `answer` is that verdict, `{ "verdict", "date", "by", "model"? }`, and it changes neither
+  `state` nor `verified`: a stale item under a model's answer stays stale until a person verifies it.
+- `rules/waive` does not take an item (`rules.nvim` waives rules it has loaded).
+
 ### `rules/judged`
 
 ```bash
@@ -234,7 +265,7 @@ What a person decided about the rules of the project, so a host can show it next
 either file itself: `rules/run` reports a waived manual rule as `manual`, and the verdicts are no result of a run.
 
 - The answer is `{ "available": true, "today", "verdicts", "waivers", "unreadable", "stale_checked" }`, every list
-  sorted by `id`. A verdict is `{ "id", "verdict", "date", "by", "note"?, "commit"?, "evidence", "stale"?,
+  sorted by `id`. A verdict is `{ "id", "verdict", "date", "by", "model"?, "note"?, "commit"?, "evidence", "stale"?,
   "stale_reasons"? }` (`evidence` the number of findings it holds); a waiver is `{ "id", "reason", "expires"?,
   "paths"?, "expired", "partial" }` (`partial`: limited to some paths).
 - Both files are read by `rules.nvim` (`rules.engine.verdicts.load`, `rules.engine.waivers.load_entries`). A file that
@@ -271,8 +302,9 @@ rebuild what `rules.nvim` guarantees, and would drift from it. So:
   written canonically, under its lock, never through a link.
 - `--proposal=<file>` is the `proposal` object of a `rules/validate` answer, as it came back (at most 1 MiB, a file
   and not stdin, as `--answer=`). `--by=` is required and is the person at the host, never anything from the
-  proposal. `--paths=` is comma-separated.
-- `--input=<file>` gives the texts instead as a UTF-8 JSON object `{ "by", "note", "reason", "expires", "paths" }`
+  proposal. `--model=` (optional) is the model that proposed, kept as the verdict's origin (`from_proposal.model`).
+  `--paths=` is comma-separated.
+- `--input=<file>` gives the texts instead as a UTF-8 JSON object `{ "by", "note", "model", "reason", "expires", "paths" }`
   (each optional, `paths` a list or one comma-separated text, a byte order mark is allowed). On Windows the arguments
   of the standalone engine pass through the ANSI code page: a letter outside it arrives as `?` or as a control
   character, so a host passes any text a person typed this way (the file's own path should stay ASCII). A key given

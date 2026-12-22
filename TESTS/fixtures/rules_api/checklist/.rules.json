@@ -1,0 +1,8 @@
+{
+  "agent": {
+    "max_context_bytes": 600,
+    "deny": ["keys"],
+    "scopes": { "CHECKLIST": { "include": ["lua/*.lua"] } },
+    "backends": ["ollama"]
+  }
+}

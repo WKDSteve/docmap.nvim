@@ -617,6 +617,17 @@ function GATES.standalone()
   local api_fixtures = root .. "/TESTS/fixtures/rules_api"
   local agent_project_api = api_fixtures .. "/agent/project"
   local agent_answers = api_fixtures .. "/agent/answers"
+  local checklist_project = api_fixtures .. "/checklist"
+  local checklist_ids = {}
+  for _, entry in
+    ipairs(
+      require("docmap.core.checklist_agent").items(
+        assert(require("docmap.core.checklist").resolve(checklist_project))
+      )
+    )
+  do
+    checklist_ids[#checklist_ids + 1] = entry.id
+  end
   ---@param cmd string[]
   ---@param env table<string, string>|nil The environment of the route (default: no vault, no trust).
   ---@return table|nil
@@ -842,6 +853,37 @@ function GATES.standalone()
       args = { "rules/attach", "--select=keys/server.pem" },
       check = function(r)
         return r.available == true and r.sent == false and r.denied == true and r.text == nil
+      end,
+    },
+    -- the items of a checklist as the selection (`core/checklist_agent.lua`), in a project without any ruleset
+    {
+      label = "plan, the items of a checklist",
+      project = checklist_project,
+      args = { "rules/plan", "--select=" .. table.concat(checklist_ids, ",") },
+      check = function(r)
+        local files = {}
+        for _, b in ipairs(r.batches or {}) do
+          vim.list_extend(files, b.files)
+        end
+        table.sort(files)
+        return r.available == true
+          and #r.skipped == 5
+          and vim.deep_equal(files, { "lua/a.lua", "lua/b.lua" })
+      end,
+    },
+    {
+      label = "validate, an answer that does not mention the item",
+      project = checklist_project,
+      args = {
+        "rules/validate",
+        "--select=" .. checklist_ids[1],
+        "--answer=" .. agent_answers .. "/violation.json",
+      },
+      check = function(r)
+        return r.available == true
+          and r.proposal.status == "unclear"
+          and r.proposal.verified == false
+          and vim.deep_equal(r.sent, { "lua/a.lua" })
       end,
     },
   }
