@@ -919,6 +919,72 @@ return function(H)
       { ["rules/accept"] = true, ["rules/waive"] = true },
       "routes: the two that write"
     )
+
+    -- judged over a real history: the paths git answers have to be the paths of the evidence, for a project in a
+    -- folder of its repository and for a name git quotes unless it is asked not to. Through both hosts' git runners.
+    local UMLAUT = "lua/\195\164.lua" -- ä.lua
+    local jrepo = scratch .. "/judged"
+    local jroot = jrepo .. "/sub"
+    local function git(...)
+      local cmd = { "git", "-c", "user.name=docmap-spec", "-c", "user.email=docmap-spec@test" }
+      return vim.system(vim.list_extend(cmd, { ... }), { cwd = jrepo, text = true }):wait()
+    end
+    local function put(path, line)
+      vim.fn.mkdir(vim.fs.dirname(path), "p")
+      vim.fn.writefile({ line }, path)
+    end
+    vim.fn.mkdir(jroot, "p")
+    if git("init", "-q").code ~= 0 then
+      print("n/a  rules_api_spec: judged over a real history: git unavailable")
+    else
+      local function verdict(file)
+        return {
+          verdict = "compliant",
+          date = "2020-01-01",
+          by = "Tester",
+          evidence = { { file = file } },
+        }
+      end
+      put(jroot .. "/lua/a.lua", "return 1")
+      put(jroot .. "/" .. UMLAUT, "return 1")
+      -- Beside the project, under the name of a file the project has: not its change.
+      put(jrepo .. "/lua/still.lua", "return 1")
+      eq(git("add", "-A").code, 0, "judged fixture: git add")
+      local committed = git("commit", "-q", "-m", "c")
+      eq(committed.code, 0, "judged fixture: git commit: " .. tostring(committed.stderr))
+      put(jroot .. "/lua/still.lua", "return 1")
+      put(
+        jroot .. "/.rules-verdicts.json",
+        vim.json.encode({
+          ["JDG-01"] = verdict("lua/a.lua"),
+          ["JDG-02"] = verdict(UMLAUT),
+          ["JDG-03"] = verdict("lua/still.lua"),
+        })
+      )
+      package.path = repo .. "/?.lua;" .. package.path
+      for host, runner in pairs({
+        editor = function(o, args)
+          local out =
+            vim.system(vim.list_extend({ "git" }, args), { cwd = o.root, text = true }):wait()
+          return out.code == 0 and out.stdout or nil, out.stderr
+        end,
+        standalone = function(o, args)
+          return require("standalone.git_run").run(o, args, vim.fn.has("win32") == 1)
+        end,
+      }) do
+        local answer = api.answer("rules/judged", { root = jroot, git = runner })
+        eq(answer.stale_checked, true, host .. ": judged: the history was read")
+        local stale = {}
+        for _, judged in ipairs(answer.verdicts) do
+          stale[judged.id] = judged.stale
+        end
+        eq(
+          stale,
+          { ["JDG-01"] = true, ["JDG-02"] = true, ["JDG-03"] = false },
+          host .. ": judged: stale is what changed in the project, whatever its name"
+        )
+      end
+    end
     vim.fn.delete(scratch, "rf")
   end)
   restore()

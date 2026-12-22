@@ -211,6 +211,63 @@ return function(H)
       docmap.uninstall(handle)
     end
 
+    -- ---------------------- churn, a project in a folder of its repository
+    -- git names files from the root of the repository and quotes a name that is
+    -- not ASCII; a module is known by its path in the project, as it is.
+    do
+      local churn = require("docmap.bindings.usrcmds.churn")
+      local gr = H.tmpfile("_usrcmds_churn_sub")
+      vim.fn.mkdir(gr, "p")
+      ok(git(gr, { "init", "-q" }).code == 0, "churn sub fixture: git init")
+
+      local UMLAUT = "lua/demo/\195\164.lua" -- ä.lua
+      local function module(name, n)
+        return {
+          ("---@module 'demo.%s'"):format(name),
+          "local M = {}",
+          "function M.go()",
+          "  return " .. n,
+          "end",
+          "return M",
+        }
+      end
+      dwrite(gr, "sub/lua/demo/a.lua", module("a", 1))
+      dwrite(gr, "sub/" .. UMLAUT, module("uml", 1))
+      dwrite(gr, "sub/lua/demo/still.lua", module("still", 1))
+      commit(gr, "2024-01-01T00:00:00")
+      dwrite(gr, "sub/lua/demo/a.lua", module("a", 2))
+      dwrite(gr, "sub/" .. UMLAUT, module("uml", 2))
+      -- Beside the project, under the name of a file the project has: not its change.
+      dwrite(gr, "lua/demo/still.lua", module("still", 2))
+      dwrite(gr, "sub/docs/map/overview.md", { "generated" })
+      commit(gr, "2024-02-01T00:00:00")
+      dwrite(gr, "sub/" .. UMLAUT, module("uml", 3))
+      commit(gr, "2024-03-01T00:00:00")
+
+      local handle = docmap.install({ root = gr .. "/sub", source = "lua/demo", lua_root = "lua" })
+      local real, counts, total = require("docmap.core.churn").rank, nil, nil
+      ---@diagnostic disable-next-line: duplicate-set-field
+      require("docmap.core.churn").rank = function(c, ir, n, calls)
+        counts, total = c, n
+        return real(c, ir, n, calls)
+      end
+      clear_qf()
+      local ctx, calls = fake_ctx(handle)
+      churn.run(ctx, "")
+      local settled = wait_for_notify(calls)
+      require("docmap.core.churn").rank = real
+      ok(settled, "churn in a sub-folder: settles")
+      eq(total, 3, "churn in a sub-folder: every commit")
+      eq(
+        vim.inspect(counts),
+        vim.inspect({ ["lua/demo/a.lua"] = 2, [UMLAUT] = 3, ["lua/demo/still.lua"] = 1 }),
+        "churn in a sub-folder: the commits of each file, by its path in the project"
+      )
+      eq(#qf().items, 3, "churn in a sub-folder: a row for each module")
+
+      docmap.uninstall(handle)
+    end
+
     -- ================================================================= diff
     do
       local diff_cmd = require("docmap.bindings.usrcmds.diff")

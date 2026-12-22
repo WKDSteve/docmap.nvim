@@ -1374,7 +1374,8 @@ end
 -- ── what a person decided ─────────────────────────────────────────────────────────
 
 ---The day each file of the project last changed in a commit after `since` (`YYYY-MM-DD`), from one `git log` through
----the host's `git` (`opts.git`), paths relative to the project (`--relative`). Nil when there is no git or it fails.
+---the host's `git` (`opts.git`), paths relative to the project (`--relative`) and as they are (`-z`: a name that is
+---not ASCII comes quoted without it, and no evidence is found under that). Nil when there is no git or it fails.
 ---@param opts table
 ---@param since string
 ---@return table<string, string>|nil days
@@ -1382,13 +1383,16 @@ local function changed_days(opts, since)
   if type(opts.git) ~= "function" then
     return nil
   end
-  local out =
-    opts.git(opts, { "log", "--relative", "--since=" .. since, "--format=>%cs", "--name-only" })
+  local out = opts.git(
+    opts,
+    { "log", "--relative", "-z", "--since=" .. since, "--format=>%cs", "--name-only" }
+  )
   if type(out) ~= "string" then
     return nil
   end
   local days, day = {}, nil
-  for line in out:gmatch("[^\r\n]+") do
+  -- `-z` ends the day and each path with a NUL, which reads as a line end here
+  for line in out:gsub("%z", "\n"):gmatch("[^\r\n]+") do
     local d = line:match("^>(%d%d%d%d%-%d%d%-%d%d)$")
     if d then
       day = d
