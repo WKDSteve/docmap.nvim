@@ -618,16 +618,6 @@ function GATES.standalone()
   local agent_project_api = api_fixtures .. "/agent/project"
   local agent_answers = api_fixtures .. "/agent/answers"
   local checklist_project = api_fixtures .. "/checklist"
-  local checklist_ids = {}
-  for _, entry in
-    ipairs(
-      require("docmap.core.checklist_agent").items(
-        assert(require("docmap.core.checklist").resolve(checklist_project))
-      )
-    )
-  do
-    checklist_ids[#checklist_ids + 1] = entry.id
-  end
   ---@param cmd string[]
   ---@param env table<string, string>|nil The environment of the route (default: no vault, no trust).
   ---@return table|nil
@@ -661,6 +651,25 @@ function GATES.standalone()
       out[r.id] = r.status
     end
     return out
+  end
+  -- The ids of the checklist items as a host gets them: from the binary's own route. This process has no plugin on its
+  -- path to ask.
+  local listed = api_answer({
+    lua,
+    "standalone/docmap.lua",
+    checklist_project,
+    "--api=checklist/items",
+  })
+  if not listed then
+    return
+  end
+  if listed.available ~= true or #listed.items ~= 8 then
+    fail("checklist/items does not list the items of the fixture:\n" .. vim.inspect(listed))
+    return
+  end
+  local checklist_ids = {}
+  for _, item in ipairs(listed.items) do
+    checklist_ids[#checklist_ids + 1] = item.id
   end
   local NOT_TRUSTED =
     "predicate not trusted: the host has not trusted this ruleset (--trust=<folder>)"
