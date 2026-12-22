@@ -52,32 +52,25 @@ local function timed_out_msg(ms)
   return i18n.t("editor.git-log.timed-out", { seconds = ("%d"):format(math.floor(ms / 1000)) })
 end
 
----Collect `path -> ISO commit dates` for every path in the repository.
+---Collect `path -> ISO commit dates` for every path of the project.
 ---
 ---One `git log` for the whole tree rather than one per cited path: a ledger
 ---with fifty items would otherwise spawn fifty processes, and the whole-tree
 ---walk is the same shape `usrcmds/churn.lua` already runs and already found
 ---acceptable.
 ---
----Only the subprocess lives here; the parsing is `core/checklist.lua`'s
----`parse_history`, shared with the serve tier's `/api/checklist` route, which
----runs git a different way and would otherwise carry a second copy of it.
+---Only the subprocess lives here; the arguments and the parsing are
+---`core/checklist.lua`'s (`history_args`, `parse_history`), shared with the
+---`/api/checklist` routes and the MCP tool, which run git a different way and
+---would otherwise carry copies of both.
 ---@param cwd string
 ---@param out_dir string Excluded: in a repo that commits its own map, it is touched by nearly every commit.
 ---@param cb fun(dates: table<string, string[]>|nil, err: string|nil) called on the main loop
 ---@param cfg table|nil The resolved config, for `git_log_timeout_ms`.
 ---@return nil
 local function commit_dates(cwd, out_dir, cb, cfg)
-  local cmd = {
-    "git",
-    "log",
-    "--no-merges",
-    "--format=%x1e%cs",
-    "--name-only",
-    "--",
-    ".",
-    (":(exclude)%s"):format(out_dir),
-  }
+  local checklist = require("docmap.core.checklist")
+  local cmd = vim.list_extend({ "git" }, checklist.history_args(out_dir))
 
   -- `git log` over a repository's full history is the slow part of this
   -- command. It used to be pumped with `vim.wait(120000, ...)`, which keeps the
@@ -104,7 +97,7 @@ local function commit_dates(cwd, out_dir, cb, cfg)
         )
         return
       end
-      cb(require("docmap.core.checklist").parse_history(proc.stdout or ""), nil)
+      cb(checklist.parse_history(proc.stdout or ""), nil)
     end)
   end)
 end

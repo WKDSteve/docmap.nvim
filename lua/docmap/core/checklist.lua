@@ -364,23 +364,49 @@ function M.resolve(root, dirs)
   return { source = source, files = files, total = total, done = done, cited = cited }
 end
 
----Turn `git log --format=%x1e%cs --name-only` output into the `path -> dates`
----table `status` wants.
+---The arguments after `git` that ask for what `parse_history` reads. Run it in
+---the project's root.
+---
+---The paths have to come back the way an `@ref` spells them, relative to the
+---project and as they are. `--name-only` alone answers from the root of the
+---*repository* (`sub/lua/a.lua` for a project in `sub/`) and quotes a name that
+---is not ASCII (`"lua/\303\244.lua"`): neither is found under the citation, and
+---an item whose file has moved on read as current. Hence `--relative` and `-z`.
+---@param out_dir string|nil Excluded: in a repo that commits its own map, it is touched by nearly every commit. Default `docs/map`.
+---@return string[]
+function M.history_args(out_dir)
+  return {
+    "log",
+    "--no-merges",
+    "--relative",
+    "-z",
+    "--format=%x1e%cs",
+    "--name-only",
+    "--",
+    ".",
+    (":(exclude)%s"):format(out_dir or "docs/map"),
+  }
+end
+
+---Turn the output of `git log` (`history_args`) into the `path -> dates` table
+---`status` wants.
 ---
 ---Pure string work over a buffer somebody else obtained, which is the point:
----two callers need this table (`:DocMap checklist` and the serve tier's
----`/api/checklist`), they invoke git differently, and the part worth sharing
----— and worth testing — is the parsing, not the subprocess.
+---three callers need this table (`:DocMap checklist`, the `/api/checklist`
+---routes and the MCP tool), they invoke git differently, and the part worth
+---sharing — and worth testing — is the question and the parsing, not the
+---subprocess.
 ---
 ---`%cs` is git's own short committer date, already `YYYY-MM-DD`, so nothing
 ---here parses a date. Records are separated by `\30` (git's `%x1e`); within a
 ---record the first line is the date and the rest are the paths that commit
----touched.
+---touched. `-z` ends each of them with a NUL, which reads as a line end here.
 ---@param stdout string
----@return table<string, string[]> dates Repo-relative path -> ISO dates, newest-first as git emitted them.
+---@return table<string, string[]> dates Project-relative path -> ISO dates, newest-first as git emitted them.
 function M.parse_history(stdout)
   local dates = {}
-  for record in (stdout or ""):gmatch("[^\30]+") do
+  local lines = (stdout or ""):gsub("%z", "\n")
+  for record in lines:gmatch("[^\30]+") do
     local date
     for line in record:gmatch("[^\r\n]+") do
       local text = line:match("^%s*(.-)%s*$")
@@ -419,7 +445,7 @@ end
 ---less damaging than "flags every item the moment it is verified", which would
 ---make the whole ledger cry wolf and get ignored.
 ---@param result Docmap.Checklist.Result
----@param dates table<string, string[]> Repo-relative path -> ISO commit dates touching it, any order.
+---@param dates table<string, string[]> Project-relative path -> ISO commit dates touching it, any order.
 ---@return Docmap.Checklist.Status[] Sorted: stale first (most commits first), then unverified, then uncited, then current.
 function M.status(result, dates)
   local out = {}

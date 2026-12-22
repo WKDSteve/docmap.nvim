@@ -377,16 +377,8 @@ catalogue.docmap_checklist = {
     -- repository at all — the MCP tool catalogue never sees `Docmap.Opts`.
     local out_dir = (ctx and ctx.out_dir) or "docs/map"
     local proc
-    vim.system({
-      "git",
-      "log",
-      "--no-merges",
-      "--format=%x1e%cs",
-      "--name-only",
-      "--",
-      ".",
-      (":(exclude)%s"):format(out_dir),
-    }, { cwd = handle.root, text = true }, function(res)
+    local cmd = vim.list_extend({ "git" }, checklist.history_args(out_dir))
+    vim.system(cmd, { cwd = handle.root, text = true }, function(res)
       proc = res
     end)
     -- Bounded the same way the usrcmd bounds it -- and out of the same config

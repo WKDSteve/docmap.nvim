@@ -328,19 +328,12 @@ local function commit_dates(opts)
   if not opts.git then
     return nil, "no git access configured"
   end
-  local out, err = opts.git(opts, {
-    "log",
-    "--no-merges",
-    "--format=%x1e%cs",
-    "--name-only",
-    "--",
-    ".",
-    (":(exclude)%s"):format(opts.out_dir or "docs/map"),
-  })
+  local checklist = require("docmap.core.checklist")
+  local out, err = opts.git(opts, checklist.history_args(opts.out_dir))
   if not out then
     return nil, err or "git log failed"
   end
-  return require("docmap.core.checklist").parse_history(out), nil
+  return checklist.parse_history(out), nil
 end
 
 ---`/api/checklist` — the staleness verdict for the Analysis → Checklist
