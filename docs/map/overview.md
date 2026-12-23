@@ -279,6 +279,7 @@ flowchart LR
   nlua_docmap_core_scan_lua --> nlua_docmap_core_snippet_lua
   nlua_docmap_core_scan_cache_lua --> nlua_docmap_core_markers_lua
   nlua_docmap_core_scopes_lua --> nlua_docmap_core_i18n
+  nlua_docmap_core_spec_scan_lua --> nlua_docmap_core_scan_cache_lua
   nlua_docmap_core_spec_scan_lua --> nlua_docmap_core_ts_parse_lua
   nlua_docmap_core_startup_graph_lua --> nlua_docmap_core_soft_require_lua
   nlua_docmap_core_symbols_lua --> nlua_docmap_core_scan_lua
