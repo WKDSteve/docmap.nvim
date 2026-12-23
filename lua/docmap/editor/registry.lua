@@ -75,6 +75,28 @@ local function buf_in_dirs(buf_path, dirs)
   return false
 end
 
+---Whether a path an editor operation acted on is under one of the source directories, or is a folder
+---that holds one (the parent of a source root was moved or deleted).
+---@param path string
+---@param dirs string[]
+---@return boolean
+local function path_touches_dirs(path, dirs)
+  if path == "" then
+    return false
+  end
+  if buf_in_dirs(path, dirs) then
+    return true
+  end
+  local is_subpath = require("lib.nvim.fs.is_subpath")
+  local slashed = norm_root((path:gsub("\\", "/")))
+  for _, d in ipairs(dirs) do
+    if is_subpath(d, slashed) then
+      return true
+    end
+  end
+  return false
+end
+
 ---@param entry table
 local function notify_watchers(entry)
   for _, cb in ipairs(entry.watchers) do
@@ -157,6 +179,27 @@ function M.ensure_watch(root)
     group = group,
     pattern = "*.lua",
   })
+
+  -- Two sister plugins change files without a buffer write, so `BufWritePost` never tells this watch.
+  -- Both are only names of `User` events: nothing here requires replacer.nvim or fileops.nvim, and
+  -- without them the events never fire. They feed the same debounce, so a burst is one scan, and the
+  -- scan runs on the timer, not inside the event.
+  --   * `ReplacerDone` -- once per `:Replace` run; `data.applied` says it wrote something. It names no
+  --     file, so any applied run asks for a rescan.
+  --   * `FileopsChanged` -- after a create/rename/move/copy/delete; `data.path` is the path acted on.
+  --     Only one under a source root (or a folder holding one: a moved or deleted parent) counts.
+  autocmd.create("User", function(args)
+    local data = type(args.data) == "table" and args.data or {}
+    if data.applied then
+      debounce.call()
+    end
+  end, { group = group, pattern = "ReplacerDone" })
+  autocmd.create("User", function(args)
+    local data = type(args.data) == "table" and args.data or {}
+    if type(data.path) == "string" and path_touches_dirs(data.path, source_dirs) then
+      debounce.call()
+    end
+  end, { group = group, pattern = "FileopsChanged" })
 
   entry.augroup = group
   entry.debounce = debounce

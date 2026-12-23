@@ -101,6 +101,20 @@ All created lazily. Requiring `docmap` installs none of them.
 
 Rescan the tree after a write under `source/`, debounced by `opts.watch_ms`, so a live handle's IR and every `on_change` subscriber stay current. Filtered by `fs.is_subpath` rather than by an autocmd glob pattern — a pattern would have to match the user's path spelling exactly, and a mismatch fails silently.
 
+### `User ReplacerDone` — global
+
+**Owner:** `docmap.editor.registry`  
+**Lifetime:** Created with the watch autocmd above (`opts.watch`); removed by `uninstall()`.
+
+replacer.nvim writes files without a buffer write, so `BufWritePost` never sees a `:Replace` run. A run that applied something (`data.applied`) feeds the same debounce as a save. Only a name: without replacer.nvim the event never fires and nothing changes.
+
+### `User FileopsChanged` — global
+
+**Owner:** `docmap.editor.registry`  
+**Lifetime:** Created with the watch autocmd above (`opts.watch`); removed by `uninstall()`.
+
+fileops.nvim creates, renames, moves, copies and deletes files outside any buffer. An operation whose `data.path` is under `source/` (or is a folder holding it) feeds the same debounce as a save. Only a name: without fileops.nvim the event never fires and nothing changes.
+
 ### `BufReadPost`, `BufNewFile` — global
 
 **Owner:** `docmap.editor.registry`  

@@ -18,7 +18,7 @@ parsing `module_map.json` off disk:
 local handle = require("docmap").install({
   root = vim.fn.getcwd(),
   source = "lua/myplugin",
-  watch = true,          -- rescan on BufWritePost under source/**.lua, debounced
+  watch = true,          -- rescan on BufWritePost under source/**.lua (and after a fileops.nvim operation or a replacer.nvim run), debounced
   callhierarchy = true,  -- native in/outgoing-calls LSP support, alongside LuaLS
   diagnostics = true,    -- drift findings as vim.diagnostic, not only :DocMap check
 })
