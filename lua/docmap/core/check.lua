@@ -1422,6 +1422,47 @@ local function check_binding_conflicts(ir, findings)
   end
 end
 
+---Whether `name` stands anywhere in `content` as a whole word (`[%a_][%w_]*`, read from the left: in `1x` the word is
+---`x`), other than on line `skip`. Looks for the name itself and stops at the first one: cutting a file into its words
+---once per require was a third of the time of all checks.
+---@param content string
+---@param name string A name that is no word is never found.
+---@param skip integer? 1-based line that does not count.
+---@return boolean
+function M.mentions(content, name, skip)
+  if not name:match("^[%a_][%w_]*$") then
+    return false
+  end
+  local from = 1
+  local line, line_start = 1, 1
+  while true do
+    local a, b = content:find(name, from, true)
+    if not a then
+      return false
+    end
+    -- Digits right before it belong to no word; behind a letter or `_` it is the rest of a longer one.
+    local before = a - 1
+    while before > 0 and content:find("^%d", before) do
+      before = before - 1
+    end
+    if
+      not content:find("^[%w_]", b + 1) and (before == 0 or not content:find("^[%a_]", before))
+    then
+      while true do
+        local newline = content:find("\n", line_start, true)
+        if not newline or newline > a then
+          break
+        end
+        line, line_start = line + 1, newline + 1
+      end
+      if line ~= skip then
+        return true
+      end
+    end
+    from = a + 1
+  end
+end
+
 ---A `require` bound to a local name that is never mentioned again.
 ---
 ---The mirror of `require-not-declared`: that one finds a dependency the
@@ -1476,28 +1517,11 @@ local function check_unused_requires(ir, findings, opts)
     if node.source and node.requires_raw and #node.requires_raw > 0 and not reexports(node) then
       local content = read(root .. "/" .. node.source)
       if content then
-        local lines = vim.split(content, "\n", { plain = true })
         for _, req in ipairs(node.requires_raw) do
           if req.alias then
-            local uses = 0
-            for i, line in ipairs(lines) do
-              -- The requiring line itself is skipped: the binding occurrence
-              -- is not a use of the binding.
-              if i ~= req.line then
-                local from = 1
-                while true do
-                  local a, b = line:find("[%a_][%w_]*", from)
-                  if not a then
-                    break
-                  end
-                  if line:sub(a, b) == req.alias then
-                    uses = uses + 1
-                  end
-                  from = b + 1
-                end
-              end
-            end
-            if uses == 0 then
+            -- The requiring line itself is skipped: the binding occurrence
+            -- is not a use of the binding.
+            if not M.mentions(content, req.alias, req.line) then
               add(
                 findings,
                 "info",
@@ -2015,6 +2039,10 @@ local function check_type_vs_class(ir, findings, opts)
               -- Not a table literal on that line -- nothing to check.
               declared = nil
             end
+          end
+          if not declared then
+            -- Almost every file: the rest of it has nothing to say.
+            break
           end
         else
           prev = line

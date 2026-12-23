@@ -127,6 +127,51 @@ return function(H)
   local opts = { root = dr, source = "lua/t", lua_root = "lua", extra_checks = {} }
   local findings = check.run(ir, opts)
 
+  -- A file whose first code line carries no `@type` is read no further than that line.
+  do
+    local long = { "--- Header.", "local M = {}" }
+    for i = 1, 200 do
+      long[#long + 1] = "M.f" .. i .. " = 1"
+    end
+    dwrite("lua/long.lua", long)
+    local own_open, read = io.open, 0
+    ---@diagnostic disable-next-line: duplicate-set-field
+    io.open = function(path, ...) -- luacheck: ignore 122
+      local fd, err, code = own_open(path, ...)
+      if not fd or not tostring(path):find("lua/long.lua", 1, true) then
+        return fd, err, code
+      end
+      return {
+        lines = function()
+          local next_line = fd:lines()
+          return function()
+            read = read + 1
+            return next_line()
+          end
+        end,
+        read = function(_, ...)
+          return fd:read(...)
+        end,
+        close = function()
+          return fd:close()
+        end,
+      }
+    end
+    local node = {
+      id = "long",
+      name = "long",
+      kind = "file",
+      source = "lua/long.lua",
+      functions = {},
+      stats = {},
+    }
+    local ran, why =
+      pcall(check.run, { root = dr, order = { "long" }, nodes = { long = node }, edges = {} }, opts)
+    io.open = own_open -- luacheck: ignore 122
+    ok(ran, "check.type-vs-class: the run over the long file: " .. tostring(why))
+    eq(read, 2, "check.type-vs-class: a file without the tag is read up to its first code line")
+  end
+
   local function by_node(node_id)
     for _, f in ipairs(findings) do
       if f.check == "type-vs-class" and f.node == node_id then
