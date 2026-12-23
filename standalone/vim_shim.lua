@@ -49,11 +49,11 @@
 ---
 ---   vim.fn.sha256, vim.tbl_keys, vim.tbl_count, vim.list_slice, vim.deep_equal, vim.wait (a busy wait),
 ---   vim.notify (stderr; `lib.nvim.notify.popup` is preloaded to the same), vim.in_fast_event, vim.version (`none`),
----   the stat field `mode`, and vim.uv.{fs_open ("w", "wx"), fs_write, fs_fsync (a flush), fs_unlink, fs_rename,
----   fs_utime, os_getpid, os_uname}. What is weaker than libuv is said at each: `wx` is not exclusive against a racing
----   process, `fs_fsync` does not reach the disk, `fs_rename` over a file is not atomic on Windows, `os_getpid` is a
----   per-process number but not the pid off Linux. `docs/hosting.md` ("rules/accept and rules/waive") states what that
----   means for the two routes.
+---   the stat field `mode`, and vim.uv.{fs_open ("w", "wx"), fs_write, fs_fsync (a flush), fs_fchmod, fs_unlink,
+---   fs_rename, fs_utime, os_getpid, os_uname}. What is weaker than libuv is said at each: `wx` is not exclusive
+---   against a racing process, `fs_fsync` does not reach the disk, `fs_rename` over a file is not atomic on Windows,
+---   `os_getpid` is a per-process number but not the pid off Linux. `docs/hosting.md` ("rules/accept and rules/waive")
+---   states what that means for the two routes.
 ---
 --- `TESTS/shim_contract_spec.lua` holds this list to the file: a `vim.fn`,
 --- `vim.fs` or `vim.uv` function defined below and missing here fails it.
@@ -2422,6 +2422,50 @@ end
 ---`fs_open` below implements.
 uv.constants = { O_RDONLY = 0 }
 
+---Run a POSIX shell line; its output is dropped.
+---@param line string
+---@return boolean ok
+local function sh(line)
+  -- true|nil since Lua 5.2, the exit status itself before
+  local status = os.execute(line .. " 2>/dev/null")
+  return status == true or status == 0
+end
+
+---One path of a POSIX shell line. Single quotes, in which nothing is special but the quote itself: unlike
+---`standalone.shell_quote` this refuses no path, since a name with a `$` can be written like any other. A name that
+---starts with `-` is no option of the command (`--` after a mode is a file name to the chmod of macOS).
+---@param path string
+---@return string
+local function sh_path(path)
+  if path:sub(1, 1) == "-" then
+    path = "./" .. path
+  end
+  return "'" .. path:gsub("'", "'\\''") .. "'"
+end
+
+---The start of a shell line that creates something with `mode`: the umask, and with it every bit `mode` does not
+---have. What the line then creates never exists with more rights than asked for, as with `open(2)` and `mkdir(2)`.
+---@param mode integer
+---@return string
+local function sh_umask(mode)
+  return ("umask $(printf %%o $(( $(umask) | 0%o ))) && "):format(511 - mode % 512)
+end
+
+---Create `path` empty with the permission bits `mode`, less the umask.
+---@param path string
+---@param mode integer
+---@return boolean ok
+local function create_file(path, mode)
+  local arg = sh_path(path)
+  local line = sh_umask(mode) .. ": > " .. arg
+  -- a redirection never makes a file executable
+  local x = mode % 2 + math.floor(mode / 8) % 2 * 8 + math.floor(mode / 64) % 2 * 64
+  if x > 0 then
+    line = line .. (" && chmod $(printf %%o $(( 0%o & ~$(umask) ))) "):format(mode % 512) .. arg
+  end
+  return sh(line)
+end
+
 ---Open a file for writing (`"w"`: create or truncate; `"wx"`: create, refusing a name that exists), as a handle
 ---`fs_write`, `fs_fsync` and `fs_close` take. Added for `rules.nvim`'s writers (`lib.nvim.fs.write.atomic`, the lock
 ---of `lib.nvim.fs.with_lock`).
@@ -2431,12 +2475,17 @@ uv.constants = { O_RDONLY = 0 }
 ---Its users here are a lock file and a temp name with a per-process number in it; the writers behind them re-read
 ---the file before writing (`rules.engine.verdicts.accept`) or hold an etag (`rules.waiver_ops`), so the gap can
 ---lose a race, not a write that was checked.
+---
+---`mode` holds for a file this creates, less the umask, as with `open(2)`; plain Lua cannot say it, so a shell creates
+---the file (one process for each new file whose mode is not 0666). A mode without write permission for the owner
+---fails here, where libuv still gives a handle.
 ---@param path string
 ---@param flags "w"|"wx"
+---@param mode integer|nil
 ---@return table|nil fd
 ---@return string|nil err
 ---@return string|nil code
-local function open_for_writing(path, flags)
+local function open_for_writing(path, flags, mode)
   if flags == "wx" and uv.fs_lstat(path) then
     return nil, "EEXIST: file already exists: " .. path, "EEXIST"
   end
@@ -2447,7 +2496,13 @@ local function open_for_writing(path, flags)
   if lfs.attributes(path, "mode") == "directory" then
     return nil, "EISDIR: illegal operation on a directory: " .. path, "EISDIR"
   end
-  local fh = io.open(path, "wb")
+  -- `io.open` asks for 0666, less the umask; Windows has no such bits
+  local made = IS_WINDOWS
+    or mode == nil
+    or mode % 512 == 438
+    or lfs.attributes(path, "mode") ~= nil
+    or create_file(path, mode --[[@as integer]])
+  local fh = made and io.open(path, "wb")
   if not fh then
     return nil, "EACCES: permission denied: " .. path, "EACCES"
   end
@@ -2473,6 +2528,27 @@ function uv.fs_write(fd, data, offset)
     return nil, "EIO: " .. tostring(err), "EIO"
   end
   return #data
+end
+
+---Set the permission bits of an open file, by the path it was opened by. `lib.nvim.fs.write.atomic` gives the new file
+---the mode of the one it replaces with this, so a private file stays private. On Windows, which has no such bits, it
+---changes nothing and says so.
+---@param fd table
+---@param mode integer
+---@return boolean|nil
+---@return string|nil err
+---@return string|nil code
+function uv.fs_fchmod(fd, mode)
+  if type(fd) ~= "table" or not fd.fh then
+    return nil, "EBADF: bad file descriptor", "EBADF"
+  end
+  if IS_WINDOWS then
+    return nil, "ENOTSUP: no permission bits on Windows: " .. fd.path, "ENOTSUP"
+  end
+  if not sh(("chmod %o "):format(mode % 4096) .. sh_path(fd.path)) then
+    return nil, "EPERM: operation not permitted: " .. fd.path, "EPERM"
+  end
+  return true
 end
 
 ---Hand the bytes of a handle to the operating system. **Not an `fsync`**: plain Lua has `flush` only, so the bytes
@@ -2559,13 +2635,13 @@ end
 ---(`EISDIR`), because `io.open` opens one on some platforms and the read then fails somewhere else.
 ---@param path string
 ---@param flags integer|string
----@param _mode integer
+---@param mode integer The permission bits of a file this creates (`open_for_writing`).
 ---@return table|nil fd
 ---@return string|nil err
 ---@return string|nil code
-function uv.fs_open(path, flags, _mode)
+function uv.fs_open(path, flags, mode)
   if flags == "w" or flags == "wx" then
-    return open_for_writing(path, flags)
+    return open_for_writing(path, flags, mode)
   end
   if flags ~= 0 and flags ~= "r" then
     error(
@@ -2573,11 +2649,11 @@ function uv.fs_open(path, flags, _mode)
       2
     )
   end
-  local mode = lfs.attributes(path, "mode")
-  if not mode then
+  local kind = lfs.attributes(path, "mode")
+  if not kind then
     return nil, "ENOENT: no such file or directory: " .. path, "ENOENT"
   end
-  if mode == "directory" then
+  if kind == "directory" then
     return nil, "EISDIR: illegal operation on a directory: " .. path, "EISDIR"
   end
   local fh = io.open(path, "rb")
@@ -2893,11 +2969,18 @@ function uv.fs_realpath(path)
 end
 
 ---@param path string
----@param _mode integer
+---@param mode integer
 ---@return boolean|nil ok `true`, or `nil` the way `uv` reports a failure.
-function uv.fs_mkdir(path, _mode)
-  -- `lfs.mkdir` has no mode parameter (POSIX permission bits are not a
-  -- concern for a docs artifact directory); `lib.nvim.fs.mkdirp` treats a
+function uv.fs_mkdir(path, mode)
+  if not IS_WINDOWS and mode then
+    -- `lfs.mkdir` has no mode parameter (it asks for 0775): a shell makes the directory, never with more rights than
+    -- asked for.
+    if lfs.attributes(path, "mode") then
+      return nil
+    end
+    return sh(sh_umask(mode) .. "mkdir " .. sh_path(path)) or nil
+  end
+  -- `lib.nvim.fs.mkdirp` treats a
   -- falsy return the same as EEXIST would (checks fs_stat next), so the
   -- "already exists" case does not need distinguishing here either.
   --
