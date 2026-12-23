@@ -106,4 +106,75 @@ return function(H)
   end
 
   vim.fn.delete(root, "rf")
+
+  -- `check.mentions` against the count it replaced: every word of every line, compared with the name.
+  do
+    local mentions = require("docmap.core.check").mentions
+    local function counted(content, name, skip)
+      local uses = 0
+      for i, line in ipairs(vim.split(content, "\n", { plain = true })) do
+        if i ~= skip then
+          for word in line:gmatch("[%a_][%w_]*") do
+            uses = uses + (word == name and 1 or 0)
+          end
+        end
+      end
+      return uses > 0
+    end
+
+    local bind = 'local ab = require("x.ab")\n'
+    for _, case in ipairs({
+      { "used on a later line", bind .. "return ab.run()", true },
+      { "only on the line of the require", bind .. "return 1", false },
+      { "twice on the line of the require", 'local ab = require("x") ab.run()\nreturn 1', false },
+      { "used before the require", "ab()\n" .. bind, true, 2 },
+      { "only in a comment", bind .. "-- ab", true },
+      { "only in a string", bind .. 'print("ab")', true },
+      { "a digit in front", bind .. "return 1ab", true },
+      { "several digits in front", bind .. "return 0x12ab", false },
+      { "digits at the start of the file", "12ab\n" .. bind, true, 2 },
+      { "a letter in front", bind .. "return cab", false },
+      { "a letter behind", bind .. "return abc", false },
+      { "a digit behind", bind .. "return ab1", false },
+      { "an underscore in front", bind .. "return _ab", false },
+      { "an underscore behind", bind .. "return ab_", false },
+      { "a letter and digits in front", bind .. "return c1ab", false },
+      { "part of a word, then a word", bind .. "return cab, abc, ab", true },
+      { "between dots", bind .. "return m.ab.x", true },
+      { "a multi-byte letter in front", bind .. "-- \195\164ab", true },
+      { "CRLF line ends", bind:gsub("\n", "\r\n") .. "return ab\r\n", true },
+      { "an empty file", "", false },
+    }) do
+      local label, content, want, skip = case[1], case[2], case[3], case[4] or 1
+      eq(mentions(content, "ab", skip), want, "mentions: " .. label)
+      eq(counted(content, "ab", skip), want, "mentions: " .. label .. " (the old count)")
+    end
+    eq(mentions("a, b = 1", "a, b", nil), false, "mentions: a name that is no word is never found")
+    eq(mentions("x\naXa", "a.a", nil), false, "mentions: and is not read as a pattern")
+
+    -- and over many short texts of the characters that decide (a fixed generator: the same texts on every run)
+    local parts = { "a", "a", "b", "_", "1", " ", ".", "\n", "-", "\r" }
+    local seed = 7
+    local function pick(max)
+      seed = (seed * 16807) % 2147483647
+      return seed % max + 1
+    end
+    local wrong, found, tried = nil, 0, 0
+    for _ = 1, 20000 do
+      local text = {}
+      for i = 1, pick(14) do
+        text[i] = parts[pick(#parts)]
+      end
+      local content = table.concat(text)
+      local name = ({ "a", "aa", "ab", "_a", "a1", "a_" })[pick(6)]
+      local skip = pick(4)
+      local old = counted(content, name, skip)
+      tried, found = tried + 1, found + (old and 1 or 0)
+      if mentions(content, name, skip) ~= old then
+        wrong = wrong or vim.inspect({ content, name, skip, old = old })
+      end
+    end
+    eq(wrong, nil, "mentions: the old count and the new search agree on " .. tried .. " texts")
+    H.ok(found > 1000 and found < tried - 1000, "mentions: with both answers among them: " .. found)
+  end
 end
