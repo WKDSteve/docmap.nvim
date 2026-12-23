@@ -886,6 +886,19 @@ M.cases = {
   },
   { id = "tbl_contains/not-a-table", path = "tbl_contains", args = { "x", "x" } },
 
+  -- ------------------------------------------------------------ tbl_filter
+  { id = "tbl_filter/some", path = "tbl_filter", args = { "<FN:is_two>", { 1, 2, 3, 2 } } },
+  { id = "tbl_filter/none", path = "tbl_filter", args = { "<FN:is_two>", { 1, 3 } } },
+  { id = "tbl_filter/empty", path = "tbl_filter", args = { "<FN:is_two>", {} } },
+  {
+    id = "tbl_filter/dict",
+    path = "tbl_filter",
+    args = { "<FN:is_two>", { a = 1, b = 2 } },
+    why = "a dictionary comes back as a list of its values",
+  },
+  { id = "tbl_filter/not-a-table", path = "tbl_filter", args = { "<FN:is_two>", "x" } },
+  { id = "tbl_filter/not-a-function", path = "tbl_filter", args = { "x", { 1 } } },
+
   -- ------------------------- tbl_keys, tbl_count, list_slice, deep_equal
   -- (one key, or a list: `pairs` order is not a promise, so a case with two keys would compare an accident)
   { id = "tbl_keys/one", path = "tbl_keys", args = { { a = 1 } } },

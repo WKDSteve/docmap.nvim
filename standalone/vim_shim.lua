@@ -22,7 +22,7 @@
 --- real rulesets make inside `lua_predicate`s) without an editor — measured by
 --- loading that engine and a 430-rule ruleset under this shim, not guessed:
 ---
----   vim.islist, vim.tbl_contains, vim.env (read-only), vim.log.levels,
+---   vim.islist, vim.tbl_contains, vim.tbl_filter, vim.env (read-only), vim.log.levels,
 ---   vim.fn.{filereadable, readfile, getcwd, glob, system, fnamemodify
 ---   (":t", ":p"), has ("win32", "mac", "unix"; every other feature is 0)},
 ---   vim.v.shell_error, vim.fs.{basename, normalize},
@@ -412,6 +412,26 @@ function vim.tbl_contains(t, value, opts)
     end
   end
   return false
+end
+
+---The entries `func` says yes to, as a new list, in `pairs` order (added for `rules.nvim`'s verdict store).
+---@param func fun(v: any): any
+---@param t table
+---@return any[]
+function vim.tbl_filter(func, t)
+  if type(func) ~= "function" then
+    error("func: expected function, got " .. type(func), 2)
+  end
+  if type(t) ~= "table" then
+    error("t: expected table, got " .. type(t), 2)
+  end
+  local kept = {}
+  for _, v in pairs(t) do
+    if func(v) then
+      kept[#kept + 1] = v
+    end
+  end
+  return kept
 end
 
 -- `vim.tbl_keys`, `vim.tbl_count`, `vim.list_slice` and `vim.deep_equal`: added for `rules.nvim`'s write door
