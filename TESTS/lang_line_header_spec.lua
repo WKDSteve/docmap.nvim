@@ -114,6 +114,6 @@ return function(H)
       "cpp: no header, no summary"
     )
   else
-    print("n/a  line header cpp: cpp parser not installed")
+    H.no_parser("cpp", "line header cpp")
   end
 end
