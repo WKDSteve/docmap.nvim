@@ -2,7 +2,8 @@
 --- What reading one source file produced, kept on disk so the next scan does not read it again.
 ---
 --- **What is cached.** The two per-file extractions of `core/scan.lua`: a backend's `scan_file` (functions,
---- calls, requires, symbols, plugins, endpoints, line count, bindings) and `markers.scan_file`. Everything
+--- calls, requires, symbols, plugins, endpoints, line count, bindings) and `markers.scan_file`. And, inside
+--- `scan_full`, the facts of each spec file (`core/spec_scan`), which `coverage` and `check` read. Everything
 --- built from them afterwards (the tree, the resolved calls, the findings) is computed fresh on every scan,
 --- so a warm scan differs from a cold one in nothing but the time spent in the parsers.
 ---
@@ -30,6 +31,8 @@
 --- **Bounded.** After a scan that wrote entries the directory is pruned to `MAX_ENTRIES` files, oldest mtime
 --- first. So that an entry in use does not age out, the entries a scan hit get a fresh mtime at its end, at most
 --- once a day per project (a `used-<project>` stamp file in the directory): one `stat` per scan, not one per hit.
+--- `scan_full` reads entries after `scan` as well, so there both happen when its scope ends (`M.scoped`), also when
+--- a stage raised.
 ---
 --- **Where.** `stdpath("cache")/docmap/scan`, or the directory in `$DOCMAP_SCAN_CACHE`; the values `0`, `off`
 --- and `false` there switch it off. A host without `vim.json`, `vim.fn.sha256` or a cache directory gets no
@@ -214,6 +217,7 @@ end
 ---@field stored integer Entries written by this scan.
 ---@field hits integer
 ---@field misses integer
+---@field report { hits: integer, misses: integer, stored: integer }? `scan.last_cache` of this scan.
 ---@field parsers table<string, string|false>
 ---@field text_sha { text: string, sha: string }? The last text hashed: `scan_file` and `markers` ask in turn.
 local Cache = {}
@@ -441,6 +445,75 @@ function Cache:markers(backend, path)
   return out
 end
 
+---Whether a decoded entry has the shape of `Docmap.SpecFacts` down to the values `coverage` and `check` use.
+---@param d table
+---@return boolean
+local function facts_shaped(d)
+  ---@param name string
+  ---@param value_type string
+  local function map_of(name, value_type)
+    if type(d[name]) ~= "table" then
+      return false
+    end
+    for key, value in pairs(d[name]) do
+      if type(key) ~= "string" or type(value) ~= value_type then
+        return false
+      end
+    end
+    return true
+  end
+  if
+    not (
+      map_of("names", "boolean")
+      and map_of("bound", "number")
+      and map_of("module_of", "string")
+      and map_of("assigned", "boolean")
+      and type(d.members) == "table"
+    )
+  then
+    return false
+  end
+  local n = 0
+  for _, m in pairs(d.members) do
+    n = n + 1
+    if
+      type(m) ~= "table"
+      or type(m.alias) ~= "string"
+      or type(m.field) ~= "string"
+      or type(m.row) ~= "number"
+      or type(m.negative) ~= "boolean"
+    then
+      return false
+    end
+  end
+  return n == #d.members
+end
+
+---What a spec file is read with. Not the registered Lua backend: `opts.languages` may leave that one out, and the
+---specs are read all the same.
+local SPEC = { name = "lua-spec", grammar = "lua" }
+
+---The facts of one spec file (`core/spec_scan`), through the cache.
+---@param path string
+---@param compute fun(): Docmap.SpecFacts? Reads the file; nil when it cannot be read.
+---@return Docmap.SpecFacts?
+function Cache:spec_facts(path, compute)
+  local key = self:key("facts", SPEC --[[@as Docmap.LangBackend]], path)
+  if key then
+    local d = self:read(key)
+    if d and facts_shaped(d) then
+      self.hits = self.hits + 1
+      return d --[[@as Docmap.SpecFacts]]
+    end
+  end
+  local facts = compute()
+  if key and facts then
+    self.misses = self.misses + 1
+    self:write(key, facts)
+  end
+  return facts
+end
+
 ---Give the entries this scan read a fresh mtime, so `prune()` sees them as used; skipped while the project's
 ---stamp is younger than `TOUCH_INTERVAL`.
 function Cache:touch()
@@ -506,6 +579,60 @@ function Cache:prune()
   end
 end
 
+---The caches opened inside the running `scoped`, oldest first; nil outside one.
+---@type Docmap.ScanCache[]?
+local opened = nil
+
+---Run `fn` with the caches it opens kept open: `finish` leaves the clean-up to the end of the outermost scope, which
+---does it whether `fn` returned or raised. Errors pass through unchanged.
+---@param fn fun()
+function M.scoped(fn)
+  if opened then
+    return fn()
+  end
+  opened = {}
+  local ok, err = pcall(fn)
+  local caches = opened
+  opened = nil
+  for _, cache in ipairs(caches) do
+    -- never in the way of the scan's own result or error
+    pcall(cache.close, cache)
+  end
+  if not ok then
+    error(err, 0)
+  end
+end
+
+---The cache of the scan whose scope is open, for the stages after `scan`; nil outside a scope and without a cache.
+---@return Docmap.ScanCache?
+function M.current()
+  return opened and opened[#opened]
+end
+
+---The end of `scan`: its counts, and the clean-up unless a scope still reads through the cache.
+---@return { hits: integer, misses: integer, stored: integer } report Filled in again when the cache closes.
+function Cache:finish()
+  self.report = {}
+  if opened then
+    self:count()
+  else
+    self:close()
+  end
+  return self.report
+end
+
+function Cache:count()
+  local report = self.report
+  if report then
+    report.hits, report.misses, report.stored = self.hits, self.misses, self.stored
+  end
+end
+
+function Cache:close()
+  self:count()
+  self:prune()
+end
+
 ---A cache for one scan, or nil when caching is off or impossible here.
 ---@param opts table
 ---@return Docmap.ScanCache?
@@ -521,7 +648,7 @@ function M.open(opts)
   if not engine then
     return nil
   end
-  return setmetatable({
+  local cache = setmetatable({
     dir = dir,
     engine = engine,
     config = config_fingerprint(),
@@ -532,6 +659,10 @@ function M.open(opts)
     misses = 0,
     parsers = {},
   }, Cache)
+  if opened then
+    opened[#opened + 1] = cache
+  end
+  return cache
 end
 
 return M

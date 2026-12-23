@@ -268,8 +268,11 @@ end
 function M.scan_full(opts)
   assert_opts(opts, "docmap.scan_full")
   local ir, findings
-  require("docmap.core.ts_parse").scoped(function()
-    ir, findings = scan_full_body(opts)
+  -- The extraction cache stays open past `scan`: `coverage` and `check` read the spec files through it.
+  require("docmap.core.scan_cache").scoped(function()
+    require("docmap.core.ts_parse").scoped(function()
+      ir, findings = scan_full_body(opts)
+    end)
   end)
   return ir, findings
 end

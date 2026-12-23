@@ -88,9 +88,9 @@ return function(H)
       hashed = hashed + (s == beta and 1 or 0)
       return orig_sha(s)
     end
-    local ran, run_err = pcall(run)
+    local ok_run, run_err = pcall(run)
     vim.fn.sha256 = orig_sha
-    assert(ran, run_err)
+    assert(ok_run, run_err)
     eq(hashed, 1, "warm: the text of a file is hashed once for both results")
 
     -- the clock is not the key: touching a file without changing it is a hit
@@ -268,6 +268,143 @@ return function(H)
       ok(uv.fs_stat(used_entry) ~= nil, "used: the read entry is kept")
       eq(uv.fs_stat(unread_entry), nil, "used: the unread one is pruned first")
       vim.fn.delete(cdir, "rf")
+    end
+
+    -- the facts of the spec files, which `coverage` and `check` read after `scan`: the whole pipeline
+    do
+      local docmap = require("docmap")
+      local proj = root
+      local spec = proj .. "/TESTS/alpha_spec.lua"
+      H.write(spec, {
+        'local alpha = require("proj.alpha")',
+        "return function()",
+        "  return alpha.inc(1), alpha.vanished",
+        "end",
+      })
+      ---@return string answer, table? counts, integer parses Spec files parsed.
+      local function full(on)
+        local cfg = require("docmap.config").build(proj, {})
+        cfg.scan_cache = on ~= false or nil
+        local text, parses = H.slurp(spec), 0
+        local orig = vim.treesitter.get_string_parser
+        vim.treesitter.get_string_parser = function(src, ...)
+          parses = parses + (src == text and 1 or 0)
+          return orig(src, ...)
+        end
+        local ran, ir, findings = pcall(docmap.scan_full, cfg)
+        vim.treesitter.get_string_parser = orig
+        assert(ran, ir)
+        return json.encode(ir) .. vim.inspect(findings), scan.last_cache, parses
+      end
+      local function facts_entry()
+        for _, f in ipairs(entries()) do
+          if H.slurp(f):find('"module_of"', 1, true) then
+            return f
+          end
+        end
+      end
+
+      vim.fn.delete(cdir, "rf")
+      vim.env.DOCMAP_SCAN_CACHE = nil
+      local plain, no_cache, plain_parses = full(false)
+      eq(no_cache, nil, "facts, off: no cache")
+      eq(plain_parses, 1, "facts, off: the spec is parsed once per scan")
+      eq(vim.fn.isdirectory(cdir), 0, "facts, off: nothing was created")
+      vim.env.DOCMAP_SCAN_CACHE = cdir
+      ok(plain:find("vanished", 1, true) ~= nil, "facts: check reports the member that is gone")
+
+      local cold_full, cold_n, cold_parses = full()
+      eq(cold_full, plain, "facts, cold: the map and the findings of a scan without a cache")
+      eq(cold_parses, 1, "facts, cold: parsed once")
+      eq(cold_n.stored, files(), "facts, cold: the counts include the entries stored after `scan`")
+      local entry_file = assert(facts_entry(), "facts, cold: an entry holds them")
+      local warm_full, warm_n, warm_parses = full()
+      eq(warm_full, plain, "facts, warm: byte for byte the same")
+      eq(warm_parses, 0, "facts, warm: the spec is not parsed")
+      eq(warm_n.misses, 0, "facts, warm: nothing is read again")
+
+      -- a damaged entry, and one that is ours by digest but of another shape, are misses
+      local whole = H.slurp(entry_file)
+      local h, b = whole:match("^([^\n]*)\n(.*)$")
+      local function forged_body(change)
+        local d = vim.json.decode(b)
+        change(d)
+        local nb = vim.json.encode(d)
+        return (h:gsub("%S+$", vim.fn.sha256(nb))) .. "\n" .. nb
+      end
+      for label, bytes in pairs({
+        truncated = whole:sub(1, #whole - 5),
+        empty = "",
+        ["no names"] = forged_body(function(d)
+          d.names = nil
+        end),
+        ["members not a list"] = forged_body(function(d)
+          d.members = { x = d.members[1] }
+        end),
+        ["a member without a row"] = forged_body(function(d)
+          d.members[1].row = nil
+        end),
+        ["a module that is a number"] = forged_body(function(d)
+          d.module_of.alpha = 5
+        end),
+      }) do
+        local out = assert(io.open(entry_file, "wb"))
+        out:write(bytes)
+        out:close()
+        local answer, n, parses = full()
+        eq(answer, plain, "facts, " .. label .. ": the answer is right")
+        eq(n.misses .. " " .. parses, "1 1", "facts, " .. label .. ": one miss, one parse")
+        eq(H.slurp(entry_file), whole, "facts, " .. label .. ": and the entry is whole again")
+      end
+
+      -- entries read after `scan` are marked used, and the clean-up runs even when a stage raises
+      local function clean_up(label, module, broken)
+        for _, f in ipairs(entries()) do
+          local t = os.time() - 20 * 24 * 60 * 60
+          assert(vim.uv.fs_utime(f, t, t))
+        end
+        for _, name in ipairs(vim.fn.readdir(cdir)) do
+          if name:match("^used%-") then
+            vim.fn.delete(cdir .. "/" .. name)
+          end
+        end
+        local cfg = require("docmap.config").build(proj, {})
+        cfg.scan_cache = true
+        local mod = module and require(module)
+        local own = mod and mod[broken]
+        if mod then
+          mod[broken] = function(...)
+            own(...)
+            error("stage broke", 0)
+          end
+        end
+        local ran, why = pcall(docmap.scan_full, cfg)
+        if mod then
+          mod[broken] = own
+          eq(
+            tostring(ran) .. " " .. tostring(why),
+            "false stage broke",
+            label .. ": the error comes through"
+          )
+        else
+          assert(ran, why)
+        end
+        ok(
+          os.time() - vim.uv.fs_stat(entry_file).mtime.sec < 3600,
+          label .. ": the facts are marked used"
+        )
+        eq(cache_mod.current(), nil, label .. ": no cache stays open")
+      end
+      clean_up("facts, warm")
+      clean_up("facts, coverage raises", "docmap.core.coverage", "resolve")
+      clean_up("facts, check raises", "docmap", "check")
+
+      -- a changed spec is read again, alone
+      H.write(spec, { 'local alpha = require("proj.alpha")', "return alpha.inc" })
+      local changed_full, changed_n, changed_parses = full()
+      eq(changed_n.misses .. " " .. changed_parses, "1 1", "facts, changed spec: one miss")
+      eq(changed_full:find("vanished", 1, true), nil, "facts, changed spec: the finding is gone")
+      vim.fn.delete(proj .. "/TESTS", "rf")
     end
 
     -- off: no env and no option, or the env says so, and nothing is written
