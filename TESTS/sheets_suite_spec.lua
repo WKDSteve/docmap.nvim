@@ -47,8 +47,8 @@ return function(H)
   -- Every sheet runs in exactly one part.
   local files = sheet.files(root .. "/TESTS/sheets")
   local seen = {}
-  for shard = 1, 4 do
-    for _, path in ipairs(suite.pick(files, shard, 4)) do
+  for shard = 1, 5 do
+    for _, path in ipairs(suite.pick(files, shard, 5)) do
       local name = vim.fs.basename(path)
       H.ok(not seen[name], "a sheet is in two parts: " .. name)
       seen[name] = true

@@ -1039,6 +1039,8 @@ return [[
     renderSubTabs(s);
     document.getElementById("view-tree").classList.toggle("active", s.tab === "tree");
     document.getElementById("view-hierarchy").classList.toggle("active", s.tab === "hierarchy");
+    // The box with the focus goes with its tab, and not every browser says so.
+    if(s.tab !== "hierarchy") dropKeyed();
     document.getElementById("view-notes").classList.toggle("active", s.tab === "notes");
     document.getElementById("view-index").classList.toggle("active", s.tab === "index");
     document.getElementById("view-analysis").classList.toggle("active", s.tab === "analysis");

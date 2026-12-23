@@ -554,10 +554,10 @@ function M.render(ir, findings, opts)
     '<div class="hrootslider" id="hrootslider" data-i18n-title="page.hier.levels.title" title="Hide root levels — every node at that depth becomes its own root">',
     '<span class="hrootslider-label" data-i18n="page.hier.levels.label">Levels</span>',
     '<button class="hroot-btn" id="hrootplus" data-i18n-title="page.hier.levels.more" title="Hide one more root level">+</button>',
-    '<input type="range" id="hrootrange" min="0" max="0" value="0" step="1">',
+    '<input type="range" id="hrootrange" data-i18n-aria-label="page.hier.levels.label" aria-label="Levels" min="0" max="0" value="0" step="1">',
     '<button class="hroot-btn" id="hrootminus" data-i18n-title="page.hier.levels.fewer" title="Show one more root level">−</button>',
     "</div>",
-    '<div id="hgraph-wrap"><div id="hgraph"><div id="hstage"></div></div></div>',
+    '<div id="hgraph-wrap"><div id="hgraph" role="group" data-i18n-aria-label="page.hier.diagram.label" aria-label="Diagram: the arrow keys move between the boxes, Enter opens or centers a box, Space holds its connections, the menu key shows its actions"><div id="hstage"></div></div></div>',
     -- Tree and Treemap (see isAltView): a list and an area, so they scroll
     -- and size like a page rather than zoom like the diagram above.
     '<div id="halt" hidden><div id="halt-bar" class="hctl"></div><div id="halt-body"></div></div>',

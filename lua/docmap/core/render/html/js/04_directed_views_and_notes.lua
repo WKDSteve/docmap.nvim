@@ -406,6 +406,8 @@ return [[
       } else {
         el = document.createElement("div");
         el.dataset.key = key;
+        el.setAttribute("role", "button");
+        el.tabIndex = -1;
         el.style.left = pos.x + "px";
         el.style.top = pos.y + "px";
         el.classList.add("entering");
@@ -524,6 +526,8 @@ return [[
   function clearGraph(){
     Object.keys(hpending).forEach(function(k){ clearTimeout(hpending[k]); });
     hpending = {};
+    // Not every browser reports the focus of an element that is taken away.
+    dropKeyed();
     hboxes = {};
     hstage.replaceChildren();
     // The empty-state message hangs off #hgraph, outside the stage, so

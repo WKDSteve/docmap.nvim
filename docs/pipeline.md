@@ -1485,6 +1485,24 @@ menu. `preventDefault` fires only when the target actually resolves, so
 selecting a paragraph of prose and reaching for the browser's own Copy still
 works.
 
+### Keyboard
+
+The boxes of a diagram are a roving-tabindex group (`#hgraph`, `role=group`;
+each box `role=button`): one has `tabindex=0`, `syncBoxKeys()` settles which after
+every draw (the focused one, else the center, else the first). The next box comes
+from the analytic positions (`neighbourBox`), not from the rectangles on screen,
+which are in flight for a moment after a redraw: along a layer the closest box
+beside this one, across the layers the nearest layer and in it the box closest to
+this one's middle, so no layer is skipped.
+
+A key calls what the pointer calls (`actOn`, `pin`, `focusOn`, `openMenu`), so the
+two cannot drift apart. `keyedBox` is set only for a focus the browser shows
+(`:focus-visible`), so a click does not leave a second highlight behind; when the
+pointer leaves, the focus returns to the keyed box (`restFocus`). Boxes dimmed by
+hand or by the language legend are out of reach of the arrows as they are of the
+pointer. `TESTS/sheets/hierarchy-keyboard.sheet.lua` walks every view with keys
+alone.
+
 ### Hide/dim
 
 "Dim this box" / "Show this box" in the context menu — reachable only from an

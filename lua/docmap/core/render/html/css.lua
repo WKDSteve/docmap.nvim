@@ -8,7 +8,7 @@ return [[
   --bg:#fbfbfa; --panel:#fff; --ink:#1a1a19; --muted:#6b6b68; --line:#e4e4e1;
   --accent:#3b6ea8; --accent-soft:#eaf1f9;
   --error:#b3261e; --warn:#8a5a00; --info:#4a4a48;
-  --mod:#3b6ea8; --ns:#7a7a76; --file:#5c8a5c;
+  --mod:#3b6ea8; --ns:#70706c; --file:#4b784b;
   --dep:#a35a2a; --call:#6b4c9a; --fn:#8a5a00; --ext:#2a7a6f;
   --tint:200,100,0; --ta1:.14; --ta2:.3; --ta3:.48; --ta4:.68;
   --pt-registry:0,70,140; --pt-debounce:185,135,0; --pt-event_bus:0,125,90; --pt-retry_backoff:175,70,140; --pt-state_machine:150,40,10; --pt-memoize:45,135,195; --pa:.5;
@@ -29,7 +29,7 @@ return [[
   --bg:#fbfbfa; --panel:#fff; --ink:#1a1a19; --muted:#6b6b68; --line:#e4e4e1;
   --accent:#3b6ea8; --accent-soft:#eaf1f9;
   --error:#b3261e; --warn:#8a5a00; --info:#4a4a48;
-  --mod:#3b6ea8; --ns:#7a7a76; --file:#5c8a5c;
+  --mod:#3b6ea8; --ns:#70706c; --file:#4b784b;
   --dep:#a35a2a; --call:#6b4c9a; --fn:#8a5a00; --ext:#2a7a6f;
   --tint:200,100,0; --ta1:.14; --ta2:.3; --ta3:.48; --ta4:.68;
   --pt-registry:0,70,140; --pt-debounce:185,135,0; --pt-event_bus:0,125,90; --pt-retry_backoff:175,70,140; --pt-state_machine:150,40,10; --pt-memoize:45,135,195; --pa:.5;
@@ -729,6 +729,11 @@ details>summary{cursor:pointer;font-size:13px;color:var(--muted);padding:8px 0}
 .hnode{position:absolute;box-sizing:border-box;padding:7px 10px;border:1px solid var(--line);
   border-radius:7px;background:var(--panel);cursor:pointer;overflow:hidden}
 .hnode:hover{border-color:var(--accent);z-index:1}
+/* The box the keyboard is on. Never dimmed, also while a pin holds the focus
+   on another box: the reader has to see where the next key acts. */
+.hnode:focus{outline:none}
+.hnode:focus-visible{outline:2px solid var(--accent);outline-offset:2px;z-index:3}
+#hgraph.focusing .hnode:focus-visible{opacity:1}
 /* Pinned: the focus is being held rather than followed. A ring rather than
    a different colour, because the box keeps whatever its language and kind
    already say about it — this adds a state, it does not replace one. Without

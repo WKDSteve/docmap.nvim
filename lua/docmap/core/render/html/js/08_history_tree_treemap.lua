@@ -853,6 +853,10 @@ return [[
 
     hgraphNeighbours = built.neighbours || neighbours;
     hgraphEdgeNear = built.edgeNear || null;
+    hgraphWeighted = built.edges.filter(function(e){
+      return e.weight && e.from !== e.to && positions[e.from] && positions[e.to];
+    });
+    syncBoxKeys(positions, centerKey);
 
     // Rows are centered on the widest layer, so the centered box can sit
     // thousands of pixels from the left edge on a wide map — without this,

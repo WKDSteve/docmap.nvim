@@ -429,6 +429,8 @@ return [[
   var ctx = document.getElementById("ctx");
   var ctxItems = [];
   var ctxHi = -1;
+  // Opened by the menu key on a diagram box, which opens it at the box.
+  var ctxByKey = false;
 
   function describeTarget(el){
     while(el && el !== document.body){
@@ -457,7 +459,7 @@ return [[
     return null;
   }
 
-  function ctxClose(){ ctx.classList.remove("open"); ctxItems = []; ctxHi = -1; }
+  function ctxClose(){ ctx.classList.remove("open"); ctxItems = []; ctxHi = -1; ctxByKey = false; }
 
   function buildMenu(tg){
     var n = byId[tg.nodeId];
@@ -608,6 +610,9 @@ return [[
   }
 
   document.addEventListener("contextmenu", function(ev){
+    // The browser follows the menu key with an event of its own; the menu is
+    // open already, at the box. (Button 2 is the pointer.)
+    if(ctxByKey && ev.button !== 2 && ctx.classList.contains("open")){ ev.preventDefault(); return; }
     var t = describeTarget(ev.target);
     if(!t || !byId[t.nodeId]) return;
     ev.preventDefault();

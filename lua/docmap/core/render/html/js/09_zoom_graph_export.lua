@@ -207,6 +207,8 @@ return [[
   // Set by a view whose focus is more than "the edges that touch this box"
   // (the Rings light the whole chain back to the entry); null otherwise.
   var hgraphEdgeNear = null;
+  // The edges on screen that stand for a number of calls (Module Calls).
+  var hgraphWeighted = [];
 
   function boxOf(target){
     var el = target;
@@ -352,7 +354,14 @@ return [[
   function unpin(){
     if(pinnedKey === null) return;
     pinnedKey = null;
+    restFocus();
+  }
+
+  // Nothing pointed at: the box the keyboard is on, or no focus at all.
+  function restFocus(){
     clearFocus();
+    var el = keyedBox !== null && hboxes[keyedBox];
+    if(el && document.activeElement === el) focusOn(keyedBox);
   }
 
   hgraph.addEventListener("mouseover", function(ev){
@@ -364,13 +373,13 @@ return [[
     // mouseleave only fires when the pointer leaves #hgraph entirely, so
     // without this the last box hovered stayed lit while the cursor sat in
     // empty space next to it.
-    if(!box){ clearFocus(); return; }
+    if(!box){ restFocus(); return; }
     focusOn(box.dataset.key);
   });
 
   hgraph.addEventListener("mouseleave", function(){
     if(pinnedKey !== null) return;
-    clearFocus();
+    restFocus();
   });
 
   // Escape releases, the same meaning it already carries for this page's
@@ -378,6 +387,184 @@ return [[
   document.addEventListener("keydown", function(ev){
     if(ev.key === "Escape" && pinnedKey !== null){ unpin(); }
   });
+
+  // =====================================================================
+  // The diagram by keyboard: one tab stop, the arrows walk the boxes.
+  //
+  // Roving tabindex like the lists (see `rovingList`), but over a plane: the
+  // neighbour comes from where the boxes stand. The analytic position is
+  // read (`style.left`/`top`), not the rectangle on screen, because a redraw
+  // animates the boxes for ANIM_MS and a key pressed meanwhile would measure
+  // them in flight.
+  //
+  // Everything a key does is what the pointer already does: `actOn`, `pin`,
+  // `focusOn`, `openMenu`. Nothing here draws or remembers more than which
+  // box has the focus.
+  // =====================================================================
+  // The box the keyboard is on (its key), or null. Not set by a mouse click,
+  // which focuses the box too: a click is followed by the pointer.
+  var keyedBox = null;
+
+  // Dimmed by hand or by the language legend: out of the pointer's reach
+  // (`pointer-events:none`), so out of the arrows' reach too.
+  function boxReachable(el){
+    return !el.classList.contains("hidden") && !el.classList.contains("langoff") &&
+      !el.classList.contains("leaving");
+  }
+
+  function boxRect(el){
+    var x = parseFloat(el.style.left) || 0, y = parseFloat(el.style.top) || 0;
+    var w = el.offsetWidth, h = el.offsetHeight;
+    return { l: x, t: y, r: x + w, b: y + h, cx: x + w / 2, cy: y + h / 2 };
+  }
+
+  // Along a layer (Left/Right, or Up/Down in a sideways graph): the closest
+  // box beside this one. Across the layers: the closest layer that way, and
+  // in it the box nearest to this one's middle, so no layer is skipped
+  // because none of its boxes stands exactly above or below.
+  function neighbourBox(from, dir){
+    var horizontal = dir === "ArrowLeft" || dir === "ArrowRight";
+    var forward = dir === "ArrowRight" || dir === "ArrowDown";
+    var a = boxRect(from);
+    var found = [];
+    Object.keys(hboxes).forEach(function(k){
+      var el = hboxes[k];
+      if(el === from || !boxReachable(el)) return;
+      var b = boxRect(el);
+      var gap = horizontal ? (forward ? b.l - a.r : a.l - b.r) : (forward ? b.t - a.b : a.t - b.b);
+      if(gap < -1) return;
+      var beside = horizontal ? (b.t < a.b && b.b > a.t) : (b.l < a.r && b.r > a.l);
+      found.push({ el: el, gap: gap, beside: beside,
+        off: horizontal ? Math.abs(b.cy - a.cy) : Math.abs(b.cx - a.cx) });
+    });
+    if(horizontal !== isLR()) found = found.filter(function(c){ return c.beside; });
+    if(!found.length) return null;
+    var near = Math.min.apply(null, found.map(function(c){ return c.gap; }));
+    return found.filter(function(c){ return c.gap <= near + BOX_H / 2; })
+      .sort(function(p, q){ return (p.off - q.off) || (p.gap - q.gap); })[0].el;
+  }
+
+  // Reading order: top to bottom, left to right.
+  function boxesInOrder(){
+    return Object.keys(hboxes).map(function(k){ return hboxes[k]; }).filter(boxReachable)
+      .sort(function(p, q){
+        var a = boxRect(p), b = boxRect(q);
+        return (a.t - b.t) || (a.l - b.l);
+      });
+  }
+
+  function setTabStop(el){
+    Object.keys(hboxes).forEach(function(k){ hboxes[k].tabIndex = hboxes[k] === el ? 0 : -1; });
+  }
+
+  function focusBox(el){
+    setTabStop(el);
+    el.focus({ preventScroll: true });
+    el.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+
+  // The number on a weighted arrow is one hover away; for the keyboard it is
+  // one focus away, for all arrows of the box at once, beside the box.
+  var KEY_TIP_ROWS = 8;
+  function keyTip(el){
+    var key = el.dataset.key;
+    var rows = hgraphWeighted.filter(function(e){ return e.from === key || e.to === key; })
+      .sort(function(p, q){ return q.weight - p.weight; });
+    if(!rows.length){ edgeTipHide(); el.removeAttribute("aria-describedby"); return; }
+    var html = rows.slice(0, KEY_TIP_ROWS).map(function(e){
+      return edgeTipRow(e.from, e.to, e.weight);
+    });
+    if(rows.length > KEY_TIP_ROWS) html.push('<div class="et-row et-back">+' + (rows.length - KEY_TIP_ROWS) + "</div>");
+    var tip = edgeTipShow(html.join(""));
+    el.setAttribute("aria-describedby", tip.id);
+    var r = el.getBoundingClientRect();
+    var x = r.left, y = r.bottom + 6;
+    if(x + tip.offsetWidth > window.innerWidth) x = window.innerWidth - tip.offsetWidth - 4;
+    if(y + tip.offsetHeight > window.innerHeight) y = r.top - tip.offsetHeight - 6;
+    tip.style.left = Math.max(4, x) + "px";
+    tip.style.top = Math.max(4, y) + "px";
+  }
+
+  function showKeyed(){
+    var el = keyedBox !== null && hboxes[keyedBox];
+    if(!el || document.activeElement !== el) return;
+    if(pinnedKey === null) focusOn(keyedBox);
+    keyTip(el);
+  }
+
+  hgraph.addEventListener("focusin", function(ev){
+    var box = boxOf(ev.target);
+    if(!box) return;
+    setTabStop(box);
+    if(!box.matches(":focus-visible")) return;
+    keyedBox = box.dataset.key;
+    // After the browser has scrolled the box into view: the card stands
+    // beside it.
+    requestAnimationFrame(showKeyed);
+  });
+
+  function dropKeyed(){
+    if(!keyedBox) return;
+    keyedBox = null;
+    edgeTipHide();
+    if(pinnedKey === null) clearFocus();
+  }
+  hgraph.addEventListener("focusout", dropKeyed);
+
+  hgraphWrap.addEventListener("scroll", function(){
+    var el = keyedBox !== null && hboxes[keyedBox];
+    if(el) keyTip(el);
+  });
+
+  hgraph.addEventListener("keydown", function(ev){
+    var box = boxOf(ev.target);
+    if(!box || ev.defaultPrevented || ctx.classList.contains("open")) return;
+    if(ev.ctrlKey || ev.metaKey || ev.altKey) return;
+
+    if(ev.key === "ContextMenu" || (ev.key === "F10" && ev.shiftKey)){
+      var tg = describeTarget(box);
+      if(!tg || !byId[tg.nodeId]) return;
+      ev.preventDefault();
+      var r = box.getBoundingClientRect();
+      openMenu(r.left + 12, r.bottom - 8, tg);
+      ctxByKey = true;
+      return;
+    }
+    if(ev.shiftKey) return;
+
+    var to = null;
+    if(/^Arrow(Up|Down|Left|Right)$/.test(ev.key)) to = neighbourBox(box, ev.key);
+    else if(ev.key === "Home") to = boxesInOrder()[0];
+    else if(ev.key === "End") to = boxesInOrder().pop();
+    else if(ev.key === "Enter"){ ev.preventDefault(); actOn(box); return; }
+    else if(ev.key === " "){
+      ev.preventDefault();
+      if(pinnedKey === box.dataset.key) unpin(); else pin(box.dataset.key);
+      return;
+    }
+    // Nothing that way: the key keeps its own meaning, the pane scrolls.
+    if(!to || to === box) return;
+    ev.preventDefault();
+    focusBox(to);
+  });
+
+  // After a draw: exactly one box is the tab stop. The one with the focus
+  // keeps both; when it is not in the new diagram, the focus goes to the
+  // middle instead of being dropped on the page.
+  function syncBoxKeys(positions, centerKey){
+    var active = boxOf(document.activeElement);
+    var had = active && hboxes[active.dataset.key] === active ? active : null;
+    var stop = had && positions[had.dataset.key] ? had : null;
+    if(!stop){
+      var center = centerKey ? hboxes[centerKey] : null;
+      stop = center && boxReachable(center) ? center : boxesInOrder()[0];
+    }
+    if(!stop) return;
+    setTabStop(stop);
+    if(had && had !== stop) stop.focus({ preventScroll: true });
+    // The edges are new and the boxes still travel.
+    if(keyedBox !== null) setTimeout(showKeyed, reducedMotion() ? 0 : ANIM_MS + 20);
+  }
 
   // =====================================================================
   // Graph toolbar. Direction and depth only apply to the directed views, so

@@ -747,23 +747,33 @@ return [[
   // other draw two separate edges (`pairKey` is directional), and which of
   // them is under the cursor is otherwise guesswork.
   var edgeTip = null;
-  function edgeHover(hit, path, e, weightByPair){
+  function edgeTipShow(html){
+    if(!edgeTip){
+      edgeTip = document.createElement("div");
+      edgeTip.className = "hedge-tip";
+      edgeTip.id = "hedge-tip";
+      document.body.appendChild(edgeTip);
+    }
+    setMarkup(edgeTip, html);
+    edgeTip.classList.add("on");
+    return edgeTip;
+  }
+  function edgeTipHide(){ if(edgeTip) edgeTip.classList.remove("on"); }
+  function edgeTipRow(from, to, weight){
     function label(id){ var n = byId[id]; return (n && (n.module || n.name)) || id; }
+    return '<div class="et-row"><span class="et-n">' + weight + '</span> ' +
+      (weight === 1 ? "call" : "calls") + " " + esc(label(from)) + " → " + esc(label(to)) + "</div>";
+  }
+
+  function edgeHover(hit, path, e, weightByPair){
     hit.addEventListener("mouseenter", function(){
-      if(!edgeTip){
-        edgeTip = document.createElement("div");
-        edgeTip.className = "hedge-tip";
-        document.body.appendChild(edgeTip);
-      }
       var back = weightByPair[e.to + " " + e.from];
-      var h = '<div class="et-row"><span class="et-n">' + e.weight + '</span> ' +
-        (e.weight === 1 ? "call" : "calls") + " " + esc(label(e.from)) + " → " + esc(label(e.to)) + "</div>";
+      var h = edgeTipRow(e.from, e.to, e.weight);
       if(back){
         h += '<div class="et-row et-back"><span class="et-n">' + back + '</span> ' +
           (back === 1 ? "call" : "calls") + " back</div>";
       }
-      setMarkup(edgeTip, h);
-      edgeTip.classList.add("on");
+      edgeTipShow(h);
       // Widen the real edge while it is described, so it is unambiguous which
       // of several overlapping lines the readout belongs to. Set inline and
       // restored on leave: the weighted edges already carry an inline
@@ -784,7 +794,7 @@ return [[
       edgeTip.style.top = Math.max(4, y) + "px";
     });
     hit.addEventListener("mouseleave", function(){
-      if(edgeTip) edgeTip.classList.remove("on");
+      edgeTipHide();
       path.style.strokeWidth = path.dataset.w || "";
       path.style.opacity = "";
     });

@@ -36,6 +36,14 @@ the top N levels of a deep tree, turning every node that used to sit at that
 depth into its own parallel root — useful the moment a tree is several
 directories deep before anything interesting starts.
 
+Every diagram works without a mouse. It is one tab stop: Tab goes to a box, the
+arrows go to the next box that way (Home and End to the first and the last), and
+the focused box lights up its connections as hovering does. Enter does what a
+click on a held box does (center it, or open the module), Space holds and
+releases the connections, the menu key (or Shift+F10) opens the right-click menu,
+and Escape lets go. In Module Calls the focused box also lists the calls behind
+its arrows. Where no box lies in a direction, the arrow scrolls.
+
 Opened without a center in the URL, Deps, Calls and Module Calls do not start
 on the root — a folder that requires nothing and declares no functions — but
 on the node with the most edges of their kind, and say so under the graph; a

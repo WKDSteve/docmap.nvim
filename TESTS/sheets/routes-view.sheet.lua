@@ -133,6 +133,28 @@ return {
         .. " === 21 && /view=routes/.test(location.hash) && document.getElementById('view-hierarchy').classList.contains('active')",
       note = "leads to the Routes view, all trees",
     },
+    { wait = "new Promise(done => setTimeout(() => done(true), 500))", note = "the boxes stand" },
+    {
+      expect = [=[(() => {
+  const boxes = [...document.querySelectorAll('#hstage .hnode:not(.leaving)')];
+  const stops = boxes.filter(b => b.tabIndex === 0);
+  if(stops.length !== 1) throw new Error(stops.length + ' tab stops of ' + boxes.length);
+  const seen = new Set([stops[0]]), queue = [stops[0]];
+  while(queue.length){
+    const from = queue.shift();
+    for(const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']){
+      from.focus();
+      from.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      const to = document.activeElement;
+      if(!seen.has(to)){ seen.add(to); queue.push(to); }
+    }
+  }
+  const lost = boxes.filter(b => !seen.has(b)).map(b => b.dataset.key);
+  if(lost.length) throw new Error('not reached with the arrows: ' + lost.join(', '));
+  return true;
+})()]=],
+      note = "by keyboard: one tab stop, every segment reached with the arrows (see hierarchy-keyboard)",
+    },
   },
   judge = {
     "the two route trees read as trees: a root on top, segments below what holds them, no box over another (trees-light)",
