@@ -302,6 +302,33 @@ return function(H)
       .. "nothing"
   )
 
+  -- The log directory moved below the state one in 0.13: an older editor's answer is mapped to the
+  -- newest, a 0.13 answer and a version-less call are left alone.
+  local log_case
+  for _, c in ipairs(cases.sorted()) do
+    if c.id == "fn.stdpath/log" then
+      log_case = c
+    end
+  end
+  ok(log_case ~= nil, "oracle: the corpus has the stdpath log case")
+  if log_case then
+    eq(
+      cases.oracle_answer(log_case, '"/s/nvim"', { major = 0, minor = 12 }),
+      '"/s/nvim/logs"',
+      "oracle: 0.12 state directory -> logs"
+    )
+    eq(
+      cases.oracle_answer(log_case, '"/s/nvim/logs"', { major = 0, minor = 12 }),
+      '"/s/nvim/logs"',
+      "oracle: mapped once"
+    )
+    eq(
+      cases.oracle_answer(log_case, '"/s/nvim"', { major = 0, minor = 13 }),
+      '"/s/nvim"',
+      "oracle: 0.13 is not mapped"
+    )
+  end
+
   ok(compared > 40, "shim behavior: compared " .. compared .. " cases against the real vim.*")
   eq(
     table.concat(mismatches, "\n    "),

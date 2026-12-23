@@ -471,6 +471,8 @@ end
 --               order the editor leaves to the platform.
 --   needs       `"puc"`: only the PUC runner answers this one (see below).
 --   local_only  never written to the expectations file (env-dependent).
+--   split       `{ since = {maj, min}, before, after }` or `{ since, map }`: an editor older than `since`
+--               answers differently on purpose; `map(value)` gives the newest answer for env-dependent values.
 --   why         what the case is *for*. Not decoration: several of these
 --               were red on first run, and the sentence is the finding.
 -- ---------------------------------------------------------------------
@@ -901,6 +903,17 @@ M.cases = {
     args = { "log" },
     normalize = "slashes",
     local_only = true,
+    why = "Neovim 0.13 moved the log into a `logs` directory below the state one",
+    split = {
+      since = { 0, 13 },
+      -- `value` is the canonical (quoted) answer, so the closing quote is part of the shape.
+      map = function(value)
+        local path = value:match('^"(.*)"$')
+        if path and not path:gsub("\\", "/"):match("/logs$") then
+          return '"' .. path .. '/logs"'
+        end
+      end,
+    },
   },
 
   -- ------------------------------------------- the rules.nvim engine's surface
@@ -1845,6 +1858,11 @@ function M.oracle_answer(case, value, version)
   end
   local older = version.major < split.since[1]
     or (version.major == split.since[1] and version.minor < split.since[2])
+  if older and split.map then
+    -- Env-dependent answers (a path) cannot be pinned as literals: `map` returns the newest
+    -- editor's answer for exactly the older shape, nil for anything else.
+    return split.map(value) or value
+  end
   if older and value == split.before then
     return split.after
   end

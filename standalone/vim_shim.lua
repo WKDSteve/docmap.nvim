@@ -1499,7 +1499,7 @@ end
 ---variables win over the defaults on Windows too -- both measured on Windows
 ---(`foo` -> `<Local>/foo`, `<Local>/foo-data`, `$TEMP/foo`; `XDG_DATA_HOME=D`
 ---gives `D/nvim-data`). There `data`, `state` and `log` carry a `-data`
----suffix and `log` lives in the state directory.
+---suffix; `log` is the `logs` directory below the state one (Neovim 0.13; older editors used the state directory itself).
 ---@param what string One of "cache"|"data"|"config"|"state"|"log".
 ---@return string
 function vim.fn.stdpath(what)
@@ -1520,9 +1520,10 @@ function vim.fn.stdpath(what)
       cache = env("XDG_CACHE_HOME", temp) .. "/" .. appname,
       data = env("XDG_DATA_HOME", local_app) .. "/" .. data_name,
       config = env("XDG_CONFIG_HOME", local_app) .. "/" .. appname,
-      -- Neovim keeps state and log in the same `-data` directory on Windows.
+      -- Neovim 0.13 keeps the log in a `logs` directory below the state one (0.12: the state
+      -- directory itself).
       state = state,
-      log = state,
+      log = state .. "/logs",
     }
   else
     local home = env("HOME", ".")
@@ -1532,7 +1533,7 @@ function vim.fn.stdpath(what)
       data = env("XDG_DATA_HOME", home .. "/.local/share") .. "/" .. appname,
       config = env("XDG_CONFIG_HOME", home .. "/.config") .. "/" .. appname,
       state = state,
-      log = state,
+      log = state .. "/logs",
     }
   end
 
