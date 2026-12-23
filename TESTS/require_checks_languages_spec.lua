@@ -15,7 +15,9 @@ return function(H)
   local check = require("docmap.core.check")
 
   local function has(lang)
-    return (pcall(vim.treesitter.language.add, lang))
+    -- a missing parser is a nil from `language.add`, not an error
+    local added, loaded = pcall(vim.treesitter.language.add, lang)
+    return added and loaded == true
   end
 
   ---@param files table<string, string[]>
@@ -76,7 +78,7 @@ return function(H)
       "a Rust parent's `mod child;` and the child's `use super::` are no cycle"
     )
   else
-    print("n/a  require checks: rust parser not installed")
+    H.no_parser("rust", "require checks")
   end
 
   -- TypeScript.
@@ -103,7 +105,7 @@ return function(H)
       "the same two files with a value import are one"
     )
   else
-    print("n/a  require checks: typescript parser not installed")
+    H.no_parser("typescript", "require checks")
   end
 
   -- A Telescope extension.
@@ -149,7 +151,9 @@ return function(H)
       0,
       "`import io` in Python is not a miss against a Kotlin package `io`"
     )
+  elseif not has("python") then
+    H.no_parser("python", "require checks, a Python import beside Kotlin")
   else
-    print("n/a  require checks: python or kotlin parser not installed")
+    print("n/a  require checks: kotlin parser not installed") -- CI does not build it
   end
 end

@@ -20,7 +20,7 @@ return function(H)
   -- erroring when the parser is missing, so the pcall reports success.
   local ok_js, has_js = pcall(vim.treesitter.language.add, "javascript")
   if not (ok_js and has_js) then
-    print("n/a  lang.js gaps: javascript parser not installed")
+    H.no_parser("javascript", "lang.js gaps")
     return
   end
 

@@ -20,7 +20,7 @@ return function(H)
 
   local ok_js, has_js = pcall(vim.treesitter.language.add, "javascript")
   if not (ok_js and has_js) then
-    print("n/a  lang.js summary sentence: javascript parser not installed")
+    H.no_parser("javascript", "lang.js summary sentence")
     return
   end
 

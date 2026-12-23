@@ -47,10 +47,7 @@ return function(H)
   eq(py.line_comments[1], "#")
 
   if not (ok_add and has_python) then
-    ok(
-      true,
-      "lang.python: python parser not installed — skipping the rest (see this file's header)"
-    )
+    H.no_parser("python", "lang.python")
     return
   end
 

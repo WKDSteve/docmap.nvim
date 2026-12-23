@@ -43,7 +43,7 @@ return function(H)
   )
 
   if not (ok_add and has_go) then
-    print("n/a  lang.go: go parser not installed")
+    H.no_parser("go", "lang.go")
     return
   end
 
