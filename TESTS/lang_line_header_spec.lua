@@ -95,7 +95,7 @@ return function(H)
       "rust: `//!` still wins over a `//` block"
     )
   else
-    print("n/a  line header rust: rust parser not installed")
+    H.no_parser("rust", "line header rust")
   end
 
   if has("cpp") then

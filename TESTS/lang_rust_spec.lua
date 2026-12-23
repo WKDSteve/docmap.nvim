@@ -46,7 +46,7 @@ return function(H)
   )
 
   if not (ok_add and has_rust) then
-    print("n/a  lang.rust: rust parser not installed")
+    H.no_parser("rust", "lang.rust")
     return
   end
 

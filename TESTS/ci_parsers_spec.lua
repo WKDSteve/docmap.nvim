@@ -44,6 +44,7 @@ return function(H)
     built[name] = true
   end
   built.c = true -- Neovim ships it
+  built.tsx = built.typescript -- the entry `typescript` builds both
   local asked = 0
   for _, path in ipairs(vim.fn.glob("TESTS/*_spec.lua", true, true)) do
     if not path:find("ci_parsers_spec", 1, true) then
@@ -56,5 +57,5 @@ return function(H)
       end
     end
   end
-  ok(asked > 0, "the C++ specs ask through H.no_parser")
+  ok(asked > 0, "the language specs ask through H.no_parser")
 end

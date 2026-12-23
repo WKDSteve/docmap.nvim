@@ -104,7 +104,7 @@ return function(H)
   if ok_js and has_js then
     ok(names["polyglotFixtureJoin"], "polyglot: the JS function is extracted too")
   else
-    print("n/a  polyglot: javascript parser not installed (function-level JS assertions)")
+    H.no_parser("javascript", "polyglot (function-level JS assertions)")
   end
   if ok_js and has_js and ok_ts and has_ts then
     -- A relative specifier resolving to a node at all. Before this, `./util.js`
@@ -133,9 +133,7 @@ return function(H)
     -- An import is a fact, not a guess: the heuristic path would have marked
     -- this `heuristic`, and does not run at all here.
     eq(crossed and crossed.confidence, "exact", "polyglot: ... and is exact, not heuristic")
-  else
-    print(
-      "n/a  polyglot: javascript or typescript parser not installed (the import of parse.ts and its call)"
-    )
+  elseif not (ok_ts and has_ts) then
+    H.no_parser("typescript", "polyglot (the import of parse.ts and its call)")
   end
 end

@@ -324,8 +324,10 @@ return function(H)
       "routes payload: the page carries the route trees"
     )
     eq(#payload.routes.roots, 2, "routes payload: one tree per router directory")
+  elseif not has_parser("tsx") then
+    H.no_parser("tsx", "routes fixture")
   else
-    print("n/a  routes fixture: the tsx and typescript parsers are not installed")
+    H.no_parser("typescript", "routes fixture")
   end
   -- a page of a tree without routes carries none (maps_page is Lua, so this needs no parser)
   do

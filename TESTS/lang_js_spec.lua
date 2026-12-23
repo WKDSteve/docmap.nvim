@@ -23,7 +23,7 @@ return function(H)
   -- The real signal is the function's own return value.
   local ok_js, has_js = pcall(vim.treesitter.language.add, "javascript")
   if not (ok_js and has_js) then
-    print("n/a  lang.js: javascript parser not installed")
+    H.no_parser("javascript", "lang.js")
     return
   end
 
@@ -333,5 +333,7 @@ return function(H)
     local ts_fns = require("docmap.core.lang_registry").get("ts").scan_file(ts_fixture)
     eq(#ts_fns, 1, "lang.ts: shares ecma.lua's recognizer, registered under its own extension")
     os.remove(ts_fixture)
+  else
+    H.no_parser("typescript", "lang.ts")
   end
 end

@@ -51,7 +51,7 @@ return function(H)
   )
 
   if not (ok_add and has_go) then
-    print("n/a  go_calls: go parser not installed")
+    H.no_parser("go", "go_calls")
     return
   end
 
