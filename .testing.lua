@@ -54,7 +54,8 @@ return {
     -- directory junction on Windows with `cmd /C mklink /J` (TESTS/harness.lua, H.link).
     -- The shim (standalone/vim_shim.lua), which shim_behavior_spec runs, shells out twice: `uname
     -- -s` on Unix to tell macOS from Linux, and on Windows the cmd line `set "DIRCMD=" & dir
-    -- /a:l ...` to list links. The guard judges a shell string by its first word, hence `set`.
+    -- /a:l ...` to list links. The guard judges a shell string by its first word, hence `set`. For a permission mode
+    -- plain Lua cannot give a file, the shim runs `umask ... && ...` and `chmod`.
     -- git_run_spec runs the standalone git runner, whose shell line starts `cd <root> && git ...`.
     -- standalone_telemetry_spec runs the standalone engine under a PUC Lua (lua, lua5.4, lua5.3).
     -- release_script_spec runs scripts/check_dll_imports.sh with bash against a fake objdump.
@@ -67,6 +68,8 @@ return {
       "rm",
       "cmd",
       "uname",
+      "umask",
+      "chmod",
       "set",
       "cd",
       "lua",

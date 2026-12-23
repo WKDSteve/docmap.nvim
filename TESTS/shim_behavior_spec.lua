@@ -490,7 +490,7 @@ return function(H)
       uv.fs_close(fd2)
     end
     step("open w truncates", read_all(dir .. "/a.txt"))
-    step("mode of a file", uv.fs_stat(dir .. "/a.txt").mode % 4096)
+    step("a file has a mode", type(uv.fs_stat(dir .. "/a.txt").mode))
     local fd3 = uv.fs_open(dir .. "/b.txt", "wx", 420)
     if fd3 then
       uv.fs_write(fd3, "new", 0)
@@ -531,6 +531,85 @@ return function(H)
     eq(shim_steps[i], real_steps[i], "shim behavior: write step " .. i)
   end
   vim.fn.delete(write_scratch, "rf")
+
+  -- The permission bits, under umasks this sets itself (the machine's own once hid that the shim ignored them: under
+  -- 0022 a file asked for with 0644 is right by chance). Compared with libuv, and said outright for a private file.
+  -- Not on Windows, which has no such bits.
+  if vim.fn.has("win32") == 0 then
+    local ffi = require("ffi")
+    pcall(ffi.cdef, "unsigned int umask(unsigned int mask);")
+    local function mode_answers(surface, dir)
+      local uv = surface.uv
+      vim.fn.mkdir(dir, "p")
+      local out = {}
+      local function mode_of(name)
+        local st = uv.fs_stat(dir .. "/" .. name)
+        return st and ("%o"):format(st.mode % 4096) or "missing"
+      end
+      local function create(name, flags, mode)
+        local fd = uv.fs_open(dir .. "/" .. name, flags, mode)
+        local before = mode_of(name)
+        local wrote = fd and uv.fs_write(fd, "x", 0)
+        if fd then
+          uv.fs_close(fd)
+        end
+        out[#out + 1] = ("%s %s %o: %s, %s, %s"):format(
+          name,
+          flags,
+          mode,
+          before,
+          mode_of(name),
+          tostring(wrote)
+        )
+      end
+      for _, mode in ipairs({ 384, 416, 420, 438, 493 }) do -- 0600 0640 0644 0666 0755
+        create(("new-%o"):format(mode), "wx", mode)
+        create(("made-%o"):format(mode), "w", mode)
+      end
+      create("made-600", "w", 438) -- there already: it keeps its mode
+      create('it\'s $HOME `x` "y"', "wx", 384)
+      for _, mode in ipairs({ 448, 493, 511 }) do -- 0700 0755 0777
+        local name = ("dir %o"):format(mode)
+        out[#out + 1] = ("%s: %s, %s"):format(
+          name,
+          tostring(uv.fs_mkdir(dir .. "/" .. name, mode)),
+          mode_of(name)
+        )
+        out[#out + 1] = "again: " .. tostring(uv.fs_mkdir(dir .. "/" .. name, mode))
+      end
+      out[#out + 1] = "no parent: " .. tostring(uv.fs_mkdir(dir .. "/no/such", 448))
+      -- what `lib.nvim.fs.write.atomic` does to keep the mode of the file it replaces: exact, whatever the umask
+      local fd = assert(uv.fs_open(dir .. "/replaced", "wx", 420))
+      for _, mode in ipairs({ 384, 436 }) do -- 0600 0664
+        out[#out + 1] = ("fchmod %o: %s, %s"):format(
+          mode,
+          tostring(uv.fs_fchmod and uv.fs_fchmod(fd, mode)),
+          mode_of("replaced")
+        )
+      end
+      uv.fs_close(fd)
+      return out
+    end
+    local modes = vim.fn.tempname() .. "-shim-modes"
+    for _, mask in ipairs({ 18, 2, 63 }) do -- 0022 0002 0077
+      local old = ffi.C.umask(mask)
+      local ran, shim_modes, real_modes = pcall(function()
+        local dir = ("%s/%d"):format(modes, mask)
+        return mode_answers(shim, dir .. "/shim"), mode_answers(vim, dir .. "/real")
+      end)
+      ffi.C.umask(old)
+      ok(ran, "shim behavior: the mode steps ran: " .. tostring(shim_modes))
+      eq(
+        shim_modes[1],
+        "new-600 wx 600: 600, 600, 1",
+        "a private file is private from its creation on"
+      )
+      for i = 1, math.max(#shim_modes, #real_modes) do
+        eq(shim_modes[i], real_modes[i], ("shim behavior: umask %o, mode step %d"):format(mask, i))
+      end
+    end
+    vim.fn.delete(modes, "rf")
+  end
 
   -- What the writers ask of the process and the host, compared where an answer can be: `os_getpid` is a positive
   -- whole number that stays the same, `os_uname().sysname` is the editor's on Windows and Linux (the two systems
@@ -581,6 +660,7 @@ return function(H)
     ["empty_dict"] = "run by the islist/decoded-empty-object case (PUC runner), against a decoded {}",
     ["uv.fs_write"] = "compared above, outside the corpus: the write steps",
     ["uv.fs_fsync"] = "compared above, outside the corpus: the write steps (a flush, said in the shim)",
+    ["uv.fs_fchmod"] = "compared above, outside the corpus: the mode steps",
     ["uv.fs_unlink"] = "compared above, outside the corpus: the write steps",
     ["uv.fs_rename"] = "compared above, outside the corpus: the write steps",
     ["uv.fs_utime"] = "compared above, outside the corpus: the write steps",
