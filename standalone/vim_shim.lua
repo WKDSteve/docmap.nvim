@@ -1689,12 +1689,28 @@ vim.fs = {}
 ---@param path string
 ---@return string
 function vim.fs.dirname(path)
-  local parent = to_slashes(path):match("^(.*)/[^/]*$")
+  path = to_slashes(path)
+  local parent = path:match("^(.*)/[^/]*$")
   if not parent then
     return "."
-  elseif parent == "" then
+  end
+  -- Neovim 0.13 also drops the separators in front of the last component
+  -- (`a//b` -> `a`, `/a//b` -> `/a`); 0.12 and older keep them (`a/`). The
+  -- shim has no editor to ask, so it answers as the newest one does and the
+  -- differential corpus names the older answer (`split` on the case). A path
+  -- that is only separators stays a root: a path that starts with exactly two
+  -- of them keeps `//` (POSIX leaves that one implementation-defined), any
+  -- other count is `/`.
+  local stripped = parent:gsub("/+$", "")
+  if stripped ~= "" then
+    -- three or more leading separators collapse to one (`///a/b` -> `/a`)
+    parent = stripped:gsub("^///+", "/")
+  elseif path:match("^//[^/]") or path:match("^//$") then
+    return "//"
+  else
     return "/"
-  elseif IS_WINDOWS and parent:match("^%a:$") then
+  end
+  if IS_WINDOWS and parent:match("^%a:$") then
     -- `C:/a` -> `C:/`, not `C:`: the drive root is a directory, the bare
     -- drive letter is a different thing entirely.
     --

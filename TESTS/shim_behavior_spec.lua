@@ -273,6 +273,7 @@ return function(H)
       local want, want_detail = cases.evaluate(vim, cases.materialize(case), fixture)
       local got, got_detail = cases.evaluate(shim, cases.materialize(case), fixture)
       compared = compared + 1
+      want = cases.oracle_answer(case, want, saved_vim.version())
       if want == "missing" or want:sub(1, 13) == "unknown-kind:" then
         unresolved[#unresolved + 1] = case.id .. " -> " .. want
       elseif even_out_cwd(want) ~= even_out_cwd(got) then

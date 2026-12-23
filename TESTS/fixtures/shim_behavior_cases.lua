@@ -474,6 +474,13 @@ end
 --   why         what the case is *for*. Not decoration: several of these
 --               were red on first run, and the sentence is the finding.
 -- ---------------------------------------------------------------------
+-- Neovim 0.13 stopped keeping the separators in front of the last component
+-- (`a//b` is `a`, was `a/`). The shim answers as the newest editor does; the
+-- `split` of a case pins the older editor's answer too, so a drift in either
+-- is still seen (see `M.oracle_answer`).
+local SEPARATOR_RUN_WHY =
+  "Neovim 0.13 drops a run of separators before the last component; 0.12 and older keep it"
+
 M.cases = {
   -- ---------------------------------------------------------------- trim
   { id = "trim/both-ends", path = "trim", args = { "\t x \n" } },
@@ -714,7 +721,55 @@ M.cases = {
       .. "and a shim that picks one of the two is wrong on the other host",
   },
   { id = "fs.dirname/dotdot", path = "fs.dirname", args = { "a/b/../c" } },
-  { id = "fs.dirname/double-separator", path = "fs.dirname", args = { "a//b" } },
+  {
+    id = "fs.dirname/double-separator",
+    path = "fs.dirname",
+    args = { "a//b" },
+    split = { since = { 0, 13 }, before = '"a/"', after = '"a"' },
+    why = SEPARATOR_RUN_WHY,
+  },
+  {
+    id = "fs.dirname/triple-separator",
+    path = "fs.dirname",
+    args = { "a///b" },
+    split = { since = { 0, 13 }, before = '"a//"', after = '"a"' },
+    why = SEPARATOR_RUN_WHY,
+  },
+  {
+    id = "fs.dirname/rooted-double-separator",
+    path = "fs.dirname",
+    args = { "/a//b" },
+    split = { since = { 0, 13 }, before = '"/a/"', after = '"/a"' },
+    why = SEPARATOR_RUN_WHY,
+  },
+  {
+    id = "fs.dirname/double-separator-root",
+    path = "fs.dirname",
+    args = { "//a" },
+    split = { since = { 0, 13 }, before = '"/"', after = '"//"' },
+    why = SEPARATOR_RUN_WHY,
+  },
+  {
+    id = "fs.dirname/triple-separator-root",
+    path = "fs.dirname",
+    args = { "///a" },
+    split = { since = { 0, 13 }, before = '"//"', after = '"/"' },
+    why = SEPARATOR_RUN_WHY,
+  },
+  {
+    id = "fs.dirname/triple-separator-root-child",
+    path = "fs.dirname",
+    args = { "///a/b" },
+    split = { since = { 0, 13 }, before = '"///a"', after = '"/a"' },
+    why = SEPARATOR_RUN_WHY,
+  },
+  {
+    id = "fs.dirname/trailing-double-separator",
+    path = "fs.dirname",
+    args = { "a//" },
+    split = { since = { 0, 13 }, before = '"a/"', after = '"a"' },
+    why = SEPARATOR_RUN_WHY,
+  },
   { id = "fs.dirname/dot-prefix", path = "fs.dirname", args = { "./a" } },
 
   -- ---------------------------------------------------- fn.fnamemodify :t
@@ -1765,12 +1820,35 @@ function M.write_expectations(surface, root, out_path)
         fd:close()
         error(("case %q has an %s"):format(case.id, value), 0)
       end
+      local version = surface.version and surface.version()
+      value = M.oracle_answer(case, value, type(version) == "table" and version or nil)
       fd:write(case.id, "\t", value, "\n")
       n = n + 1
     end
   end
   fd:close()
   return n
+end
+
+---`value` is what the editor answered. For an editor older than `case.split.since`
+---that differs from the newest one on purpose, the answer is mapped to the
+---newest editor's (`split.after`) -- but only when it is exactly the older answer the
+---case pins (`split.before`), so an older editor drifting is still a mismatch.
+---@param case table
+---@param value string Canonical answer of the editor
+---@param version { major: integer, minor: integer }|nil `vim.version()` of that editor
+---@return string
+function M.oracle_answer(case, value, version)
+  local split = case.split
+  if not split or not version then
+    return value
+  end
+  local older = version.major < split.since[1]
+    or (version.major == split.since[1] and version.minor < split.since[2])
+  if older and value == split.before then
+    return split.after
+  end
+  return value
 end
 
 ---Read back what `write_expectations` wrote.
