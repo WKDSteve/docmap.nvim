@@ -81,6 +81,18 @@ return function(H)
     eq(c2.hits, c1.misses, "warm: every result comes from the cache")
     eq(files(), n_cold, "warm: and nothing is added")
 
+    -- `scan_file` and `markers` both key on the text of a file: it is hashed once
+    local beta = table.concat(vim.fn.readfile(root .. "/lua/proj/beta/init.lua", "b"), "\n")
+    local hashed, orig_sha = 0, vim.fn.sha256
+    vim.fn.sha256 = function(s)
+      hashed = hashed + (s == beta and 1 or 0)
+      return orig_sha(s)
+    end
+    local ran, run_err = pcall(run)
+    vim.fn.sha256 = orig_sha
+    assert(ran, run_err)
+    eq(hashed, 1, "warm: the text of a file is hashed once for both results")
+
     -- the clock is not the key: touching a file without changing it is a hit
     local alpha = root .. "/lua/proj/alpha/init.lua"
     vim.uv.fs_utime(alpha, os.time() + 3600, os.time() + 3600)

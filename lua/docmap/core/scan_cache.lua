@@ -215,6 +215,7 @@ end
 ---@field hits integer
 ---@field misses integer
 ---@field parsers table<string, string|false>
+---@field text_sha { text: string, sha: string }? The last text hashed: `scan_file` and `markers` ask in turn.
 local Cache = {}
 Cache.__index = Cache
 
@@ -268,9 +269,15 @@ function Cache:key(kind, backend, path)
   if text:find("\0", 1, true) then
     return nil
   end
+  -- Read again and compared (cheap), hashed once (not): a file that changed in between has another text.
+  local last = self.text_sha
+  if not last or last.text ~= text then
+    last = { text = text, sha = sha(text) }
+    self.text_sha = last
+  end
   local ext = (path:match("%.([%w_]+)$") or ""):lower()
   return sha(
-    table.concat({ self.engine, self.config, kind, backend.name, fp, ext, sha(text) }, "\n")
+    table.concat({ self.engine, self.config, kind, backend.name, fp, ext, last.sha }, "\n")
   )
 end
 

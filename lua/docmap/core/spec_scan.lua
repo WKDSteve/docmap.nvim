@@ -35,6 +35,16 @@ local TEST_QUERY = vim.treesitter.query.parse(
 ---@field members { alias: string, field: string, row: integer, negative: boolean }[] `alias.field` accesses, 0-based row; `negative`: the access only asserts the field is absent (`x.f == nil`, `is_nil(x.f)`, `not x.f`).
 ---@field assigned table<string, boolean> `alias.field` that the file itself assigns (`alias.field = …`): a seam or a stub of the spec, not a reference.
 
+---What `vim.treesitter.get_node_text` answers for a string source, without its per-call set-up: a tree of specs asks
+---for a few hundred thousand names.
+---@param node TSNode
+---@param src string
+---@return string
+local function text_of(node, src)
+  local _, _, from, _, _, to = node:range(true)
+  return src:sub(from + 1, to)
+end
+
 ---First node of a capture, across both `iter_matches` shapes.
 ---@param match table
 ---@param id integer?
@@ -69,14 +79,12 @@ local function bind_requires(facts, vars, exprs, src)
       local first_arg = args and args:named_child(0)
       if
         callee
-        and vim.treesitter.get_node_text(callee, src) == "require"
+        and text_of(callee, src) == "require"
         and first_arg
         and first_arg:type() == "string"
       then
-        local text = vim.treesitter.get_node_text(first_arg, src)
-        facts.module_of[vim.treesitter.get_node_text(name_node, src)] = (
-          text:gsub("^[\"']", ""):gsub("[\"']$", "")
-        )
+        local text = text_of(first_arg, src)
+        facts.module_of[text_of(name_node, src)] = (text:gsub("^[\"']", ""):gsub("[\"']$", ""))
       end
     end
   end
@@ -99,7 +107,7 @@ local function access_kind(access, src)
     return up ~= nil and up:type() == "assignment_statement", false
   end
   if kind == "unary_expression" then
-    return false, vim.treesitter.get_node_text(parent, src):match("^not%s") ~= nil
+    return false, text_of(parent, src):match("^not%s") ~= nil
   end
   local function has_nil(node)
     for child in node:iter_children() do
@@ -110,14 +118,14 @@ local function access_kind(access, src)
     return false
   end
   if kind == "binary_expression" then
-    local text = vim.treesitter.get_node_text(parent, src)
+    local text = text_of(parent, src)
     return false,
       has_nil(parent) and (text:find("==", 1, true) ~= nil or text:find("~=", 1, true) ~= nil)
   end
   if kind == "arguments" then
     local call = parent:parent()
     local callee = call and call:field("name")[1]
-    local name = callee and vim.treesitter.get_node_text(callee, src) or ""
+    local name = callee and text_of(callee, src) or ""
     return false, has_nil(parent) or name:match("is_nil$") ~= nil or name:match("falsy$") ~= nil
   end
   return false, false
@@ -134,7 +142,7 @@ local function parse(src)
 
   for id, node in IDENT_QUERY:iter_captures(root, src) do
     if IDENT_QUERY.captures[id] == "id" then
-      facts.names[vim.treesitter.get_node_text(node, src)] = true
+      facts.names[text_of(node, src)] = true
     end
   end
 
@@ -145,7 +153,7 @@ local function parse(src)
   for _, match in TEST_QUERY:iter_matches(root, src) do
     local bind_node = first(match, cap.bind)
     if bind_node then
-      local name = vim.treesitter.get_node_text(bind_node, src)
+      local name = text_of(bind_node, src)
       facts.bound[name] = (facts.bound[name] or 0) + 1
     end
 
@@ -158,8 +166,8 @@ local function parse(src)
     local tbl_node = first(match, cap.tbl)
     local field_node = first(match, cap.field)
     if tbl_node and field_node then
-      local alias = vim.treesitter.get_node_text(tbl_node, src)
-      local field = vim.treesitter.get_node_text(field_node, src)
+      local alias = text_of(tbl_node, src)
+      local field = text_of(field_node, src)
       local assigned, negative = access_kind(tbl_node:parent(), src)
       if assigned then
         facts.assigned[alias .. "." .. field] = true

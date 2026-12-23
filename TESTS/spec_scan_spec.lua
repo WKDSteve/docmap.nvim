@@ -35,6 +35,30 @@ return function(H)
   eq(f.members[1].field, "run")
   eq(f.members[1].row, 1)
 
+  -- names come straight from the source by byte: right behind multi-byte text and over several lines, and without
+  -- `get_node_text`, whose set-up per call was a good part of the time
+  local wide = H.tmpfile("_spec_scan_wide.lua")
+  fd = assert(io.open(wide, "wb"))
+  fd:write(
+    'local s = "äöü €" local mod = require(\n  "x.y"\n)\nreturn s, mod.last, (mod.gone\n  == nil)'
+  )
+  fd:close()
+  local text_calls, orig_text = 0, vim.treesitter.get_node_text
+  vim.treesitter.get_node_text = function(...)
+    text_calls = text_calls + 1
+    return orig_text(...)
+  end
+  local ran, w = pcall(spec_scan.facts, wide)
+  vim.treesitter.get_node_text = orig_text
+  assert(ran, w)
+  local names = vim.tbl_keys(w.names)
+  table.sort(names)
+  eq(table.concat(names, " "), "gone last mod require s", "names behind multi-byte text")
+  eq(w.module_of.mod, "x.y", "a require over several lines")
+  eq(w.members[1].field, "last")
+  eq(w.members[2].negative, true, "a comparison over two lines")
+  eq(text_calls, 0, "no name goes through get_node_text")
+
   eq(spec_scan.facts(path .. ".missing"), nil, "an unreadable file has no facts")
 
   eq(
