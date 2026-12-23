@@ -18,13 +18,17 @@ ROOT="$(pwd)"
 # The grammars, pinned by commit (third-party code that is compiled and loaded by the specs). All of them ship a
 # generated parser.c, so `tree-sitter build` (compile) is enough, never `tree-sitter generate`. Bump on purpose.
 #   javascript, typescript (+tsx): the ECMAScript backend; go: go_calls_spec.lua, the only gate on the package-scope
-#   resolver; python: python_calls_spec.lua (methods_need_receiver, imports); rust: rust_calls_spec.lua (`::` paths).
+#   resolver; python: python_calls_spec.lua (methods_need_receiver, imports); rust: rust_calls_spec.lua (`::` paths);
+#   cpp (v0.23.4): c_calls_spec.lua, lang_cfamily_spec.lua and the C++ part of lang_line_header_spec.lua. No entry for
+#   c: Neovim ships that parser. A grammar named here that is missing under CI is red where a spec asks
+#   `H.no_parser` (TESTS/harness.lua), not "n/a".
 GRAMMARS=(
   "javascript 58404d8cf191d69f2674a8fd507bd5776f46cb11"
   "typescript 75b3874edb2dc714fb1fd77a32013d0f8699989f"
   "go 2346a3ab1bb3857b48b29d779a1ef9799a248cd7"
   "python 26855eabccb19c6abf499fbc5b8dc7cc9ab8bc64"
   "rust 77a3747266f4d621d0757825e6b11edcbf991ca5"
+  "cpp f41e1a044c8a84ea9fa8577fdd2eab92ec96de02"
 )
 
 # fetch <repo> <commit> <dir>: exactly that commit, nothing else of the history.

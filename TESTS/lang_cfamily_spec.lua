@@ -6,7 +6,8 @@
 --
 -- Skips per language when that treesitter parser is not reachable, the same
 -- precedent `lang_js_spec.lua`, `lang_zig_spec.lua` and `lang_java_spec.lua`
--- set: CI does not install grammars this repository does not vendor. Every
+-- set. CI builds the C++ grammar (scripts/ci-setup.sh) and Neovim ships the C
+-- one, so there a missing C++ parser is a failure (`H.no_parser`). Every
 -- assertion below was run against a real parse during development, with
 -- grammars built from `tree-sitter/tree-sitter-c` and
 -- `tree-sitter/tree-sitter-cpp`.
@@ -207,7 +208,7 @@ return function(H)
   -- C++
   -- =====================================================================
   if not have("cpp", "DOCMAP_CPP_PARSER") then
-    print("n/a  lang.cpp: cpp parser not installed")
+    H.no_parser("cpp", "lang.cpp")
   else
     local hppfile = H.tmpfile(".hpp")
     local hw = assert(io.open(hppfile, "w"))

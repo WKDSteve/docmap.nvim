@@ -39,9 +39,11 @@ return function(H)
   local root = (vim.fn.getcwd():gsub("\\", "/")) .. "/TESTS/fixtures/ccalls"
   ok(vim.fn.isdirectory(root) == 1, "c_calls: the fixture tree is checked in")
 
-  if not (has("c") and has("cpp")) then
-    print("n/a  c_calls: the c or cpp parser is not installed")
-    return
+  for _, lang in ipairs({ "c", "cpp" }) do
+    if not has(lang) then
+      H.no_parser(lang, "c_calls")
+      return
+    end
   end
 
   local ir = require("docmap.core.scan").scan(require("docmap.config").build(root))

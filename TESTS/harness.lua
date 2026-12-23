@@ -22,6 +22,27 @@ function H.ok(v, msg)
   end
 end
 
+--- A spec cannot check a language because its parser is missing: print the n/a line, or fail where CI has built the
+--- parsers (`CI` and `DOCMAP_TS_PARSERS_DIR` are set, scripts/ci-setup.sh), so a grammar that got lost there is red.
+---@param lang string The parser that is missing.
+---@param what string What is not checked, the start of the n/a line.
+---@param env (fun(name: string): string|nil)|nil Default `os.getenv`.
+function H.no_parser(lang, what, env)
+  env = env or os.getenv
+  local ci, dir = env("CI") or "", env("DOCMAP_TS_PARSERS_DIR") or ""
+  if ci ~= "" and ci ~= "false" and dir ~= "" then
+    error(
+      ("FAIL %s: the %s parser is missing, and CI builds it into %s (scripts/ci-setup.sh)"):format(
+        what,
+        lang,
+        dir
+      ),
+      2
+    )
+  end
+  print(("n/a  %s: %s parser not installed"):format(what, lang))
+end
+
 --- Create a fresh temp file path (not created on disk).
 ---@param suffix string|nil
 ---@return string
