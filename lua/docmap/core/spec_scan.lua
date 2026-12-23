@@ -8,7 +8,9 @@
 --- tree, and keeps the *facts* (name sets, a few small tables), never the
 --- tree, for the rest of the scan (`ts_parse.memo`), so the peak memory the
 --- `ts_parse` header measured does not move. Outside a scan scope nothing is
---- kept and each call recomputes.
+--- kept and each call recomputes. Between scans the facts are kept on disk with
+--- the other per-file results (`core/scan_cache`), so an unchanged spec is not
+--- parsed again.
 
 local M = {}
 
@@ -183,6 +185,18 @@ local function parse(src)
   return facts
 end
 
+---@param path string
+---@return Docmap.SpecFacts?
+local function read(path)
+  local fd = io.open(path, "rb")
+  if not fd then
+    return nil
+  end
+  local src = fd:read("*a")
+  fd:close()
+  return parse(src)
+end
+
 ---The facts of the spec file at `path`, or `nil` when it cannot be read.
 ---@param path string
 ---@return Docmap.SpecFacts?
@@ -193,15 +207,16 @@ function M.facts(path)
     return hit
   end
 
-  local fd = io.open(path, "rb")
-  if not fd then
-    return nil
+  local cache = require("docmap.core.scan_cache").current()
+  local facts
+  if cache then
+    facts = cache:spec_facts(path, function()
+      return read(path)
+    end)
+  else
+    facts = read(path)
   end
-  local src = fd:read("*a")
-  fd:close()
-
-  local facts = parse(src)
-  if memo then
+  if memo and facts then
     memo[path] = facts
   end
   return facts

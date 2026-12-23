@@ -1164,12 +1164,8 @@ function M.scan(opts)
     end
   end
 
-  if cache then
-    cache:prune()
-  end
   -- Not in the IR: a warm scan must serialise byte for byte like a cold one.
-  M.last_cache = cache and { hits = cache.hits, misses = cache.misses, stored = cache.stored }
-    or nil
+  M.last_cache = cache and cache:finish() or nil
 
   return ir
 end

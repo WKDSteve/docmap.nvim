@@ -268,6 +268,8 @@ return function(H)
     prune = "lua_object",
     touch = "lua_object",
     scan_file = "lua_object",
+    spec_facts = "lua_object",
+    finish = "lua_object",
     reset = "lua_object",
     -- Installed by standalone/treesitter.lua onto the node metatable.
     start = "ts_shim",

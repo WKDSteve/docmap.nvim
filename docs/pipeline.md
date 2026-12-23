@@ -2789,7 +2789,8 @@ cache cold, 1.0 s warm and 5.5 s with the cache off; the warm one holds less mem
 because it also stores what it read (hash, JSON round trip, write).
 
 [`core/scan_cache.lua`](../lua/docmap/core/scan_cache.lua) keeps what the two per-file extractions of
-[`core/scan.lua`](../lua/docmap/core/scan.lua) return (a backend's `scan_file` and `markers.scan_file`); everything
+[`core/scan.lua`](../lua/docmap/core/scan.lua) return (a backend's `scan_file` and `markers.scan_file`) and, in
+`scan_full`, the facts `coverage` and `check` need from each spec file (`core/spec_scan.lua`); everything
 built from them (the tree, resolved calls, findings) is computed again on every scan, so a warm scan serialises to the
 same bytes as a cold one (`TESTS/scan_cache_spec.lua` pins that).
 
@@ -2802,7 +2803,8 @@ same bytes as a cold one (`TESTS/scan_cache_spec.lua` pins that).
   parse or is not ours is deleted and read as a miss. A result is stored only if it survives a JSON round trip equal.
 - **Bounded.** Entries over 4 MB are not stored; after a scan that stored something the directory is pruned to 20 000
   entries, oldest mtime first. An entry a scan read gets a fresh mtime at the end of that scan, at most once a day per
-  project (`used-<project>` stamp file), so an entry in use does not age out.
+  project (`used-<project>` stamp file), so an entry in use does not age out. In `scan_full` both happen after `check`,
+  also when a stage raised.
 - **Where, and off.** `stdpath("cache")/docmap/scan`, outside the repository. `opts.scan_cache = false` (default
   `true`) or `DOCMAP_SCAN_CACHE=0` switches it off; `DOCMAP_SCAN_CACHE=<dir>` moves it. A host without `vim.json` or
   `vim.fn.sha256` (the standalone build) runs without it. A scan called without going through `config.build` has no
