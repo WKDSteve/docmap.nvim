@@ -165,6 +165,25 @@ return function(H)
     "readme links: a $VAR / ${VAR} target is a placeholder finding"
   )
 
+  -- A template's links are filled in or created later: a file in a folder named `templates`, and a `{name}` target
+  -- anywhere. A README in such a folder is read where it lies, and `${VAR}` keeps its own finding.
+  H.write(root .. "/lua/t/templates/Remote.md", { "[guide]({guide})", "[draft](../Replies/00.md)" })
+  H.write(root .. "/lua/t/templates/README.md", { "[gone](gone-next-to-templates.md)" })
+  H.write(root .. "/docs/fields.md", { "[guide]({guide})", "[part](sub/{case-nr}.svg)" })
+  local _, after = docmap.scan_full(config.build(root, { source = "lua/t", lua_root = "lua" }))
+  local added = {}
+  for _, f in ipairs(after) do
+    local file = f.params and f.params.file
+    if file and (file:find("templates/", 1, true) or file == "docs/fields.md") then
+      added[#added + 1] = file .. " " .. f.params.target
+    end
+  end
+  eq(
+    table.concat(added, " | "),
+    "lua/t/templates/README.md gone-next-to-templates.md",
+    "readme links: template files and {name} targets are not dead links"
+  )
+
   -- A CRLF file read in binary mode (as on POSIX) keeps its `\r`: it ends the line, not the destination.
   -- Read directly, because Windows' text mode drops the `\r` before the check sees it.
   local refs = require("docmap.core.docs").reference_links("[r]: a.md\r\n[s]: <b c.md> 't'\r\n")

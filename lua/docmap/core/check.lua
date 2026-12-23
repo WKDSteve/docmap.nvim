@@ -430,6 +430,23 @@ local function strip_code(content)
   return table.concat(out, "\n")
 end
 
+--- A template's links are filled in, or their targets created, when a copy of it is made: a Markdown file in a
+--- folder named `templates` (not that folder's README, which is read where it lies).
+---@param rel_path string
+---@return boolean
+local function is_template_file(rel_path)
+  local name = rel_path:match("[^/]+$") or rel_path
+  return ("/" .. rel_path):find("/templates/", 1, true) ~= nil and name:lower() ~= "readme.md"
+end
+
+--- A `{name}` field in a link target, as a template writes it. `${name}` is the shell's form, which has its own
+--- finding (`placeholder-readme-link`).
+---@param path string
+---@return boolean
+local function has_template_field(path)
+  return (" " .. path):find("[^$]{[%a_][%w_.%-]*}") ~= nil
+end
+
 --- Relative links in any repo markdown file, checked against the tree.
 ---
 --- Two passes over the same idea: a module README (`node.readme`, attached
@@ -447,6 +464,9 @@ local function check_readme_links(ir, findings, opts)
 
   local function check_file(rel_path, node_id)
     checked[rel_path] = true
+    if is_template_file(rel_path) then
+      return
+    end
     local fd = io.open(root .. "/" .. rel_path, "r")
     if not fd then
       return
@@ -481,7 +501,9 @@ local function check_readme_links(ir, findings, opts)
           -- machine ran the check. Its own finding says why, instead of "does not exist". Only once the name
           -- is not there: a file literally called `$x.md` is found, not reported.
           local var = path:match("^%$%{?([%a_][%w_]*)")
-          if var then
+          if has_template_field(path) then -- luacheck: ignore 542
+            -- filled in when the text is rendered: nothing to judge yet
+          elseif var then
             add(
               findings,
               "warn",
