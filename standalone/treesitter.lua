@@ -58,8 +58,10 @@
 ---     into `start_point()`/`start_byte()`, and the byte offset is the half
 ---     that matters: `core/markers.lua` slices a comment out of the source by
 ---     byte, and taking whole lines instead would put the code back in.
+---   * **`node:named()`/`node:id()`** do not exist. The first is the binding's
+---     `is_named()`, the second is composed.
 ---
---- The last two were added **after a release build failed on them**, which is
+--- `start`/`end_` were added **after a release build failed on them**, which is
 --- the correct note to leave: the `standalone` gate skips on any machine
 --- without PUC Lua on `PATH`, so this whole file is one where local green
 --- means less than it looks.
@@ -151,6 +153,97 @@ local function require_binding()
   return false, ts
 end
 
+---Add Neovim's node methods the binding does not have to `index`, the table its nodes look their methods up in.
+---Additive: a name that is already there stays. Apart from `M.build`, so that TESTS/standalone_node_methods_spec.lua
+---can check it without the binding.
+---@param index table
+function M.add_node_methods(index)
+  if not index.range then
+    ---Neovim's four-number range: start row, start column, end row, end
+    ---column, all 0-based.
+    function index:range()
+      local sp, ep = self:start_point(), self:end_point()
+      return sp:row(), sp:column(), ep:row(), ep:column()
+    end
+  end
+  if not index.start then
+    ---Neovim's `TSNode:start()`: start row, start column, start **byte**,
+    ---all 0-based. The binding has `start_point()` and `start_byte()` and
+    ---no method that returns all three, so this is a composition rather
+    ---than a rename.
+    ---
+    ---**Added 2026-08-20, after a release build failed on it.**
+    ---`core/markers.lua` has called `node:start()` since marker comments
+    ---shipped, which works under Neovim and raised "attempt to call a nil
+    ---value" here — so the standalone engine crashed while scanning
+    ---markers, and every local run missed it because the `standalone`
+    ---gate skips on a machine with no PUC Lua on `PATH`. The method list
+    ---above was read off the real binding before writing this, not
+    ---assumed: `start_byte`/`end_byte`/`start_point`/`end_point` exist,
+    ---`start`/`end_` do not.
+    function index:start()
+      local sp = self:start_point()
+      return sp:row(), sp:column(), self:start_byte()
+    end
+  end
+  if not index.end_ then
+    ---Neovim's `TSNode:end_()`, the same shape at the other end. Named
+    ---with the trailing underscore because `end` is a Lua keyword, which
+    ---is why Neovim spells it that way too.
+    function index:end_()
+      local ep = self:end_point()
+      return ep:row(), ep:column(), self:end_byte()
+    end
+  end
+  if not index.field then
+    ---Every child under `name`, not just the first — Neovim's semantics.
+    ---@param name string
+    ---@return Docmap.Standalone.BindingNode[]
+    function index:field(name)
+      local out = {}
+      for i = 0, self:child_count() - 1 do
+        if self:field_name_for_child(i) == name then
+          out[#out + 1] = self:child(i)
+        end
+      end
+      return out
+    end
+  end
+  if not index.iter_children then
+    ---Neovim yields `(child, field_name)`; the call edges of the functional
+    ---languages read the second value.
+    ---@return fun(): Docmap.Standalone.BindingNode?, string?
+    function index:iter_children()
+      local i, n = 0, self:child_count()
+      return function()
+        if i >= n then
+          return nil
+        end
+        local child, field = self:child(i), self:field_name_for_child(i)
+        i = i + 1
+        return child, field
+      end
+    end
+  end
+  if not index.named then
+    ---Neovim's name for the binding's `is_named()`.
+    ---@return boolean
+    function index:named()
+      return self:is_named()
+    end
+  end
+  if not index.id then
+    ---Neovim's `TSNode:id()`, a string that is the same for the same node of one tree. The binding hands out a new
+    ---object per lookup, so the object itself is no key. Composed of the bytes a node covers and its type: a
+    ---node that is the only child of one of its own type and covers the same bytes would share it, which none of
+    ---the nodes `core/` asks for an id (calls, containers, blocks) can be.
+    ---@return string
+    function index:id()
+      return ("%d:%d:%s"):format(self:start_byte(), self:end_byte(), self:type())
+    end
+  end
+end
+
 function M.build()
   local ok, ts = require_binding()
   if not ok then
@@ -213,75 +306,7 @@ function M.build()
     local mt = getmetatable(node)
     local index = mt and mt.__index
     if type(index) == "table" then
-      if not index.range then
-        ---Neovim's four-number range: start row, start column, end row, end
-        ---column, all 0-based.
-        function index:range()
-          local sp, ep = self:start_point(), self:end_point()
-          return sp:row(), sp:column(), ep:row(), ep:column()
-        end
-      end
-      if not index.start then
-        ---Neovim's `TSNode:start()`: start row, start column, start **byte**,
-        ---all 0-based. The binding has `start_point()` and `start_byte()` and
-        ---no method that returns all three, so this is a composition rather
-        ---than a rename.
-        ---
-        ---**Added 2026-08-20, after a release build failed on it.**
-        ---`core/markers.lua` has called `node:start()` since marker comments
-        ---shipped, which works under Neovim and raised "attempt to call a nil
-        ---value" here — so the standalone engine crashed while scanning
-        ---markers, and every local run missed it because the `standalone`
-        ---gate skips on a machine with no PUC Lua on `PATH`. The method list
-        ---above was read off the real binding before writing this, not
-        ---assumed: `start_byte`/`end_byte`/`start_point`/`end_point` exist,
-        ---`start`/`end_` do not.
-        function index:start()
-          local sp = self:start_point()
-          return sp:row(), sp:column(), self:start_byte()
-        end
-      end
-      if not index.end_ then
-        ---Neovim's `TSNode:end_()`, the same shape at the other end. Named
-        ---with the trailing underscore because `end` is a Lua keyword, which
-        ---is why Neovim spells it that way too.
-        function index:end_()
-          local ep = self:end_point()
-          return ep:row(), ep:column(), self:end_byte()
-        end
-      end
-      if not index.field then
-        ---Every child under `name`, not just the first — Neovim's semantics.
-        ---@param name string
-        ---@return Docmap.Standalone.BindingNode[]
-        function index:field(name)
-          local out = {}
-          for i = 0, self:child_count() - 1 do
-            if self:field_name_for_child(i) == name then
-              out[#out + 1] = self:child(i)
-            end
-          end
-          return out
-        end
-      end
-      if not index.iter_children then
-        ---Neovim yields `(child, field_name)`. Every call site in this
-        ---repository uses only the first value, but the second is emitted
-        ---anyway: a shim that quietly narrows an API is how the *next* call
-        ---site acquires a bug that looks like a scanner defect.
-        ---@return fun(): Docmap.Standalone.BindingNode?, string?
-        function index:iter_children()
-          local i, n = 0, self:child_count()
-          return function()
-            if i >= n then
-              return nil
-            end
-            local child, field = self:child(i), self:field_name_for_child(i)
-            i = i + 1
-            return child, field
-          end
-        end
-      end
+      M.add_node_methods(index)
     end
   end
 

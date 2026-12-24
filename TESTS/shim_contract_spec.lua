@@ -226,7 +226,7 @@ return function(H)
   -- ---------------------------------------------------------------------
   -- Methods. Every name `core/` calls on any receiver, classified.
   --
-  -- `ts_shim` is verified against the file rather than trusted: those five
+  -- `ts_shim` is verified against the file rather than trusted: those
   -- are installed by `standalone/treesitter.lua` as `function index:<name>`,
   -- one exact shape, and `start`/`end_` are two of them because a release
   -- build failed on them.
@@ -277,11 +277,15 @@ return function(H)
     range = "ts_shim",
     field = "ts_shim",
     iter_children = "ts_shim",
+    named = "ts_shim",
+    id = "ts_shim",
     -- The lua_tree_sitter binding's own node/tree/parser surface.
     child = "ts_binding",
     child_count = "ts_binding",
     named_child = "ts_binding",
     named_child_count = "ts_binding",
+    next_named_sibling = "ts_binding",
+    prev_named_sibling = "ts_binding",
     parent = "ts_binding",
     prev_sibling = "ts_binding",
     type = "ts_binding",
@@ -306,7 +310,7 @@ return function(H)
       .. "question that went unasked when node:start() shipped"
   )
 
-  -- The five the shim installs, checked against the file that installs them.
+  -- Those the shim installs, checked against the file that installs them.
   local fd = assert(io.open(root .. "/standalone/treesitter.lua", "rb"))
   local ts_src = fd:read("*a")
   fd:close()
