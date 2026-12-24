@@ -902,7 +902,10 @@ Generic checks, run against any annotated Lua tree:
                                  nothing. A target with a URL scheme
                                  (mailto:, https://) is not a file and is
                                  never checked; one that goes through a link
-                                 leaving the project is not judged.
+                                 leaving the project is not judged. A file
+                                 in a fixtures folder below a tests folder
+                                 (any depth, any case) is test data: its
+                                 dead links are not reported.
     dead-see-target       warn   An @see target resolving to no known module
                                  or function.
     type-vs-class         warn   A module table annotated ---@type Foo that

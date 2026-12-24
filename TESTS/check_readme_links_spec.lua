@@ -203,6 +203,50 @@ return function(H)
     "readme links: template files and {name} targets are not dead links"
   )
 
+  -- Test data: a dead link in a `fixtures` folder below a tests folder is there on purpose. The tests folder's own
+  -- README, a `fixtures` folder elsewhere and a folder that only ends in "fixtures" are read as before, and the
+  -- other link rule still speaks up inside the fixtures.
+  for _, file in ipairs({
+    "TESTS/fixtures/a.md",
+    "TESTS/unit/fixtures/deep/er/b.md",
+    "pkg/tests/Fixtures/c.md",
+    "TESTS/README.md",
+    "TESTS/myfixtures/d.md",
+    "docs/fixtures/e.md",
+    "docs/fixtures/tests/f.md",
+    "mytests/fixtures/g.md",
+  }) do
+    H.write(root .. "/" .. file, { "[gone](fixture-gone.md)" })
+  end
+  H.write(root .. "/TESTS/fixtures/var.md", { "[var]($REPOS_DIR/x.md)" })
+  local _, with_fixtures =
+    docmap.scan_full(config.build(root, { source = "lua/t", lua_root = "lua" }))
+  local dead_in, var_in = {}, {}
+  for _, f in ipairs(with_fixtures) do
+    if f.check == "dead-readme-link" and f.params.target == "fixture-gone.md" then
+      dead_in[#dead_in + 1] = f.params.file
+    elseif f.check == "placeholder-readme-link" and f.params.file:find("fixtures/", 1, true) then
+      var_in[#var_in + 1] = f.params.file
+    end
+  end
+  table.sort(dead_in)
+  eq(
+    table.concat(dead_in, " "),
+    "TESTS/README.md TESTS/myfixtures/d.md docs/fixtures/e.md docs/fixtures/tests/f.md mytests/fixtures/g.md",
+    "readme links: dead links in the fixtures of the tests are not reported, all others are"
+  )
+  eq(
+    table.concat(var_in, " "),
+    "TESTS/fixtures/var.md",
+    "readme links: a placeholder link in the fixtures of the tests keeps its finding"
+  )
+  local is_fixture = require("docmap.core.check").is_test_fixture_path
+  eq(
+    is_fixture("TESTS\\unit\\fixtures\\a.md") and not is_fixture("TESTS\\fixtures.md"),
+    true,
+    "readme links: Windows separators name the same folders, and a file is no folder"
+  )
+
   -- A CRLF file read in binary mode (as on POSIX) keeps its `\r`: it ends the line, not the destination.
   -- Read directly, because Windows' text mode drops the `\r` before the check sees it.
   local refs = require("docmap.core.docs").reference_links("[r]: a.md\r\n[s]: <b c.md> 't'\r\n")
