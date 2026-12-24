@@ -197,6 +197,7 @@ flowchart LR
   nlua_docmap_core_cli_lua --> nlua_docmap_core_doccoverage_lua
   nlua_docmap_core_cli_lua --> nlua_docmap_core_find_lua
   nlua_docmap_core_cli_lua --> nlua_docmap_core_findings_lua
+  nlua_docmap_core_cli_lua --> nlua_docmap_core_history_lua
   nlua_docmap_core_cli_lua --> nlua_docmap_core_i18n
   nlua_docmap_core_cli_lua --> nlua_docmap_core_json_lua
   nlua_docmap_core_cli_lua --> nlua_docmap_core_lang_registry_lua
