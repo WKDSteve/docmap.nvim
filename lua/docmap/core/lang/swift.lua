@@ -33,6 +33,17 @@
 --- import-by-path at all — `import Foundation` names a module somebody else
 --- built — so nothing in a Swift file names another Swift file, and the only
 --- accurate module name is where the file sits.
+---
+--- **Call scope** (`core/type_calls.lua` does the lookup). Every file of a
+--- target sees every other, so the target is the package: the directory below
+--- the last `Sources/` or `Tests/` of the path, the whole tree where there is
+--- neither. An unqualified `run()` is a method of the type it is written in
+--- (its extensions in other files included), then of an outer type, then a
+--- top-level function of this file, then of the target, then of an imported
+--- one. `Type.run()` is read the same way. Not resolved: a call on a value
+--- (`$0.map()`, a property, a parameter), `super`, anything inherited or from
+--- a protocol's default, operators and initializers (`Type()` draws no edge,
+--- and `init` is not recorded).
 
 local M = {}
 
@@ -363,6 +374,115 @@ local function type_name_node(node)
   return user and child_of(user, "type_identifier")
 end
 
+M.emits_calls = true
+
+M.call_family = "swift"
+
+---The target a file belongs to: every file of one sees every other.
+---@param node Docmap.Node
+---@return string
+function M.call_package(node)
+  local path = "/" .. (node.path or "")
+  return path:match(".*/Sources/([^/]+)/") or path:match(".*/Tests/([^/]+)/") or ""
+end
+
+---@type table<string, boolean>
+local SCOPES = { class_declaration = true, protocol_declaration = true }
+
+---@type Docmap.TypeCallsLang
+local CALLS = {
+  values_callable = true,
+  top_level = true,
+
+  ctor_name = function(type_name)
+    return type_name
+  end,
+
+  call = function(node, src)
+    if node:type() ~= "call_expression" then
+      return nil
+    end
+    local callee = node:named_child(0)
+    local kind = callee and callee:type()
+    if callee and (kind == "simple_identifier" or kind == "navigation_expression") then
+      -- `Self.make()` is `self`'s type, as `self.make()` is.
+      return (text_of(callee, src):gsub("^[Ss]elf%.", "this."))
+    end
+    return nil
+  end,
+
+  is_function = function(node)
+    local kind = node:type()
+    return kind == "function_declaration" or kind == "init_declaration" or kind == "lambda_literal"
+  end,
+
+  scope = function(node, src)
+    if not SCOPES[node:type()] then
+      return nil
+    end
+    local name = type_name_node(node)
+    local members = {}
+    local body = child_of(node, "class_body")
+      or child_of(node, "protocol_body")
+      or child_of(node, "enum_class_body")
+    if body then
+      for member in body:iter_children() do
+        local mk = member:type()
+        if mk == "function_declaration" or mk == "protocol_function_declaration" then
+          local member_name = child_of(member, "simple_identifier")
+          if member_name then
+            members[text_of(member_name, src)] = true
+          end
+        end
+      end
+    end
+    return {
+      name = name and text_of(name, src),
+      members = members,
+      supertypes = child_of(node, "inheritance_specifier") ~= nil,
+      -- Extensions add members from any file of the target.
+      partial = true,
+    }
+  end,
+
+  declared = function(node, src)
+    local kind = node:type()
+    if kind == "parameter" or kind == "lambda_parameter" then
+      -- `label name: Type`: both are taken, neither is a type.
+      local names = {}
+      for child in node:iter_children() do
+        if child:type() == "simple_identifier" then
+          names[#names + 1] = text_of(child, src)
+        end
+      end
+      return names
+    end
+    if kind == "property_declaration" then
+      local pattern = child_of(node, "pattern")
+      local name = pattern and child_of(pattern, "simple_identifier")
+      return name and { text_of(name, src) }
+    end
+    return nil
+  end,
+}
+
+---What the calls of a file are looked up against: its own target and the imported ones.
+---@param root TSNode
+---@param src string
+---@return Docmap.TypeCallsFile
+local function call_context(root, src)
+  local imports = { types = {}, members = {}, wildcards = {} }
+  for child in root:iter_children() do
+    if child:type() == "import_declaration" then
+      local name = child_of(child, "identifier")
+      if name then
+        imports.wildcards[#imports.wildcards + 1] = (text_of(name, src):gsub("%s+", ""))
+      end
+    end
+  end
+  return { package = "@own", enclosing = {}, imports = imports }
+end
+
 ---@param path string
 ---@return Docmap.Header
 function M.parse_header(path)
@@ -576,7 +696,9 @@ function M.scan_file(path)
     end
   end
 
-  return fns, {}, requires, symbols, {}, {}, lines, {}
+  local calls =
+    require("docmap.core.type_calls").extract(CALLS, root, src, fns, call_context(root, src))
+  return fns, calls, requires, symbols, {}, {}, lines, {}
 end
 
 require("docmap.core.lang_registry").register(M.name, M)
