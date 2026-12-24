@@ -81,6 +81,7 @@ end
 
 local self_dir = (debug.getinfo(1, "S").source:sub(2):match("(.*)[/\\]")) or "."
 local repo = (self_dir .. "/.."):gsub("\\", "/")
+local shell_quote = dofile(repo .. "/standalone/shell_quote.lua")
 
 local LUA_INCDIR = env("LUA_INCDIR", true)
 -- `env(..., true)` exits when the variable is missing, so past this line it is
@@ -148,7 +149,7 @@ end
 local WINDOWS = package.config:sub(1, 1) == "\\"
 
 local function quoted(s)
-  return '"' .. s .. '"'
+  return shell_quote.literal(s, WINDOWS)
 end
 
 ---Join already-quoted parts into something `os.execute`/`io.popen` will run.
