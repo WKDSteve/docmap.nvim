@@ -331,6 +331,21 @@ local TYPES = {
   enum_definition = true,
 }
 
+---The names a pattern binds. A stable identifier (`Color.Red`) refers to something and binds nothing.
+---@param node TSNode
+---@param src string
+---@param out string[]
+local function pattern_names(node, src, out)
+  local kind = node:type()
+  if kind == "identifier" then
+    out[#out + 1] = text_of(node, src)
+  elseif kind ~= "stable_identifier" and kind ~= "guard" then
+    for child in node:iter_children() do
+      pattern_names(child, src, out)
+    end
+  end
+end
+
 ---@type Docmap.TypeCallsLang
 local CALLS = {
   values_callable = true,
@@ -410,16 +425,26 @@ local CALLS = {
 
   declared = function(node, src)
     local kind = node:type()
-    local name
+    local pattern
     if kind == "parameter" or kind == "class_parameter" then
-      name = child_of(node, "identifier")
-    elseif kind == "val_definition" or kind == "var_definition" then
-      name = node:field("pattern")[1]
-      if name and name:type() ~= "identifier" then
-        name = nil
-      end
+      pattern = child_of(node, "identifier")
+    elseif kind == "val_definition" or kind == "var_definition" or kind == "case_clause" then
+      pattern = node:field("pattern")[1]
+    elseif kind == "binding" then
+      pattern = node:field("name")[1]
+    elseif kind == "lambda_expression" then
+      -- `f => f(1)`; a parenthesised list holds `binding` nodes.
+      local parameters = node:field("parameters")[1]
+      pattern = parameters and parameters:type() == "identifier" and parameters or nil
+    elseif kind == "enumerator" then
+      -- `k <- list` and `j = k` bind what stands first.
+      pattern = node:named_child(0)
     end
-    return name and { text_of(name, src) }
+    local out = {}
+    if pattern then
+      pattern_names(pattern, src, out)
+    end
+    return out
   end,
 }
 
