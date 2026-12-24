@@ -41,17 +41,18 @@ on:
       - "TESTS/fixtures/rules_engine/**"
       - "scripts/build_engine_release.sh"
       - "scripts/check_engine_calls.sh"
+      - "scripts/release_forward.sh"
       - "TESTS/fixtures/*calls/**"
       - ".github/workflows/release-engine.yml"
   workflow_dispatch:
 
-# One run per ref at a time: a newer push cancels the older run, so an older
-# run can never delete and recreate `standalone-latest` after a newer one.
-# `publish` checks `!cancelled()` (not `always()`), so a cancelled run never
-# replaces the release, even while it waits for the slow macOS job.
+# One run per ref at a time. On main a run is left to finish, also while only its macOS job still waits for a
+# runner: a newer push queues behind it, and one more replaces the queued one. Cancelling the older run let every
+# push stop the publishing for good. On another branch (a check by hand) the newer run cancels the older one.
+# `publish` asks scripts/release_forward.sh as well, for an old run somebody starts again.
 concurrency:
   group: release-engine-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   linux:
@@ -312,18 +313,30 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      # Only forward: an older commit than the one of the release leaves it alone, and the job stays green.
+      - name: does this commit follow the released one
+        id: forward
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/release_forward.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v8
+        if: steps.forward.outputs.publish == 'true'
         with:
           pattern: engine-*
           path: release-out
           merge-multiple: true
       - run: ls -la release-out
+        if: steps.forward.outputs.publish == 'true'
       # SHA256SUMS (`<hash>  <file>`, one line per asset) so a consumer --
       # docmap-desktop's engine-sidecar -- can check it got the file this run
       # built. Computed from the downloaded artifacts, never from what is
       # already on the release; written outside release-out first so the
       # glob never lists the file itself, then moved in.
       - name: checksums of the assets
+        if: steps.forward.outputs.publish == 'true'
         run: |
           cd release-out
           if [ -e SHA256SUMS ]; then echo "error: an artifact is named SHA256SUMS" >&2; exit 1; fi
@@ -333,6 +346,7 @@ jobs:
           (cd release-out && sha256sum -c SHA256SUMS)
           cat release-out/SHA256SUMS
       - name: replace the rolling release
+        if: steps.forward.outputs.publish == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
