@@ -77,6 +77,15 @@ local hydrated = {}
 ---@type table<string, true>
 local dirty = {}
 
+---What this instance has had in a root's trail (pin keys): a pin on disk that is not among them was made by another
+---instance and is kept, one that is among them and gone from the trail was removed here.
+---@type table<string, table<string, true>>
+local known = {}
+
+---Named trails this instance saved or deleted since its last write, per root.
+---@type table<string, table<string, true>>
+local touched = {}
+
 ---`lib.nvim.debounce` hands back a plain `{ call, cancel }` table, not a
 ---callable — annotating it as a function is what made `flush_soon()` a
 ---"attempt to call a table value" that nothing reported (see `M.schedule`).
@@ -212,14 +221,21 @@ end
 ---the write. The original bytes are backed up once, so "the file was briefly
 ---unreadable" never turns into "the file's contents are gone with no trace".
 ---@return table
+local read_disk
+
 local function load()
-  if db then
-    return db
+  if not db then
+    db = read_disk()
   end
+  return db
+end
+
+---The file as it is now.
+---@return table
+read_disk = function()
   local raw = require("lib.nvim.fs.read")(M.path())
   if not raw or raw == "" then
-    db = {}
-    return db
+    return {}
   end
   local ok, decoded = pcall(vim.json.decode, raw, { luanil = { object = true, array = true } })
   if not ok then
@@ -228,11 +244,9 @@ local function load()
       fd:write(raw)
       fd:close()
     end
-    db = {}
-    return db
+    return {}
   end
-  db = normalize(decoded)
-  return db
+  return normalize(decoded)
 end
 
 ---@param root string
@@ -243,13 +257,45 @@ local function entry(root)
   return store[root]
 end
 
+---@param pins Docmap.Browse.Pin[]
+---@return table<string, true>
+local function keys_of(pins)
+  local out = {}
+  for _, pin in ipairs(pins) do
+    out[trail.key(pin)] = true
+  end
+  return out
+end
+
+---The store to write: the file as another instance may have left it, with this instance's changes on top.
+---@return table
+local function merged()
+  local store = read_disk()
+  for root in pairs(dirty) do
+    local mine = entry(root)
+    local theirs = store[root] or { current = {}, saved = {} }
+    local current = trail.snapshot(root)
+    local here, before = keys_of(current), known[root] or {}
+    known[root] = keys_of(current)
+    for _, pin in ipairs(theirs.current) do
+      local key = trail.key(pin)
+      if not here[key] and not before[key] and #current < MAX_PINS then
+        current[#current + 1] = pin
+      end
+    end
+    local saved = theirs.saved
+    for name in pairs(touched[root] or {}) do
+      saved[name] = mine.saved[name]
+    end
+    store[root] = { current = current, saved = saved }
+  end
+  return store
+end
+
 ---Write the store now.
 ---
----Whole-file, not per-root: the file is small, and a partial writer would
----have to solve merging against a copy another Neovim instance may have
----written in between — a real problem, but one that a few kilobytes do not
----justify solving. Last writer wins, and each instance's own view is
----internally consistent.
+---The file is read again first, so what another Neovim instance wrote in between stays (`merged`); the write goes to
+---a temp file that is renamed over the old one, so a crash leaves the previous file.
 ---@return boolean ok
 ---@return string? err
 function M.flush()
@@ -261,10 +307,8 @@ function M.flush()
     return true
   end
 
-  for root in pairs(dirty) do
-    entry(root).current = trail.snapshot(root)
-  end
-  dirty = {}
+  db = merged()
+  dirty, touched = {}, {}
 
   local path = M.path()
   local ok_dir, derr = mkdirp(vim.fs.dirname(path))
@@ -277,12 +321,10 @@ function M.flush()
     return false, tostring(encoded)
   end
 
-  local fd, ferr = io.open(path, "wb")
-  if not fd then
-    return false, ferr
+  local ok_write, werr = require("lib.nvim.fs.write.atomic")(path, encoded)
+  if not ok_write then
+    return false, werr
   end
-  fd:write(encoded)
-  fd:close()
   return true
 end
 
@@ -339,6 +381,7 @@ function M.hydrate(root)
   hydrated[root] = true
 
   local list = entry(root).current
+  known[root] = keys_of(list)
   if #list == 0 then
     return 0
   end
@@ -381,6 +424,8 @@ function M.save_named(root, name)
     return false, i18n.t("editor.browse.trail.nothing-to-save")
   end
   entry(root).saved[name] = trail.snapshot(root)
+  touched[root] = touched[root] or {}
+  touched[root][name] = true
   dirty[root] = true
   return M.flush()
 end
@@ -420,6 +465,8 @@ function M.delete_named(root, name)
     return false
   end
   saved[name] = nil
+  touched[root] = touched[root] or {}
+  touched[root][name] = true
   dirty[root] = true
   M.flush()
   return true
@@ -431,7 +478,7 @@ end
 ---`trail.reset()` has dropped this module's subscription, without needing a
 ---new Neovim.
 function M.reset()
-  db, hydrated, dirty = nil, {}, {}
+  db, hydrated, dirty, known, touched = nil, {}, {}, {}, {}
   attached = false
   pcall(vim.api.nvim_clear_autocmds, { group = "docmap.trail_store" })
   -- The hook was made through lib.nvim, which keeps a record of it: forget
