@@ -1178,13 +1178,20 @@ end
 ---@field desc string|nil Cheatsheet text; set only on the copies `M.keyspecs()` hands out (source locale).
 ---@field only string|string[]|nil Mode(s) this applies in; nil = everywhere.
 ---@field where "list"|"detail"|nil Which pane the key is bound in; nil = the list, which is every key but the two the detail pane owns.
+---@field row boolean|nil Acts on the entry under the cursor; the right-click menu leaves it out when no row was clicked.
 ---@field run fun(st: table)|nil Handler, or nil for a native key.
 ---@field disabled boolean|nil Set by `resolve_keys` when the user passed `false`. Never set in the defaults.
 
 ---@type Docmap.Browse.KeySpec[]
 local KEYS = {
   { id = "move", keys = { "j", "k" }, desc_key = "editor.browse.key.move" },
-  { id = "enter", keys = { "<CR>" }, desc_key = "editor.browse.key.enter", run = enter },
+  {
+    id = "enter",
+    keys = { "<CR>" },
+    desc_key = "editor.browse.key.enter",
+    row = true,
+    run = enter,
+  },
   {
     id = "up",
     keys = { "-", "<BS>" },
@@ -1251,6 +1258,7 @@ local KEYS = {
     id = "goto_source",
     keys = { "gd" },
     desc_key = "editor.browse.key.goto_source",
+    row = true,
     run = goto_source,
   },
   {
@@ -1263,6 +1271,7 @@ local KEYS = {
     id = "impact",
     keys = { "gI" },
     desc_key = "editor.browse.key.impact",
+    row = true,
     run = impact_to_quickfix,
   },
   {
@@ -1276,6 +1285,7 @@ local KEYS = {
     keys = { "gs" },
     desc_key = "editor.browse.key.send_request",
     only = "endpoints",
+    row = true,
     run = send_request,
   },
   {
@@ -1289,6 +1299,7 @@ local KEYS = {
     id = "pin",
     keys = { "p" },
     desc_key = "editor.browse.key.pin",
+    row = true,
     run = pin_current,
   },
   {
@@ -1296,6 +1307,7 @@ local KEYS = {
     keys = { "d" },
     desc_key = "editor.browse.key.unpin",
     only = "trail",
+    row = true,
     run = unpin_current,
   },
   {
@@ -1555,7 +1567,7 @@ local function bind(st)
   -- keymap becomes a no-op. Same opt-out shape as which_key above.
   if st.opts.menu ~= false then
     contextmenu.bind_buffer(bufnr, function()
-      return require("docmap.integrations.menu").items(st)
+      return require("docmap.integrations.menu").at_click(st)
     end, { desc = "DocBrowse: right-click context menu" })
   end
 end
