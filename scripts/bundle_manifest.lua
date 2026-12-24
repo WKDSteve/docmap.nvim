@@ -49,6 +49,8 @@ end
 
 local self_dir = (debug.getinfo(1, "S").source:sub(2):match("(.*)[/\\]")) or "."
 local repo = self_dir .. "/.."
+-- `dofile`, not `require`: what this script loads itself must not show up in the measured `package.loaded`
+local shell_quote = dofile(repo .. "/standalone/shell_quote.lua")
 
 -- `standalone/docmap.lua` requires `standalone.vim_shim` by module name, which
 -- only resolves when the repository root is on `package.path`. That happens by
@@ -290,7 +292,9 @@ end
 -- measured (`nvim --headless`, package.loaded before/after) is not pulled
 -- in by any of the six routes just probed. `root`'s own `HEAD` is real
 -- history that exists in every checkout this script can even run against.
-local head_pipe = io.popen('git -C "' .. root .. '" rev-parse HEAD 2>&1', "r")
+local windows = package.config:sub(1, 1) == "\\"
+local head_pipe =
+  io.popen("git -C " .. shell_quote.literal(root, windows) .. " rev-parse HEAD 2>&1", "r")
 local head_sha = head_pipe and head_pipe:read("*l")
 if head_pipe then
   head_pipe:close()
