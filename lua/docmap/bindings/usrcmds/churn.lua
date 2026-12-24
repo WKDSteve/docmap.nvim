@@ -109,7 +109,7 @@ function M.run(ctx, arg)
         return
       end
 
-      if proc.code ~= 0 then
+      if require("docmap.core.exit_code")(proc) ~= 0 then
         local stderr = vim.trim(proc.stderr or "")
         if progress then
           progress:finish(i18n.t("editor.progress.git-failed"))

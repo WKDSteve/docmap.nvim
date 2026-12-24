@@ -113,7 +113,7 @@ local function git(cfg, args)
   else
     proc = vim.system(cmd, sys_opts):wait()
   end
-  if proc.code ~= 0 then
+  if require("docmap.core.exit_code")(proc) ~= 0 then
     return nil, vim.trim(proc.stderr or "git failed")
   end
   return proc.stdout or ""

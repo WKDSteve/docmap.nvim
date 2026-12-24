@@ -86,7 +86,7 @@ local function commit_dates(cwd, out_dir, cb, cfg)
         cb(nil, timed_out_msg(timeout))
         return
       end
-      if proc.code ~= 0 then
+      if require("docmap.core.exit_code")(proc) ~= 0 then
         local stderr = vim.trim(proc.stderr or "")
         -- A timeout kill surfaces as a non-zero exit with no stderr; keep the
         -- old wording for that case so the message stays recognisable.
