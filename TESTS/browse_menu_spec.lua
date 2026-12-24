@@ -19,7 +19,20 @@ return function(H)
     local browse = require("docmap.editor.browse")
     local opened = browse.open({ root = vim.fn.getcwd(), keys = { up = false, search = "s" } })
     contextmenu.bind_buffer = bind_buffer
+    -- the entries are for the row under the pointer: a click on the row of the cursor
+    local getmousepos = vim.fn.getmousepos
+    vim.fn.getmousepos = function()
+      local at = vim.api.nvim_win_get_cursor(0)
+      local row = vim.fn.screenpos(0, at[1], at[2] + 1).row
+      return {
+        winid = vim.api.nvim_get_current_win(),
+        line = at[1],
+        column = at[2] + 1,
+        screenrow = row,
+      }
+    end
     local built, items = pcall(build or error)
+    vim.fn.getmousepos = getmousepos
     browse.close()
 
     ok(opened, "browse menu: the browser opens")
