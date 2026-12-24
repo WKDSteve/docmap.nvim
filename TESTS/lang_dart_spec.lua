@@ -174,9 +174,7 @@ return function(H)
   -- A body is a sibling of its signature, and a named constructor has two names.
   local bodies = H.tmpfile(".dart")
   local out = assert(io.open(bodies, "w"))
-  out:write(
-    "class C {\n  C.named();\n  void f() {\n    g();\n  }\n}\nvoid top() {\n  f();\n}\n"
-  )
+  out:write("class C {\n  C.named();\n  void f() {\n    g();\n  }\n}\nvoid top() {\n  f();\n}\n")
   out:close()
   local by_name = {}
   for _, fn in ipairs(dt.scan_file(bodies)) do
