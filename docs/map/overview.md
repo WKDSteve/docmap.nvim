@@ -3,7 +3,7 @@
 > **Generated** by `docmap`. Do not edit by hand — run `:DocMap`
 > (or `nvim --headless -l scripts/gen_map.lua`) to regenerate.
 
-**8 modules** · 8 namespaces · 172 helper files
+**8 modules** · 8 namespaces · 174 helper files
 
 The [interactive map](index.html) has filtering, full descriptions and
 source links; this page is the version the code host renders directly.
@@ -97,6 +97,8 @@ flowchart LR
   nlua_docmap_core_quicks_lua["docmap.core.quicks"]
   nlua_docmap_core_render["render"]
   nlua_docmap_core_report_lua["docmap.core.report"]
+  nlua_docmap_core_route_evidence_lua["docmap.core.route_evidence"]
+  nlua_docmap_core_route_names_lua["docmap.core.route_names"]
   nlua_docmap_core_rules_api_lua["docmap.core.rules_api"]
   nlua_docmap_core_rules_join_lua["docmap.core.rules_join"]
   nlua_docmap_core_safe_fs_lua["docmap.core.safe_fs"]
@@ -227,6 +229,7 @@ flowchart LR
   nlua_docmap_core_docs_lua --> nlua_docmap_core_safe_fs_lua
   nlua_docmap_core_docs_lua --> nlua_docmap_core_scan_lua
   nlua_docmap_core_endpoint_coverage_lua --> nlua_docmap_core_soft_require_lua
+  nlua_docmap_core_endpoints_lua --> nlua_docmap_core_route_names_lua
   nlua_docmap_core_features_lua --> nlua_docmap_core_safe_fs_lua
   nlua_docmap_core_find_lua --> nlua_docmap_core_check_lua
   nlua_docmap_core_findings_lua --> nlua_docmap_core_i18n
@@ -269,6 +272,7 @@ flowchart LR
   nlua_docmap_core_render --> nlua_docmap_core_tags_lua
   nlua_docmap_core_report_lua --> nlua_docmap_core_findings_lua
   nlua_docmap_core_report_lua --> nlua_docmap_core_i18n
+  nlua_docmap_core_route_evidence_lua --> nlua_docmap_core_route_names_lua
   nlua_docmap_core_rules_api_lua --> nlua_docmap_core_checklist_lua
   nlua_docmap_core_rules_api_lua --> nlua_docmap_core_checklist_agent_lua
   nlua_docmap_core_rules_api_lua --> nlua_docmap_core_soft_require_lua
@@ -277,10 +281,12 @@ flowchart LR
   nlua_docmap_core_scan_lua --> nlua_docmap_core_bindings_lua
   nlua_docmap_core_scan_lua --> nlua_docmap_core_calls_lua
   nlua_docmap_core_scan_lua --> nlua_docmap_core_deps_lua
+  nlua_docmap_core_scan_lua --> nlua_docmap_core_endpoints_lua
   nlua_docmap_core_scan_lua --> nlua_docmap_core_i18n
   nlua_docmap_core_scan_lua --> nlua_docmap_core_lang_registry_lua
   nlua_docmap_core_scan_lua --> nlua_docmap_core_markers_lua
   nlua_docmap_core_scan_lua --> nlua_docmap_core_plugins_lua
+  nlua_docmap_core_scan_lua --> nlua_docmap_core_route_evidence_lua
   nlua_docmap_core_scan_lua --> nlua_docmap_core_safe_fs_lua
   nlua_docmap_core_scan_lua --> nlua_docmap_core_scan_cache_lua
   nlua_docmap_core_scan_lua --> nlua_docmap_core_snippet_lua
