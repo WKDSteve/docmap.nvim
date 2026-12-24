@@ -105,6 +105,38 @@ return function(H)
   eq(table.concat(scratch, ", "), "", "payload contract: no node carries calls_raw or requires_raw")
   ok(kept, "payload contract: rendering leaves the scanned IR its scratch fields")
 
+  -- A function's `shape`, `shape_size` and `local_refs` are read by Lua stages only, so the page leaves
+  -- them off. A script that starts to read one has to put it back on the page.
+  local carried, scanned = {}, {}
+  for _, node in ipairs(payload.nodes) do
+    for i, fn in ipairs(node.functions or {}) do
+      for _, key in ipairs({ "shape", "shape_size", "local_refs" }) do
+        if fn[key] ~= nil then
+          carried[#carried + 1] = node.id .. "#" .. fn.name .. "." .. key
+        end
+        scanned[key] = scanned[key] or ir.nodes[node.id].functions[i][key] ~= nil
+      end
+    end
+  end
+  eq(
+    table.concat(carried, ", "),
+    "",
+    "payload contract: no function carries a field no script reads"
+  )
+  ok(
+    scanned.shape and scanned.shape_size and scanned.local_refs,
+    "payload contract: rendering leaves the scanned IR those fields"
+  )
+  local scripts = html:sub(to)
+  ok(
+    not (
+        scripts:find("%f[%w_]fn%.shape%f[^%w_]")
+        or scripts:find("shape_size")
+        or scripts:find("local_refs")
+      ),
+    "payload contract: no script of the page reads a field left off it"
+  )
+
   local missing = {}
   for key in pairs(ir) do
     if not in_payload[key] and not NOT_IN_PAYLOAD[key] then
