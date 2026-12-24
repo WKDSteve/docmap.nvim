@@ -407,6 +407,94 @@ return function(H)
       vim.fn.delete(proj .. "/TESTS", "rf")
     end
 
+    -- the total size: past the limit the longest unused entries go, never one this scan read
+    do
+      local uv = vim.uv
+      local own_total = cache_mod.MAX_TOTAL_BYTES
+      local plain = {
+        name = "plain",
+        scan_file = function()
+          return {}, {}, {}, {}, {}, {}, 1, {}
+        end,
+      }
+      ---A fresh directory with one entry per name; the first is the oldest. Each takes one block of 4 KB.
+      ---@return table<string, string> sources, table<string, string> entry_of
+      local function fill(labels)
+        vim.fn.delete(cdir, "rf")
+        local sources, entry_of, known = {}, {}, {}
+        local writer = assert(cache_mod.open({ scan_cache = true, root = root }))
+        for i, name in ipairs(labels) do
+          sources[name] = base .. "/size_" .. name .. ".lua"
+          H.write(sources[name], { "return '" .. name .. "'" })
+          writer:scan_file(plain, sources[name])
+          for _, f in ipairs(entries()) do
+            if not known[f] then
+              known[f], entry_of[name] = true, f
+            end
+          end
+          local t = os.time() - (30 - i) * 24 * 60 * 60
+          assert(uv.fs_utime(entry_of[name], t, t))
+        end
+        return sources, entry_of
+      end
+      ---Which of the entries are left, in the order of `labels`.
+      local function left(labels, entry_of)
+        return table.concat(
+          vim.tbl_filter(function(name)
+            return uv.fs_stat(entry_of[name]) ~= nil
+          end, labels),
+          " "
+        )
+      end
+      ---A scan that reads `reads` and stores one new entry, under a limit of `blocks` entries. The project was marked
+      ---as used a moment ago, so the entries it reads keep their old mtime: only the scan itself knows it read them.
+      local function scan_under(blocks, sources, reads, store)
+        local fd =
+          assert(io.open(("%s/used-%s"):format(cdir, vim.fn.sha256(root):sub(1, 16)), "wb"))
+        fd:close()
+        cache_mod.MAX_TOTAL_BYTES = blocks * 4096
+        local c = assert(cache_mod.open({ scan_cache = true, root = root }))
+        for _, name in ipairs(reads) do
+          c:scan_file(plain, sources[name])
+        end
+        eq(c.hits, #reads, "size: what is read comes from the cache")
+        if store then
+          local new = base .. "/size_new.lua"
+          H.write(new, { "return 'new'" })
+          c:scan_file(plain, new)
+        end
+        c:prune()
+        cache_mod.MAX_TOTAL_BYTES = own_total
+      end
+
+      local labels = { "a", "b", "c", "d" }
+      local sources, entry_of = fill(labels)
+      scan_under(3, sources, {}, true)
+      eq(left(labels, entry_of), "c d", "size: the longest unused entries go first")
+      eq(files(), 3, "size: and no more than needed: two old ones and the new one fill the limit")
+
+      sources, entry_of = fill(labels)
+      scan_under(3, sources, { "a" }, true)
+      eq(
+        left(labels, entry_of),
+        "a d",
+        "size: an entry this scan read stays, though it is the oldest"
+      )
+
+      sources, entry_of = fill(labels)
+      scan_under(1, sources, { "a", "b", "c" }, true)
+      eq(left(labels, entry_of), "a b c", "size: also when what it read is larger than the limit")
+
+      sources, entry_of = fill(labels)
+      scan_under(5, sources, {}, true)
+      eq(left(labels, entry_of), "a b c d", "size: exactly at the limit nothing goes")
+
+      sources, entry_of = fill(labels)
+      scan_under(1, sources, { "a" }, false)
+      eq(left(labels, entry_of), "a b c d", "size: a scan that stored nothing deletes nothing")
+      vim.fn.delete(cdir, "rf")
+    end
+
     -- off: no env and no option, or the env says so, and nothing is written
     vim.fn.delete(cdir, "rf")
     vim.env.DOCMAP_SCAN_CACHE = nil

@@ -2802,7 +2802,8 @@ same bytes as a cold one (`TESTS/scan_cache_spec.lua` pins that).
 - **Entries are untrusted.** Header (schema, key, digest of the body) plus JSON body; one that does not match, does not
   parse or is not ours is deleted and read as a miss. A result is stored only if it survives a JSON round trip equal.
 - **Bounded.** Entries over 4 MB are not stored; after a scan that stored something the directory is pruned to 20 000
-  entries, oldest mtime first. An entry a scan read gets a fresh mtime at the end of that scan, at most once a day per
+  entries and 200 MB (counted in 4 KB blocks, as they take space), oldest mtime first. An entry the running scan read
+  is never deleted for its size, so one project that needs more than 200 MB keeps what it uses. An entry a scan read gets a fresh mtime at the end of that scan, at most once a day per
   project (`used-<project>` stamp file), so an entry in use does not age out. In `scan_full` both happen after `check`,
   also when a stage raised.
 - **Where, and off.** `stdpath("cache")/docmap/scan`, outside the repository. `opts.scan_cache = false` (default
