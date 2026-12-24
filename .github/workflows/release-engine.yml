@@ -184,7 +184,7 @@ jobs:
       # 10+ ships in-box -- so the .exe still needs nothing from MSYS2,
       # checked by the `standalone .exe outside msys2` step below. CLANG64
       # would change the compiler too, for no gain this build needs.
-      - uses: msys2/setup-msys2@v2
+      - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2
         with:
           msystem: UCRT64
           # gcc is ucrt64-prefixed on purpose: this session's compiler
