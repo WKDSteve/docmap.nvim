@@ -613,26 +613,37 @@ function M.index_fields(idx, ir, root)
     if not fd then
       return
     end
+    local content = fd:read("*a") or ""
+    fd:close()
     local lines = {}
-    for line in fd:lines() do
+    for line in (content .. "\n"):gmatch("([^\n]*)\n") do
       lines[#lines + 1] = line
     end
-    fd:close()
     if module then
       M.index_reexports(idx, module, lines)
     end
+    -- Nearly every line has none of the three. A plain search, once per file and then per line, spares it the patterns.
+    local has_augroup = module ~= nil and content:find("augroup", 1, true) ~= nil
+    local has_field = content:find("@field", 1, true) ~= nil
     for _, line in ipairs(lines) do
-      if module then
-        index_augroups(idx, module, line)
+      if has_augroup and line:find("augroup", 1, true) then
+        index_augroups(idx, module --[[@as string]], line)
       end
       -- `M.CHECK = "language.check"`: a dotted id the code spells as a value.
       -- A `require("x.y")` argument is a module path, not a value: a document
       -- naming it is checked against the modules, so it is left out here.
-      local values = line:gsub("require%s*%(?%s*([\"'])[^\"']*%1", "")
-      for _, s in values:gmatch("([\"'])([%a_][%w_%-]*%.[%w_.%-]*[%w_])%1") do
-        idx.strings[s] = true
+      if line:find(".", 1, true) and (line:find('"', 1, true) or line:find("'", 1, true)) then
+        local values = line
+        if line:find("require", 1, true) then
+          values = line:gsub("require%s*%(?%s*([\"'])[^\"']*%1", "")
+        end
+        for _, s in values:gmatch("([\"'])([%a_][%w_%-]*%.[%w_.%-]*[%w_])%1") do
+          idx.strings[s] = true
+        end
       end
-      local body = line:match("^%s*%-%-%-@field%s+(.*)$")
+      local body = has_field
+        and line:find("@field", 1, true)
+        and line:match("^%s*%-%-%-@field%s+(.*)$")
       -- `private`/`protected`/`package`/`public` may precede the name.
       body = body
         and body
@@ -871,14 +882,16 @@ function M.code_spans(content)
 
   for line in (content .. "\n"):gmatch("([^\n]*)\n") do
     lineno = lineno + 1
-    local f = line:match("^%s*(```+)") or line:match("^%s*(~~~+)")
+    -- A line with neither mark opens, closes and holds nothing: that is most of them.
+    local marked = line:find("[`~]") ~= nil
+    local f = marked and (line:match("^%s*(```+)") or line:match("^%s*(~~~+)"))
     if fence then
       if f and f:sub(1, 1) == fence:sub(1, 1) and #f >= #fence then
         fence = nil
       end
     elseif f then
       fence = f
-    else
+    elseif marked then
       -- Double-backtick spans first, so ``a `b` c`` is one span rather than
       -- two mismatched ones. The inner pattern is `.-` and not `[^`]+`
       -- precisely because carrying backticks is the entire reason CommonMark
