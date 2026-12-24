@@ -345,6 +345,7 @@ flowchart LR
   nlua_docmap_editor_serve_lua --> nlua_docmap_core_git_read_lua
   nlua_docmap_editor_serve_lua --> nlua_docmap_core_safe_fs_lua
   nlua_docmap_editor_serve_lua --> nlua_docmap_core_safe_out_dir_lua
+  nlua_docmap_integrations_menu_lua --> nlua_docmap_core_i18n
   nlua_docmap_mcp_protocol_lua --> nlua_docmap_mcp_tools_lua
   nlua_docmap_mcp_tools_lua --> nlua_docmap_core_checklist_lua
   nlua_docmap_mcp_tools_lua --> nlua_docmap_core_exit_code_lua
