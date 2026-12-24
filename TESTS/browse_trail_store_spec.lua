@@ -60,9 +60,11 @@ return function(H)
     local before = table.concat(vim.fn.readfile(file), "\n")
     local uv = vim.uv or vim.loop
     local rename = uv.fs_rename
-    uv.fs_rename = function()
-      return nil, "crash"
+    -- a full disk: any other refusal of the rename makes lib.nvim write the file in place
+    local function full_disk()
+      return nil, "ENOSPC: no space left on device", "ENOSPC"
     end
+    uv.fs_rename = full_disk
     trail.toggle(root, pin("c"))
     store.schedule(root)
     local written = store.flush()
@@ -73,9 +75,7 @@ return function(H)
     -- and nothing of it is lost: the next flush writes it, without a new change
     ok(store.flush())
     ok(store.save_named(root, "base"))
-    uv.fs_rename = function()
-      return nil, "crash"
-    end
+    uv.fs_rename = full_disk
     trail.toggle(root, pin("b")) -- unpinned while the disk refuses
     store.schedule(root)
     local saved_ok = store.save_named(root, "kept")
