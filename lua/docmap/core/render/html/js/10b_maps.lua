@@ -1242,7 +1242,7 @@ return [[
   };
   var RESET_TIPS = { layout: "page.routes.tip.reset.layout", page: "page.routes.tip.reset.page" };
   // The names Next.js gives its two routers and those of the other frameworks, not words of this page.
-  var ROUTERS = { app: "App Router", pages: "Pages Router", remix: "Remix", sveltekit: "SvelteKit" };
+  var ROUTERS = { app: "App Router", pages: "Pages Router", remix: "Remix", sveltekit: "SvelteKit", nuxt: "Nuxt", nitro: "Nuxt (Nitro)" };
 
   // Every segment of every route tree by its key, built once: the trees do
   // not change while the page is open.

@@ -21,8 +21,9 @@ return function(H)
   ---A map as the scan leaves it: a node for every script, the names of the other files a router may mean beside it.
   ---@param paths string[]
   ---@param imports table<string, string[]>?
+  ---@param on_disk table<string, string[]>? The files of a directory outside of the scan, by directory (`""` is the root).
   ---@return Docmap.IR
-  local function tree(paths, imports)
+  local function tree(paths, imports, on_disk)
     local ir = { nodes = {}, order = {}, edges = {}, root = "", meta = {} }
     local unread = {}
     local function add(id, node)
@@ -49,7 +50,11 @@ return function(H)
         unread[#unread + 1] = path
       end
     end
-    ir.route_evidence = { unread = unread }
+    ir.route_evidence = evidence.gather(unread, ir.nodes, function(dir)
+      return vim.tbl_map(function(name)
+        return { name = name }
+      end, (on_disk or {})[dir] or {})
+    end)
     ---@diagnostic disable-next-line: return-type-mismatch
     return ir
   end
@@ -268,6 +273,179 @@ return function(H)
     eq(ir.meta.counts.file, 7, "sveltekit fixture: the unread files are no nodes")
   end
 
+  -- ── Nuxt ─────────────────────────────────────────────────────────────────
+  do
+    local files = {
+      "web/app/pages/index.vue",
+      "web/app/pages/about.vue",
+      "web/app/pages/account.vue",
+      "web/app/pages/account/index.vue",
+      "web/app/pages/account/billing.client.vue",
+      "web/app/pages/account@side.vue",
+      "web/app/pages/parent.vue",
+      "web/app/pages/parent/child.vue",
+      "web/app/pages/(marketing)/pricing.vue",
+      "web/app/pages/users-[group]/[id].vue",
+      "web/app/pages/[[lang]]/help.vue",
+      "web/app/pages/docs/[...slug].vue",
+      "web/app/pages/tags/[tag]+.vue",
+      "web/app/pages/feed.tsx",
+      "web/app/pages/-draft.vue",
+      "web/app/pages/feed.test.ts",
+      "web/app/pages/feed.spec.tsx",
+      "web/app/components/page.tsx",
+      "web/app/middleware/route.ts",
+      "web/server/api/users/index.get.ts",
+      "web/server/api/users/index.post.ts",
+      "web/server/api/users/[id].delete.ts",
+      "web/server/api/hello.ts",
+      "web/server/api/debug.get.dev.ts",
+      "web/server/api/data.json.ts",
+      "web/server/api/[...].ts",
+      "web/server/api/hello.test.ts",
+      "web/server/api/types.d.ts",
+      "web/server/routes/(seo)/sitemap.xml.mjs",
+      "web/server/middleware/log.ts",
+      "web/server/utils/db.ts",
+    }
+    local routes = endpoints.file_routes(tree(files, nil, { web = { "nuxt.config.ts" } }))
+    eq(
+      lines(routes),
+      table.concat({
+        "== web/app/pages nuxt nuxt 12",
+        "web/app/pages root / {page}",
+        "  (marketing) group - {}",
+        "    pricing static /pricing {page}",
+        "  about static /about {page}",
+        "  account static /account {layout,page,view side}",
+        "    billing static /account/billing {page}",
+        "  docs static - {}",
+        "    [...slug] catchall /docs/[...slug] {page}",
+        "  feed static /feed {page}",
+        "  parent static /parent {page}",
+        "    child static /parent/child {page}",
+        "  tags static - {}",
+        "    [tag]+ catchall /tags/[tag]+ {page}",
+        "  users-[group] dynamic - {}",
+        "    [id] dynamic /users-[group]/[id] {page}",
+        "  [[lang]] option - {}",
+        "    help static /[[lang]]/help {page}",
+        "== web/server/api nitro nuxt 6",
+        "web/server/api root - {}",
+        "  data.json static /api/data.json handler {route}",
+        "  debug static /api/debug handler {get dev}",
+        "  hello static /api/hello handler {route}",
+        "  users static /api/users handler {get,post}",
+        "    [id] dynamic /api/users/[id] handler {delete}",
+        "  [...] catchall /api/[...] handler {route}",
+        "== web/server/routes nitro nuxt 1",
+        "web/server/routes root - {}",
+        "  (seo) group - {}",
+        "    sitemap.xml static /sitemap.xml handler {route}",
+      }, "\n"),
+      "nuxt: pages and handlers are trees of their own; tests, declarations, `-` files, middleware and components are none"
+    )
+    eq(
+      at(routes, "web/app/pages/account").files.layout,
+      "web/app/pages/account.vue",
+      "nuxt: beside an index the file of the same name is the layout"
+    )
+
+    -- no false alarm: `pages` and `server` folders are common, the config is Nuxt's
+    eq(
+      lines(endpoints.file_routes(tree(files))),
+      lines(endpoints.file_routes(tree({
+        "web/app/components/page.tsx",
+        "web/app/middleware/route.ts",
+      }))),
+      "nuxt: without its config no Nuxt tree, and no .vue file gets into another one"
+    )
+    eq(
+      lines(
+        endpoints.file_routes(
+          tree(
+            { "src/pages/Home.vue", "server/api/users.ts" },
+            nil,
+            { [""] = { "vite.config.ts", "nuxt.config.md" } }
+          )
+        )
+      ),
+      "none",
+      "nuxt: a Vite project with a pages folder is none"
+    )
+    eq(
+      lines(
+        endpoints.file_routes(
+          tree(
+            { "pages/_app.tsx", "pages/index.tsx", "pages/Widget.vue" },
+            { ["pages/index.tsx"] = { "next/link" } }
+          )
+        )
+      ),
+      "== pages pages next 1\npages root / {app,page}",
+      "nuxt: a .vue file in a Next.js pages directory is no page of it"
+    )
+    for _, dir in ipairs({ "pages", "src/pages" }) do
+      eq(
+        lines(
+          endpoints.file_routes(tree({ dir .. "/a.vue" }, nil, { [""] = { "nuxt.config.js" } }))
+        ),
+        ("== %s nuxt nuxt 1\n%s root - {}\n  a static /a {page}"):format(dir, dir),
+        "nuxt: " .. dir .. " of a project at the repository root"
+      )
+    end
+
+    -- a monorepo
+    local mono = endpoints.file_routes(tree({
+      "apps/shop/pages/index.vue",
+      "apps/admin/pages/index.vue",
+      "apps/admin/pages/_app.tsx",
+      "apps/web/app/page.tsx",
+      "apps/kit/src/routes/+page.svelte",
+      "packages/ui/pages/Demo.vue",
+    }, nil, { ["apps/shop"] = { "nuxt.config.ts" } }))
+    eq(
+      vim.tbl_map(function(root)
+        return root.dir .. " " .. root.router .. " " .. root.routes
+      end, mono.roots),
+      {
+        "apps/admin/pages pages 0",
+        "apps/kit/src/routes sveltekit 1",
+        "apps/shop/pages nuxt 1",
+        "apps/web/app app 1",
+      },
+      "nuxt: beside the others in one repository"
+    )
+  end
+  do
+    local ir, html, artifact = scan("routes_nuxt", { source = { "app", "server" } })
+    eq(
+      lines(endpoints.file_routes(ir)),
+      table.concat({
+        "== app/pages nuxt nuxt 4",
+        "app/pages root / {page}",
+        "  (legal) group - {}",
+        "    imprint static /imprint {page}",
+        "  blog static - {}",
+        "    [slug] dynamic /blog/[slug] {page}",
+        "  [...missing] catchall /[...missing] {page}",
+        "== server/api nitro nuxt 2",
+        "server/api root - {}",
+        "  posts static /api/posts handler {get,post}",
+        "    [id] dynamic /api/posts/[id] handler {get}",
+        "== server/routes nitro nuxt 1",
+        "server/routes root - {}",
+        "  robots.txt static /robots.txt handler {route}",
+      }, "\n"),
+      "nuxt fixture: scanned for real, the config is found outside of what is scanned"
+    )
+    ok(html:find('"router":"nitro"', 1, true), "nuxt fixture: the page carries the trees")
+    ok(
+      not artifact:find(".vue", 1, true),
+      "nuxt fixture: module_map.json does not carry the unread names"
+    )
+  end
+
   -- ── The boxes, in node ───────────────────────────────────────────────────
   if vim.fn.executable("node") == 0 then
     return
@@ -339,5 +517,21 @@ return function(H)
       lang[4]:find("the next one around it: the root layout", 1, true),
       "sveltekit boxes: +layout@"
     )
+  end
+
+  do
+    local got = boxes(endpoints.file_routes(tree({
+      "pages/index.vue",
+      "server/api/users.get.ts",
+      "server/api/users.post.ts",
+    }, nil, { [""] = { "nuxt.config.ts" } })))
+    eq(got.boxes["pages"][3], "Nuxt · 1 route", "nuxt boxes: the pages")
+    eq(got.boxes["server/api"][3], "Nuxt (Nitro) · 1 route", "nuxt boxes: the handlers")
+    eq(got.boxes["server/api/users"], {
+      "hnode rt-static rt-route rt-handler",
+      "users",
+      "/api/users · handler",
+      "server/api/users\nrequest handler at /api/users\nget: server/api/users.get.ts\npost: server/api/users.post.ts",
+    }, "nuxt boxes: one URL, a file per method")
   end
 end

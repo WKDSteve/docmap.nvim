@@ -137,7 +137,12 @@ a route when it holds a `+page` file or a `+server` one (a handler; both togethe
 `[id=matcher]` and `v-[major]` are dynamic, `[[lang]]` is an optional segment, `[...rest]` a catch-all, `(group)` no
 part of the URL, `[x+3a]` the character it stands for. `+page@(app)` and `+layout@` say in the tooltip which layout
 they go back to. The `.svelte` files are no nodes of the map (docmap does not read them), so the tree knows them by
-name only and its root says so. Nuxt is not read.
+name only and its root says so. **Nuxt**: a project is one with a `nuxt.config.*`; a `pages` folder of `.vue` files
+alone is none. Its `pages` (or `app/pages`, `src/pages`) is a tree: every file is a route, `index` its directory,
+`parent.vue` beside `parent/index.vue` the layout around it, `[id]` and `users-[group]` dynamic, `[[slug]]` optional,
+`[...slug]` a catch-all, `(group)` no part of the URL. `server/api` (below `/api`) and `server/routes` are a tree each,
+all handlers; `users.get.ts` and `users.post.ts` are one URL and the tooltip lists the methods. The `.vue` files are
+known by name only too, so the layout a page picks inside is not said, and what the config renames is not followed.
 Routes registered by a call (`app.get("/path", handler)`) are rows in the
 Analysis tab's Endpoints panel, which says when a tree routes by file and
 links here. The exact rule is in `core/endpoints.lua`.
