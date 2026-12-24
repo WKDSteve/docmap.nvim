@@ -153,6 +153,10 @@ function M.run(ctx, arg)
   if ref == "" then
     ref = "HEAD"
   end
+  if not require("docmap.core.history").is_revision(ref) then
+    ctx.notify.warn(i18n.t("editor.not-a-revision", { ref = ref }))
+    return
+  end
   local out_dir = ctx.cfg.out_dir or "docs/map"
   -- The changed lines and the committed map are independent questions, so
   -- both run at once (`git_async.all`) and the command answers once, when

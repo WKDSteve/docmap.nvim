@@ -397,6 +397,7 @@
     "editor.mermaid.paste-hint": "In eine README einfügen — GitHub rendert mermaid-Blöcke.",
     "editor.mermaid.unknown-kind": "Unbekannter Graph: {kind} (erwartet: tree oder deps)",
     "editor.module.no-match": "Kein Modul in der Karte passt zu '{name}'.",
+    "editor.not-a-revision": "Keine Revision: {ref}",
     "editor.on-change.subscriber-errored": "Fehler in einem on_change-Abonnenten: {error}",
     "editor.open.no-map": "Noch keine Karte erzeugt — zuerst :{command} ausführen.",
     "editor.pick.empty": "die Karte ist leer — nichts auszuwählen",

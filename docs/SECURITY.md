@@ -274,11 +274,13 @@ directory is entered with `chdir`, never put on the command line. Its
 refuses an argument it cannot quote safely instead of passing it on, and the
 whole line gets the one extra pair of quotes `cmd /c` strips.)
 
-That is what makes user-supplied revisions safe. `:DocMap diff <ref>`,
+Two things make user-supplied revisions safe. `:DocMap diff <ref>`,
 `:DocMap impact <ref>` and `:DocMap churn <range>` pass their argument straight
 into an argv array, so a value like `; rm -rf ~` is handed to `git` as one
 literal argument and rejected by git as a bad revision. There is no shell to
-interpret it. (The server route is stricter still, because there the input
+interpret it. An argv array alone does not stop git from reading a value as one
+of its own options, so a value that starts with `-` is refused before git is
+started, there and in `--breaking=<ref>` (`history.is_revision`). (The server route is stricter still, because there the input
 arrives over a socket rather than being typed by the person running the
 editor.)
 

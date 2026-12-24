@@ -57,6 +57,10 @@ end
 ---@param arg string Everything after "churn" — a rev-range, or "" for all history.
 function M.run(ctx, arg)
   local range = vim.trim(arg or "")
+  if range ~= "" and not require("docmap.core.history").is_revision(range) then
+    ctx.notify.warn(i18n.t("editor.not-a-revision", { ref = range }))
+    return
+  end
   local out_dir = ctx.cfg.out_dir or "docs/map"
 
   -- One record per commit: a record separator, then the paths it touched.
