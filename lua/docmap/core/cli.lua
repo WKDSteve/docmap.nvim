@@ -327,7 +327,8 @@ local function run_breaking(opts, root, ref)
   -- `vim.fn.system`, not `vim.system`: the standalone build runs this under
   -- plain Lua, where only the former exists. It merges stderr into the output,
   -- which on a failure is the message and on success is empty.
-  local shown = vim.fn.system({ "git", "-C", root, "show", ("%s:%s"):format(ref, rel) })
+  local spec = require("docmap.core.history").map_spec(ref, out_dir)
+  local shown = vim.fn.system({ "git", "-C", root, "show", spec })
   if vim.v.shell_error ~= 0 then
     io.stderr:write(
       i18n.t("cli.breaking.cannot-read", { file = rel, ref = ref, error = vim.trim(shown) }) .. "\n"

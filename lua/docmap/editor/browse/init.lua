@@ -201,8 +201,8 @@ local function load_impact(st, sha, on_ready)
     ---@param rev string
     ---@param cb fun(ir: Docmap.IR|nil)
     local function ir_at(rev, cb)
-      local rel = out_dir .. "/module_map.json"
-      git(st, { "show", ("%s:%s"):format(rev, rel) }, function(raw)
+      local spec = require("docmap.core.history").map_spec(rev, out_dir)
+      git(st, { "show", spec }, function(raw)
         if not raw or raw == "" then
           return cb(nil)
         end

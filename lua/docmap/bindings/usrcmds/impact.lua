@@ -154,8 +154,6 @@ function M.run(ctx, arg)
     ref = "HEAD"
   end
   local out_dir = ctx.cfg.out_dir or "docs/map"
-  local rel = out_dir .. "/module_map.json"
-
   -- The changed lines and the committed map are independent questions, so
   -- both run at once (`git_async.all`) and the command answers once, when
   -- the later of the two is in. Nothing waits on the editor thread, and a
@@ -170,7 +168,7 @@ function M.run(ctx, arg)
           { ref, "--", ".", (":(exclude)%s"):format(out_dir) }
         )
       ),
-      { "git", "show", ("%s:%s"):format(ref, rel) },
+      { "git", "show", require("docmap.core.history").map_spec(ref, out_dir) },
     },
     ctx.cfg.root,
     function(results)

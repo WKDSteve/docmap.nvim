@@ -162,7 +162,7 @@ return function(H)
       if args[1] ~= "show" then
         return nil, "unexpected"
       end
-      local sha = args[2]:match("^(%x+):docs/map/module_map%.json$")
+      local sha = args[2]:match("^(%x+):%./docs/map/module_map%.json$")
       local ir = sha and maps[sha]
       if not ir then
         return nil, "no such object"
@@ -196,7 +196,7 @@ return function(H)
     )
     eq(
       table.concat(asked, " | "),
-      ("show %s:docs/map/module_map.json | show %s:docs/map/module_map.json"):format(OLD, NEW),
+      ("show %s:./docs/map/module_map.json | show %s:./docs/map/module_map.json"):format(OLD, NEW),
       "route: git is asked for exactly the two committed maps"
     )
     -- `compare` walks the blast radius of every node of both maps; one answer needs it once.
