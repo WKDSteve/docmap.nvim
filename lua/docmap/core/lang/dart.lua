@@ -344,11 +344,19 @@ function M.scan_file(path)
     local qualified = owner and (owner .. "." .. bare) or bare
     local names = param_names(child_of(sig, "formal_parameter_list"), src)
     local prose = doc_above(runs, row)
+    -- The body is a sibling of the signature (of the `method_signature` around it, in a class), so the function
+    -- ends where the body does.
+    local outer = sig
+    if sig:parent() and sig:parent():type() == "method_signature" then
+      outer = sig:parent()
+    end
+    local after = outer:next_named_sibling()
+    local last = (after and after:type() == "function_body") and after or sig
     fns[#fns + 1] = {
       name = qualified,
       signature = qualified .. "(" .. table.concat(names, ", ") .. ")",
       line = row + 1,
-      line_end = sig:end_() + 1,
+      line_end = last:end_() + 1,
       summary = split(prose),
       body = prose,
       params = {},
@@ -420,7 +428,9 @@ function M.scan_file(path)
           record_function(inner_sig, bare, member:start(), owner_kind)
           goto continue_member
         elseif ctor then
-          local cname = child_of(ctor, "identifier")
+          -- `C()` is recorded as `C.C`, `C.named()` as `C.named`: the last name is the constructor's own.
+          local ids = ctor:field("name")
+          local cname = ids[#ids] or child_of(ctor, "identifier")
           if cname then
             local names = param_names(child_of(ctor, "formal_parameter_list"), src)
             local cprose = doc_above(runs, member:start())

@@ -170,4 +170,20 @@ return function(H)
 
   local markers = require("docmap.core.markers")
   eq(#markers.scan_source("// TODO: finish this", dt), 1)
+
+  -- A body is a sibling of its signature, and a named constructor has two names.
+  local bodies = H.tmpfile(".dart")
+  local out = assert(io.open(bodies, "w"))
+  out:write(
+    "class C {\n  C.named();\n  void f() {\n    g();\n  }\n}\nvoid top() {\n  f();\n}\n"
+  )
+  out:close()
+  local by_name = {}
+  for _, fn in ipairs(dt.scan_file(bodies)) do
+    by_name[fn.name] = fn
+  end
+  ok(by_name["C.named"], "a named constructor keeps its own name")
+  eq(by_name["C.f"] and by_name["C.f"].line_end, 5, "a method ends where its body does")
+  eq(by_name.top and by_name.top.line_end, 9, "a top-level function too")
+  os.remove(bodies)
 end
