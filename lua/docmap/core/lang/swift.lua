@@ -402,6 +402,12 @@ local CALLS = {
     if node:type() ~= "call_expression" then
       return nil
     end
+    -- The grammar reads a subscript `items[0]` as a call as well.
+    local suffix = child_of(node, "call_suffix")
+    local arguments = suffix and child_of(suffix, "value_arguments")
+    if arguments and text_of(arguments, src):sub(1, 1) == "[" then
+      return nil
+    end
     local callee = node:named_child(0)
     local kind = callee and callee:type()
     if callee and (kind == "simple_identifier" or kind == "navigation_expression") then
@@ -439,7 +445,9 @@ local CALLS = {
     return {
       name = name and text_of(name, src),
       members = members,
-      supertypes = child_of(node, "inheritance_specifier") ~= nil,
+      -- The superclass of an extended type is declared elsewhere (an extension has no `type_identifier` of its own).
+      supertypes = child_of(node, "inheritance_specifier") ~= nil
+        or (node:type() == "class_declaration" and not child_of(node, "type_identifier")),
       -- Extensions add members from any file of the target.
       partial = true,
     }
@@ -457,12 +465,19 @@ local CALLS = {
       end
       return names
     end
-    if kind == "property_declaration" then
-      local pattern = child_of(node, "pattern")
-      local name = pattern and child_of(pattern, "simple_identifier")
-      return name and { text_of(name, src) }
+    -- What `if let`, `guard let`, `for`, `catch` and `case let` bind, and the names of a tuple pattern.
+    local names = {}
+    for _, bound in ipairs(node:field("bound_identifier")) do
+      names[#names + 1] = text_of(bound, src)
     end
-    return nil
+    if kind == "pattern" then
+      for child in node:iter_children() do
+        if child:type() == "simple_identifier" then
+          names[#names + 1] = text_of(child, src)
+        end
+      end
+    end
+    return names
   end,
 }
 
