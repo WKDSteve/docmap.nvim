@@ -445,6 +445,23 @@ local function is_template_file(rel_path)
   return ("/" .. rel_path):find("/templates/", 1, true) ~= nil and name:lower() ~= "readme.md"
 end
 
+--- Is this file test data: below a folder named `fixtures` that itself lies below a folder named `tests`, at any
+--- depth of either? A link to nothing is there on purpose, as the input of a test. Whole folder names in any case,
+--- since `TESTS/` and `tests/` are both in use; a `fixtures` folder outside a tests folder is no test data, and
+--- neither is the README of the tests folder.
+---@param path string repo-relative, with either separator
+---@return boolean
+function M.is_test_fixture_path(path)
+  local in_tests = false
+  for seg in path:gsub("\\", "/"):lower():gmatch("([^/]+)/") do
+    if in_tests and seg == "fixtures" then
+      return true
+    end
+    in_tests = in_tests or seg == "tests"
+  end
+  return false
+end
+
 --- A `{name}` field in a link target, as a template writes it. `${name}` is the shell's form, which has its own
 --- finding (`placeholder-readme-link`).
 ---@param path string
@@ -480,6 +497,7 @@ local function check_readme_links(ir, findings, opts)
     local content = strip_code(fd:read("*a"))
     fd:close()
     local base_dir = rel_path:match("(.*)/[^/]+$") or ""
+    local dead_on_purpose = M.is_test_fixture_path(rel_path)
     local seen = {}
     for _, link in ipairs(docs.links(content)) do
       local target = link.dest
@@ -517,7 +535,7 @@ local function check_readme_links(ir, findings, opts)
               node_id,
               { file = rel_path, target = target, var = var }
             )
-          else
+          elseif not dead_on_purpose then
             add(findings, "warn", "dead-readme-link", node_id, { file = rel_path, target = target })
           end
         end
