@@ -87,6 +87,11 @@ function M.patch_args(subcommand, tail)
     "--src-prefix=a/",
     "--dst-prefix=b/",
   }
+  if subcommand == "show" then
+    -- A merge commit shows as a combined diff (`diff --cc`, nearly always empty) without this; what it brought
+    -- in is its change against the first parent, the revision the History views compare the maps with.
+    args[#args + 1] = "--diff-merges=first-parent"
+  end
   for _, a in ipairs(tail) do
     args[#args + 1] = a
   end
