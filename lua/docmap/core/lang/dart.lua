@@ -35,6 +35,14 @@
 --- imports name a file and resolve; `package:` and `dart:` name somebody
 --- else's library and do not.
 
+--- **Call scope** (`core/type_calls.lua` walks the file, the lookup is Dart's own). `name()` and `this.name()`
+--- are a method of the class around them; otherwise `name` is a top-level function or a class of this file, of a
+--- `part` of the library, or of a relative import (`show`, `hide` and `as` honoured; a `_private` name never crosses
+--- an import). `C()`, `C.named()` and `C.method()` are looked up the same way. Not resolved: a call on a value
+--- (`x.run()`, `list.map()`), `super`, cascades, inherited, mixed-in and extension members, anything behind a
+--- `package:` import or an `export`. A constructor with a body is not recorded as a function, so neither it nor
+--- what it calls has an edge.
+
 local M = {}
 
 M.name = "dart"
@@ -312,6 +320,323 @@ function M.parse_header(path)
   }
 end
 
+M.emits_calls = true
+
+---@type table<string, boolean>
+local SCOPES = {
+  class_definition = true,
+  mixin_declaration = true,
+  extension_declaration = true,
+  enum_declaration = true,
+}
+
+---@type table<string, boolean>
+local FUNCTIONS = {
+  function_body = true,
+  function_expression = true,
+  local_function_declaration = true,
+}
+
+---@type table<string, boolean>
+local NAMED = {
+  initialized_identifier = true,
+  initialized_variable_definition = true,
+  static_final_declaration = true,
+  formal_parameter = true,
+}
+
+---Every identifier that names a parameter below `node`.
+---@param node TSNode
+---@param src string
+---@param out string[]
+local function parameters_of(node, src, out)
+  if node:type() == "formal_parameter" then
+    local name = node:field("name")[1] or child_of(node, "identifier")
+    if name then
+      out[#out + 1] = text_of(name, src)
+    end
+    return
+  end
+  for child in node:iter_children() do
+    if child:type() ~= "function_body" then
+      parameters_of(child, src, out)
+    end
+  end
+end
+
+---The chain of names a `selector` with arguments closes: `a`, `.b`, `()` are siblings in this grammar.
+---@param node TSNode
+---@param src string
+---@return string?
+local function callee_of(node, src)
+  local names = {}
+  local current = node:prev_named_sibling()
+  while current do
+    local kind = current:type()
+    if kind == "identifier" or kind == "this" then
+      table.insert(names, 1, text_of(current, src))
+      return table.concat(names, ".")
+    end
+    -- Anything else ends the chain: a `super`, a call's own arguments, an index.
+    local step = kind == "selector"
+      and (
+        child_of(current, "unconditional_assignable_selector")
+        or child_of(current, "conditional_assignable_selector")
+      )
+    local name = step and child_of(step, "identifier")
+    if not name then
+      return nil
+    end
+    table.insert(names, 1, text_of(name, src))
+    current = current:prev_named_sibling()
+  end
+  return nil
+end
+
+---@class Docmap.DartImport
+---@field target string Relative specifier.
+---@field prefix string?
+---@field show table<string, boolean>?
+---@field hide table<string, boolean>
+
+---The files whose names this one sees: relative imports, and the parts of its library.
+---@param root TSNode
+---@param src string
+---@return Docmap.DartImport[] imports
+---@return string[] parts
+local function library_of(root, src)
+  local imports, parts = {}, {}
+
+  ---@param text string
+  ---@return string?
+  local function relative(text)
+    local target = text:match("'([^']+)'") or text:match('"([^"]+)"')
+    if not target or target:match("^%a+:") then
+      return nil
+    end
+    return target:match("^%.%.?/") and target or ("./" .. target)
+  end
+
+  for child in root:iter_children() do
+    local kind = child:type()
+    local text = text_of(child, src)
+    if kind == "import_or_export" and text:match("^%s*import%f[%W]") then
+      local target = relative(text)
+      if target then
+        local import = { target = target, hide = {} }
+        -- What follows the URI: `as p`, `show a, b`, `hide c`.
+        local clauses = text:gsub("^.-['\"].-['\"]", ""):gsub(";%s*$", "")
+        local mode
+        for word in clauses:gmatch("[%w_$]+") do
+          if word == "as" or word == "show" or word == "hide" then
+            mode = word
+            if word == "show" then
+              import.show = import.show or {}
+            end
+          elseif mode == "as" then
+            import.prefix = word
+          elseif mode == "show" then
+            import.show[word] = true
+          elseif mode == "hide" then
+            import.hide[word] = true
+          end
+        end
+        imports[#imports + 1] = import
+      end
+    elseif kind == "part_directive" or kind == "part_of_directive" then
+      local target = relative(text)
+      if target then
+        parts[#parts + 1] = target
+      end
+    end
+  end
+  return imports, parts
+end
+
+---What the calls of a file are looked up with.
+---@param root TSNode
+---@param src string
+---@return Docmap.TypeCallsLang
+local function call_rules(root, src)
+  local imports, parts_of_library = library_of(root, src)
+  local prefixes = {}
+  for _, import in ipairs(imports) do
+    if import.prefix then
+      prefixes[import.prefix] = true
+    end
+  end
+
+  ---The tiers past this file: the library's parts, then the imports under `prefix`.
+  ---@param names string[] Declared names to look for, all starting with what `show`/`hide` name.
+  ---@param prefix string?
+  ---@param tiers Docmap.CallTarget[][]
+  local function outside(names, prefix, tiers)
+    local head = names[1]:match("^[^.]+")
+    local own, imported = {}, {}
+    for _, name in ipairs(names) do
+      if not prefix then
+        for _, file in ipairs(parts_of_library) do
+          own[#own + 1] = { file = file, name = name }
+        end
+      end
+      for _, import in ipairs(imports) do
+        local visible = import.prefix == prefix
+          and not import.hide[head]
+          and (not import.show or import.show[head])
+          and head:sub(1, 1) ~= "_"
+        if visible then
+          imported[#imported + 1] = { file = import.target, name = name }
+        end
+      end
+    end
+    if #own > 0 then
+      tiers[#tiers + 1] = own
+    end
+    if #imported > 0 then
+      tiers[#tiers + 1] = imported
+    end
+  end
+
+  return {
+    values_callable = true,
+    top_level = true,
+
+    ctor_name = function(type_name)
+      return type_name
+    end,
+
+    is_function = function(node)
+      return FUNCTIONS[node:type()] == true
+    end,
+
+    declared = function(node)
+      local kind = node:type()
+      local out = {}
+      if kind == "function_body" then
+        -- The parameters are in the signature before the body, not inside it.
+        local signature = node:prev_named_sibling()
+        if signature then
+          parameters_of(signature, src, out)
+        end
+      elseif kind == "function_expression" then
+        parameters_of(node, src, out)
+      elseif NAMED[kind] and kind ~= "formal_parameter" then
+        local name = node:field("name")[1] or child_of(node, "identifier")
+        if name then
+          out[#out + 1] = text_of(name, src)
+        end
+      end
+      return out
+    end,
+
+    scope = function(node)
+      if not SCOPES[node:type()] then
+        return nil
+      end
+      local name = node:field("name")[1] or child_of(node, "identifier")
+      local members = {}
+      local body = child_of(node, "class_body")
+        or child_of(node, "extension_body")
+        or child_of(node, "enum_body")
+      if body then
+        for member in body:iter_children() do
+          local signature = (member:type() == "method_signature" or member:type() == "declaration")
+            and child_of(member, "function_signature")
+          local member_name = signature and child_of(signature, "identifier")
+          if member_name then
+            members[text_of(member_name, src)] = true
+          end
+        end
+      end
+      return { name = name and text_of(name, src), members = members, supertypes = false }
+    end,
+
+    call = function(node)
+      local kind = node:type()
+      if kind == "selector" then
+        if child_of(node, "argument_part") then
+          return callee_of(node, src)
+        end
+      elseif kind == "new_expression" or kind == "const_object_expression" then
+        local type_node = child_of(node, "type_identifier")
+        local named = child_of(node, "identifier")
+        if type_node then
+          local text = text_of(type_node, src)
+          return named and (text .. "." .. text_of(named, src)) or text, true
+        end
+      end
+      return nil
+    end,
+
+    targets = function(parts, constructs, env)
+      local head, last = parts[1], parts[#parts]
+      local tiers = {} ---@type Docmap.CallTarget[][]
+
+      ---`names` in this file, then past it.
+      ---@param names string[]
+      ---@param prefix string?
+      local function anywhere(names, prefix)
+        if not prefix then
+          local own = {}
+          for _, name in ipairs(names) do
+            own[#own + 1] = { name = name }
+          end
+          tiers[#tiers + 1] = own
+        end
+        outside(names, prefix, tiers)
+      end
+
+      ---The class around the call.
+      ---@return Docmap.TypeCallsScope?
+      local function class_around()
+        for i = #env.frames, 1, -1 do
+          if env.frames[i].scope then
+            return env.frames[i].scope
+          end
+        end
+        return nil
+      end
+
+      if head == "this" then
+        local scope = class_around()
+        if #parts == 2 and scope and scope.members[last] then
+          return { { { name = scope.name .. "." .. last } } }
+        end
+        return nil
+      end
+      -- A variable's type is not known, and a parameter may hold any function.
+      for i = #env.frames, 1, -1 do
+        local frame = env.frames[i]
+        if frame.scope and #parts == 1 and frame.scope.members[head] then
+          return { { { name = frame.scope.name .. "." .. head } } }
+        end
+        if frame.names[head] then
+          return nil
+        end
+      end
+
+      local prefix
+      if prefixes[head] and #parts > 1 then
+        prefix = head
+        parts = { unpack(parts, 2) }
+      end
+      if #parts == 1 then
+        -- A function, or a class's unnamed constructor.
+        local names = { last .. "." .. last }
+        if not constructs then
+          table.insert(names, 1, last)
+        end
+        anywhere(names, prefix)
+      elseif #parts == 2 then
+        anywhere({ parts[1] .. "." .. parts[2] }, prefix)
+      else
+        return nil
+      end
+      return tiers[1] and tiers or nil
+    end,
+  }
+end
+
 ---@param path string
 ---@return Docmap.FunctionInfo[], Docmap.RawCall[], Docmap.RawRequire[], Docmap.SymbolInfo[], table[], Docmap.EndpointSpec[], integer, Docmap.BindingSpec[]
 function M.scan_file(path)
@@ -546,7 +871,14 @@ function M.scan_file(path)
     end
   end
 
-  return fns, {}, requires, symbols, {}, {}, lines, {}
+  local calls = require("docmap.core.type_calls").extract(
+    call_rules(root, src),
+    root,
+    src,
+    fns,
+    { package = "", enclosing = {}, imports = { types = {}, members = {}, wildcards = {} } }
+  )
+  return fns, calls, requires, symbols, {}, {}, lines, {}
 end
 
 require("docmap.core.lang_registry").register(M.name, M)
