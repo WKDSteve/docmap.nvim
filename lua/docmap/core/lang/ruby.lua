@@ -37,7 +37,8 @@
 --- **Call scope** (`core/type_calls.lua` walks the file, the lookup is Ruby's own). `name`, `name(...)` and
 --- `self.name` are a method of the class or module around them — instance from an instance method, singleton from a
 --- `def self.` one — here or where it is reopened. A bare name that is none may be a top-level method of this file or
---- of a `require_relative`'d one, unless the class has a superclass or mixes something in. `Const.name` looks the
+--- of a `require_relative`'d one, unless the class has a superclass, mixes something in or has an `attr_reader` of
+--- that name. `Const.name` looks the
 --- constant up through the enclosing modules, outwards, and `Const.new` is its `initialize`. A name that is a local
 --- variable or parameter is not a call. Not resolved: a call on any other value (`x.run`), `super`, inherited and
 --- mixed-in methods, `send`/`method(:name)`, methods in `class << self` (they are not recorded at all) and
