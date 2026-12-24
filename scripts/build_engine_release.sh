@@ -375,6 +375,9 @@ if [ -n "$EXE_EXT" ]; then
   bash "$repo/scripts/check_dll_imports.sh" "$work/grammars"/*."$GSUF"
 fi
 
+echo "== call edges of the fixtures, scanned by the built engine"
+bash "$repo/scripts/check_engine_calls.sh" "$repo/build/docmap$EXE_EXT" "$GRAMMARS_N"
+
 echo "== staging release assets"
 mkdir -p "$out"
 cp "build/docmap$EXE_EXT" "$out/docmap-$TRIPLE$EXE_EXT"

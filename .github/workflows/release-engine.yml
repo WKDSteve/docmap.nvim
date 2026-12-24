@@ -40,6 +40,8 @@ on:
       - "scripts/manifest_rules.lua"
       - "TESTS/fixtures/rules_engine/**"
       - "scripts/build_engine_release.sh"
+      - "scripts/check_engine_calls.sh"
+      - "TESTS/fixtures/*calls/**"
       - ".github/workflows/release-engine.yml"
   workflow_dispatch:
 
