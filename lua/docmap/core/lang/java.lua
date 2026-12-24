@@ -480,14 +480,15 @@ local function call_context(root, src)
   for child in root:iter_children() do
     local kind = child:type()
     if kind == "package_declaration" then
-      package = text_of(child, src):match("^package%s+([%w_.]+)") or ""
+      package = text_of(child, src):match("^package%s+([%w_.\128-\255]+)") or ""
     elseif kind == "import_declaration" then
       local raw = text_of(child, src)
       local static = raw:match("^import%s+static%s") ~= nil
-      local path = raw:match("^import%s+static%s+([%w_.]+)") or raw:match("^import%s+([%w_.]+)")
+      local path = raw:match("^import%s+static%s+([%w_.\128-\255]+)")
+        or raw:match("^import%s+([%w_.\128-\255]+)")
       if path then
         path = path:gsub("%.$", "")
-        local name = path:match("([%w_]+)$")
+        local name = path:match("([%w_\128-\255]+)$")
         if raw:match("%.%s*%*%s*;") then
           imports.wildcards[#imports.wildcards + 1] = path
         elseif name then
@@ -517,7 +518,7 @@ function M.parse_header(path)
   local package = nil
   for child in root:iter_children() do
     if child:type() == "package_declaration" then
-      package = text_of(child, src):match("^package%s+([%w_.]+)")
+      package = text_of(child, src):match("^package%s+([%w_.\128-\255]+)")
       break
     end
   end
@@ -701,8 +702,8 @@ function M.scan_file(path)
       local raw = text_of(node, src)
       -- A static import names a member; the edge is between files, so it is
       -- recorded against the type that owns the member rather than dropped.
-      local target = raw:match("^import%s+static%s+([%w_.]+)%.[%w_*]+%s*;")
-        or raw:match("^import%s+([%w_.]+)%s*;")
+      local target = raw:match("^import%s+static%s+([%w_.\128-\255]+)%.[%w_*\128-\255]+%s*;")
+        or raw:match("^import%s+([%w_.\128-\255]+)%s*;")
       if target then
         target = target:gsub("%.%*$", "")
         requires[#requires + 1] = { module = target, line = node:start() + 1 }

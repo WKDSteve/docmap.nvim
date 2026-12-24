@@ -74,7 +74,11 @@ local function segments(text)
   end
   text =
     text:gsub("%s+", ""):gsub("%b<>", ""):gsub("^global::", ""):gsub("%?%.", "."):gsub("!!", "")
-  if not text:match("^[%a_][%w_%.]*$") or text:find("..", 1, true) or text:sub(-1) == "." then
+  if
+    not text:match("^[%a_\128-\255][%w_%.\128-\255]*$")
+    or text:find("..", 1, true)
+    or text:sub(-1) == "."
+  then
     return nil
   end
   local out = {}

@@ -428,7 +428,7 @@ local function call_context(root, src)
       else
         local alias = child_of(header, "import_alias")
         local alias_name = alias and child_of(alias, "type_identifier")
-        local name = alias_name and text_of(alias_name, src) or path:match("([%w_]+)$")
+        local name = alias_name and text_of(alias_name, src) or path:match("([%w_\128-\255]+)$")
         -- An import names a type or a function and does not say which.
         if name then
           imports.types[name] = path
