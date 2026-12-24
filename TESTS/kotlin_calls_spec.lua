@@ -24,7 +24,7 @@ return function(H)
   eq(backend.call_family, "jvm")
 
   if not (ok_add and has_parser) then
-    H.no_parser("kotlin", "kotlin_calls")
+    print("n/a  kotlin_calls: kotlin parser not installed") -- CI does not build it
     return
   end
 

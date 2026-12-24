@@ -22,8 +22,10 @@ ROOT="$(pwd)"
 #   cpp (v0.23.4): c_calls_spec.lua, lang_cfamily_spec.lua and the C++ part of lang_line_header_spec.lua. No entry for
 #   c: Neovim ships that parser. A grammar named here that is missing under CI is red where a spec asks
 #   `H.no_parser` (TESTS/harness.lua), not "n/a".
-#   java, kotlin, scala, c_sharp (v0.23.5), php, ruby, dart: the *_calls_spec.lua and *_bindings_spec.lua of these
-#   languages. Not here: swift, whose repository ships no generated parser.c (it needs `tree-sitter generate`).
+#   java, scala, c_sharp (v0.23.5), php, ruby: the *_calls_spec.lua and *_bindings_spec.lua of these languages.
+# Only grammars of the GitHub organisations tree-sitter and tree-sitter-grammars are built here. Not here: swift,
+# kotlin and dart (the grammars used elsewhere are not from those two, and swift's ships no generated parser.c), so
+# their specs print "n/a" themselves instead of asking `H.no_parser`.
 GRAMMARS=(
   "javascript 58404d8cf191d69f2674a8fd507bd5776f46cb11"
   "typescript 75b3874edb2dc714fb1fd77a32013d0f8699989f"
@@ -32,21 +34,16 @@ GRAMMARS=(
   "rust 77a3747266f4d621d0757825e6b11edcbf991ca5"
   "cpp f41e1a044c8a84ea9fa8577fdd2eab92ec96de02"
   "java e10607b45ff745f5f876bfa3e94fbcc6b44bdc11"
-  "kotlin d6af96d2e23ef0a8ff5ab512864378cf08fba311"
   "scala c1e2b1adf4fd4a2db26ffe6956548864d66a282b"
   "c_sharp cac6d5fb595f5811a076336682d5d595ac1c9e85"
   "php 58d5643086ae60e93a3746cca648363ee97c8761"
   "ruby ad907a69da0c8a4f7a943a7fe012712208da6dee"
-  "dart 0038280b774b65c1b89ba7fec50624d8baed9fe1"
 )
 
-# repo_of <name>: the GitHub repository of a grammar, tree-sitter's own unless named here (the same upstreams as
-# scripts/build_engine_release.sh).
+# repo_of <name>: the GitHub repository of a grammar, tree-sitter's own unless named here.
 repo_of() {
   case "$1" in
     c_sharp) echo "tree-sitter/tree-sitter-c-sharp" ;;
-    kotlin) echo "fwcd/tree-sitter-kotlin" ;;
-    dart) echo "UserNobody14/tree-sitter-dart" ;;
     *) echo "tree-sitter/tree-sitter-$1" ;;
   esac
 }
