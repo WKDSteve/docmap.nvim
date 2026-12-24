@@ -116,6 +116,43 @@ return function(H)
     eq(by_text[item.text], item, "pick: " .. item.text .. " resolves to itself through the lookup")
   end
 
+  -- the title of the choice is in the reader's language
+  do
+    local i18n = require("docmap.core.i18n")
+    local real_probe = require("docmap.core.soft_require").probe
+    local kit = require("ui.kit")
+    local real_select = kit.select
+    local titles = {}
+    -- without pickers.nvim, whatever this Neovim has
+    require("docmap.core.soft_require").probe = function()
+      return nil
+    end
+    kit.select = function(o)
+      titles[#titles + 1] = o.title
+    end
+    local okr, err = pcall(function()
+      for _, locale in ipairs({ "en", "de" }) do
+        i18n.configure({ locale = locale })
+        pick.run({
+          cfg = { root = dr, title = "app" },
+          handle = {
+            ir = function()
+              return ir
+            end,
+          },
+          notify = {},
+          command_name = "DocMap",
+        })
+      end
+    end)
+    require("docmap.core.soft_require").probe = real_probe
+    kit.select = real_select
+    i18n._reset()
+    ok(okr, tostring(err))
+    eq(titles[1], " app › module or function ", "pick: the title, English")
+    eq(titles[2], " app › Modul oder Funktion ", "pick: the title, German")
+  end
+
   -- ---------------------------------------------------------------------
   -- And over this repository's real map, which is the tree that produced
   -- the 913/0 measurement and the one a reader actually picks from.

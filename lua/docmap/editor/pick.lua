@@ -141,7 +141,7 @@ function M.run(ctx)
     jump(entry, ctx.notify)
   end
 
-  local prompt = ("%s › module or function"):format(ctx.cfg.title or "map")
+  local prompt = i18n.t("editor.pick.title", { title = ctx.cfg.title or "map" })
 
   -- **Ask whether there is anything to resolve before asking it to
   -- resolve.** `engines.load()` ends with
