@@ -342,8 +342,10 @@ local function family_index(ir)
       local bucket = by_family[family][package] or {}
       by_family[family][package] = bucket
       for _, fn in ipairs(node.functions) do
-        if fn.owner then
-          methods[family][fn.name:match("[^.]+$")] = true
+        -- A half-written `void () {}` records `C.`: a method name without a last part.
+        local method = fn.owner and fn.name:match("[^.]+$")
+        if method then
+          methods[family][method] = true
         end
         if not fn.file_private then
           local held = bucket[fn.name]
