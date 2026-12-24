@@ -523,8 +523,9 @@ saying so is the point:
   - **Elixir**: the module (a file may hold several), its `import`s and
     `alias`es. A `defp` is reached from its own module only. Not: `&f/1`,
     `f.()`, `apply/3`, `quote`, macros brought by `use`.
-  - **Erlang**: the module, `-import`, `mod:f()` to exported functions,
-    included headers. Not: a variable as module or function, `fun f/1`.
+  - **Erlang**: the module (name and arity), `-import`, `mod:f()` to exported
+    functions, included headers. Not: a variable as module or function,
+    `fun f/1`.
   - **Zig**: the containers around the call, `self`/`@This()`, a type of the
     file and `@import`ed `.zig` files. Not: methods on a value, nested types of
     another file, `usingnamespace`.

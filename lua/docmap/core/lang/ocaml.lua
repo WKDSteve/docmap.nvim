@@ -395,20 +395,49 @@ function M.parse_header(path)
   return { module = module, summary = doc.summary, body = doc.body, tags = {} }
 end
 
----The names bound inside one top-level definition: parameters, inner `let`s and patterns.
+---Every name a pattern binds. A `let` pattern spells them `value_name` (`let (a, b) = ...`), a parameter or a match
+---case `value_pattern`.
+---@param node TSNode
+---@param src string
+---@param out table<string, boolean>
+local function pattern_names(node, src, out)
+  local kind = node:type()
+  if kind == "value_name" or kind == "value_pattern" then
+    out[text_of(node, src)] = true
+  end
+  for child in node:iter_children() do
+    pattern_names(child, src, out)
+  end
+end
+
+---The names bound inside one top-level definition: parameters, inner `let`s and patterns, and the modules it names
+---for itself (`let module M = ...`, `(module M : S)`).
 ---@param definition TSNode
 ---@param src string
----@return table<string, boolean>
+---@return table<string, boolean> values
+---@return table<string, boolean> modules
 local function bound_names(definition, src)
-  local out = {}
+  local out, modules = {}, {}
   local function visit(node, depth)
     local kind = node:type()
     if kind == "value_pattern" then
       out[text_of(node, src)] = true
     elseif kind == "let_binding" and depth > 1 then
-      local name = child_of(node, "value_name")
+      local pattern = node:field("pattern")[1]
+      if pattern then
+        pattern_names(pattern, src, out)
+      end
+    elseif kind == "field_pattern" and not node:field("pattern")[1] then
+      -- `{ f }` binds the field's own name.
+      local path = child_of(node, "field_path")
+      local field = path and child_of(path, "field_name")
+      if field then
+        out[text_of(field, src)] = true
+      end
+    elseif kind == "package_pattern" or kind == "module_binding" then
+      local name = child_of(node, "module_name")
       if name then
-        out[text_of(name, src)] = true
+        modules[text_of(name, src)] = true
       end
     end
     for child in node:iter_children() do
@@ -416,6 +445,38 @@ local function bound_names(definition, src)
     end
   end
   visit(definition, 0)
+  return out, modules
+end
+
+---The values `module X = struct ... end` defines, or false where that cannot be read (a functor application, an
+---`include`): then any name may come out of an `open X`.
+---@param binding TSNode A `module_binding`.
+---@param src string
+---@return table<string, boolean>|false
+local function submodule_names(binding, src)
+  local struct = child_of(binding, "structure")
+  if not struct then
+    return false
+  end
+  local out = {}
+  for item in struct:iter_children() do
+    local kind = item:type()
+    if kind == "include_module" then
+      return false
+    elseif kind == "external" then
+      local name = child_of(item, "value_name")
+      if name then
+        out[text_of(name, src)] = true
+      end
+    elseif kind == "value_definition" then
+      for let in item:iter_children() do
+        local pattern = let:type() == "let_binding" and let:field("pattern")[1]
+        if pattern then
+          pattern_names(pattern, src, out)
+        end
+      end
+    end
+  end
   return out
 end
 
@@ -467,7 +528,7 @@ local function calls_of(root, src)
           if target then
             aliases[text_of(name, src)] = target
           else
-            submodules[text_of(name, src)] = true
+            submodules[text_of(name, src)] = submodule_names(binding, src)
           end
         end
       end
@@ -490,9 +551,29 @@ local function calls_of(root, src)
 
   local out = {}
 
+  ---What an `open` of `module` offers for `name`: a target, a full stop where a module of this file (or of the
+  ---definition) defines the name, or nothing where that module does not have it.
+  ---@param module string The name as written.
+  ---@param name string
+  ---@param at integer Where the `open` stands, for the order of the candidates.
+  ---@param modules table<string, boolean> The definition's own module names.
+  ---@return { at: integer, target: Docmap.CallTarget? }?
+  local function opened_candidate(module, name, at, modules)
+    local inside = submodules[module]
+    if modules[module] then
+      inside = false
+    end
+    if inside == nil then
+      return { at = at, target = { package = aliases[module] or module, name = name } }
+    elseif inside == false or inside[name] then
+      return { at = at }
+    end
+    return nil
+  end
+
   ---@param path_node TSNode A `value_path`.
   ---@param from string
-  ---@param ctx { bound: table<string, boolean>, local_opens: string[] }
+  ---@param ctx { bound: table<string, boolean>, modules: table<string, boolean>, local_opens: string[] }
   local function record(path_node, from, ctx)
     local value = child_of(path_node, "value_name")
     if not value then
@@ -508,8 +589,8 @@ local function calls_of(root, src)
         return
       end
       callee = module .. "." .. name
-      -- A module of this file: its functions are not in the map.
-      if not submodules[module] then
+      -- A module of this file or of this definition: its functions are not in the map.
+      if submodules[module] == nil and not ctx.modules[module] then
         module = aliases[module] or module
         targets = { { { package = module, name = name } } }
         external = { module = module, member = name }
@@ -517,8 +598,9 @@ local function calls_of(root, src)
     elseif not ctx.bound[name] then
       -- The latest binding wins: this file's own function, or an `open` written after it.
       local candidates = {}
-      for _, module in ipairs(ctx.local_opens) do
-        candidates[#candidates + 1] = { at = math.huge, target = { package = module, name = name } }
+      -- A local `open` is nearer than anything at the top, the innermost one first.
+      for depth, module in ipairs(ctx.local_opens) do
+        candidates[#candidates + 1] = opened_candidate(module, name, 1e9 - depth, ctx.modules)
       end
       local mine = own_line(name, line)
       if mine then
@@ -526,10 +608,7 @@ local function calls_of(root, src)
       end
       for _, open in ipairs(opens) do
         if open.line <= line then
-          candidates[#candidates + 1] = {
-            at = open.line,
-            target = { package = aliases[open.module] or open.module, name = name },
-          }
+          candidates[#candidates + 1] = opened_candidate(open.module, name, open.line, ctx.modules)
         end
       end
       table.sort(candidates, function(a, b)
@@ -537,6 +616,9 @@ local function calls_of(root, src)
       end)
       targets = {}
       for _, candidate in ipairs(candidates) do
+        if not candidate.target then
+          break
+        end
         targets[#targets + 1] = { candidate.target }
       end
       if not targets[1] then
@@ -572,7 +654,7 @@ local function calls_of(root, src)
       opened = open and single_module(child_of(open, "module_path"), src)
     end
     if opened then
-      table.insert(ctx.local_opens, 1, aliases[opened] or opened)
+      table.insert(ctx.local_opens, 1, opened)
     end
     for child in node:iter_children() do
       walk(child, from, ctx)
@@ -583,12 +665,12 @@ local function calls_of(root, src)
   end
 
   for _, definition in ipairs(definitions) do
-    local bound = bound_names(definition, src)
+    local bound, modules = bound_names(definition, src)
     for binding in definition:iter_children() do
       local name = binding:type() == "let_binding" and child_of(binding, "value_name")
       -- A `let` without parameters is a value of the map, not a caller.
       if name and child_of(binding, "parameter") then
-        walk(binding, text_of(name, src), { bound = bound, local_opens = {} })
+        walk(binding, text_of(name, src), { bound = bound, modules = modules, local_opens = {} })
       end
     end
   end

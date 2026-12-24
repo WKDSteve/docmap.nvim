@@ -28,9 +28,11 @@
 --- exactly the distinction `deps.lua` already draws.
 ---
 --- **Call scope.** A scope is a container; every file is one. A bare name is a function of a container around the
---- call. `self.f()`, `Self.f()`, `@This().f()` and `T.f()` for a type of this file name a method; `other.f()` with
---- `other = @import("other.zig")` names a function of that file. A method on a value, a nested type of another file
---- and `usingnamespace` are not followed; an import that is no `.zig` file is a call out of the tree.
+--- call. `self.f()`, `Self.f()`, `@This().f()` and `T.f()` for a type of this file name a function of that one
+--- container (`self` by the type its parameter declares); `other.f()` with `other = @import("other.zig")` names a
+--- function of that file. A `const` holds where it is written, not in a sibling container or function. A method on a
+--- value, a nested type of another file and `usingnamespace` are not followed; an import that is no `.zig` file is a
+--- call out of the tree.
 
 local M = {}
 
@@ -261,72 +263,155 @@ local function calls_of(root, src)
     return nil
   end
 
-  local function container_of(node)
-    local current = node:parent()
-    while current and not CONTAINERS[current:type()] do
-      current = current:parent()
+  -- What each container and block declares. A name is looked up from where it is written outwards, through these
+  -- only: a `const` of a sibling container or of another function is not visible.
+  local scopes = {}
+  local function scope_of(node)
+    local id = node:id()
+    local held = scopes[id]
+    if not held then
+      held = { container = CONTAINERS[node:type()] == true, members = {}, decls = {} }
+      scopes[id] = held
     end
-    return current
+    return held
   end
 
-  -- What each container declares, what a `const` imports, and which names stand for a container of this file.
-  local members, imports, types, self_names = {}, {}, {}, { self = true, Self = true }
-  local function declare(node)
+  local function declare(node, scope, container)
     local kind = node:type()
-    if kind == "function_declaration" then
+    if CONTAINERS[kind] then
+      scope = scope_of(node)
+      container = scope
+    elseif kind == "block" then
+      scope = scope_of(node)
+    elseif kind == "function_declaration" then
       local name = named(node, "identifier")
-      local container = container_of(node)
       if name and container then
-        local held = members[container:id()] or {}
-        members[container:id()] = held
-        held[text(name)] = true
+        container.members[text(name)] = true
       end
-    elseif kind == "variable_declaration" then
+    elseif kind == "variable_declaration" and scope then
       local name = named(node, "identifier")
       local value = node:named_child(node:named_child_count() - 1)
       if name and value then
         local written = text(value)
         local target, rest = written:match('^@import%(%s*"([^"]+)"%s*%)(.*)$')
+        local decl
         if target then
-          imports[text(name)] = { module = target, member = rest ~= "" and rest or nil }
+          decl = { kind = "import", module = target, member = rest ~= "" and rest or nil }
         elseif written:match("^@This%(%s*%)$") then
-          self_names[text(name)] = true
+          decl = { kind = "this", scope = container }
         elseif CONTAINERS[value:type()] then
-          types[text(name)] = value:id()
+          decl = { kind = "type", id = value:id() }
+        else
+          -- Any other value: the name is taken, and it is nothing a call can be placed in.
+          decl = { kind = "other" }
         end
+        scope.decls[text(name)] = decl
       end
     end
     for child in node:iter_children() do
-      declare(child)
+      declare(child, scope, container)
     end
   end
-  declare(root)
+  declare(root, nil, nil)
+
+  local function lookup(chain, name)
+    while chain do
+      local decl = chain.scope.decls[name]
+      if decl then
+        return decl
+      end
+      chain = chain.up
+    end
+    return nil
+  end
+
+  local function nearest_container(chain)
+    while chain and not chain.scope.container do
+      chain = chain.up
+    end
+    return chain and chain.scope
+  end
+
+  ---The nearest container around the call that declares `name`, as Zig looks a bare name up.
+  local function visible(chain, name)
+    while chain do
+      if chain.scope.container and chain.scope.members[name] then
+        return true
+      end
+      chain = chain.up
+    end
+    return false
+  end
+
+  ---The container a written type stands for, or nil for a type this file does not hold.
+  local function type_scope(chain, written)
+    if written:match("^@This%(%s*%)$") then
+      return nearest_container(chain)
+    end
+    local decl = lookup(chain, written)
+    if decl then
+      if decl.kind == "this" then
+        return decl.scope
+      end
+      return decl.kind == "type" and scopes[decl.id] or nil
+    end
+    return written == "Self" and nearest_container(chain) or nil
+  end
+
+  ---The container whose functions `of.f()` names: `self`, `Self`, `@This()` or a type of this file.
+  ---@param receiver string? The written type of the enclosing function's `self` parameter.
+  local function container_named(chain, of, receiver)
+    if of ~= "self" then
+      return type_scope(chain, of)
+    end
+    local decl = lookup(chain, of)
+    if decl and decl.kind ~= "other" then
+      return type_scope(chain, of)
+    end
+    -- A parameter says its type; a local called `self` (`var self = T{}`) stands for the container around it.
+    if decl or not receiver then
+      return nearest_container(chain)
+    end
+    -- `*const Self` and `?*Self` name the type behind the pointer.
+    local written, changed = receiver, 1
+    while changed > 0 do
+      local marks, consts
+      written, marks = written:gsub("^[%*%?%s]+", "")
+      written, consts = written:gsub("^const%s+", "")
+      changed = marks + consts
+    end
+    return type_scope(chain, written)
+  end
+
+  ---The written type of the parameter `self`, or nil without one.
+  local function self_type(fn)
+    local params = named(fn, "parameters")
+    if not params then
+      return nil
+    end
+    for param in params:iter_children() do
+      local name = param:type() == "parameter" and param:field("name")[1]
+      if name and text(name) == "self" then
+        local written = param:field("type")[1]
+        return written and text(written) or "anytype"
+      end
+    end
+    return nil
+  end
 
   local out = {}
 
   ---@param node TSNode A `call_expression`.
   ---@param from string
-  local function record(node, from)
+  local function record(node, from, chain, receiver)
     local head = node:field("function")[1]
     if not head then
       return
     end
 
-    ---The nearest container around the call that declares `name`, as Zig looks a bare name up.
-    local function visible(name)
-      local container = container_of(node)
-      while container do
-        if members[container:id()] and members[container:id()][name] then
-          return true
-        end
-        container = container_of(container)
-      end
-      return false
-    end
-
     local callee, targets, external = text(head), nil, nil
     if head:type() == "identifier" then
-      if visible(callee) then
+      if visible(chain, callee) then
         targets = { { { name = callee } } }
       end
     elseif head:type() == "field_expression" then
@@ -336,19 +421,17 @@ local function calls_of(root, src)
       end
       local name = text(member)
       local of = text(object)
-      if self_names[of] or of:match("^@This%(%s*%)$") then
-        if visible(name) then
-          targets = { { { name = name } } }
-        end
-      elseif object:type() == "identifier" and types[of] then
-        if members[types[of]] and members[types[of]][name] then
+      local into = container_named(chain, of, receiver)
+      if into then
+        -- Only that container: `self.f()` never reaches a function further out.
+        if into.members[name] then
           targets = { { { name = name } } }
         end
       else
         -- `other.f()` or `std.debug.print()`: the root of the chain decides.
         local root_name = of:match("^([%a_][%w_]*)")
-        local import = root_name and imports[root_name]
-        if not import then
+        local import = root_name and lookup(chain, root_name)
+        if not import or import.kind ~= "import" then
           return
         end
         if import.module:match("%.zig$") then
@@ -361,11 +444,11 @@ local function calls_of(root, src)
             targets = { { { file = file, name = name } } }
           end
         else
-          local chain = (import.member or "") .. of:sub(#root_name + 1)
+          local path = (import.member or "") .. of:sub(#root_name + 1)
           targets = {}
           external = {
             module = import.module,
-            member = (chain ~= "" and (chain:sub(2) .. ".") or "") .. name,
+            member = (path ~= "" and (path:sub(2) .. ".") or "") .. name,
           }
         end
       end
@@ -381,19 +464,24 @@ local function calls_of(root, src)
     end
   end
 
-  local function walk(node, from)
+  local function walk(node, from, chain, receiver)
     local kind = node:type()
-    if kind == "function_declaration" then
+    if CONTAINERS[kind] then
+      chain, receiver = { scope = scope_of(node), up = chain }, nil
+    elseif kind == "block" then
+      chain = { scope = scope_of(node), up = chain }
+    elseif kind == "function_declaration" then
       local name = named(node, "identifier")
       from = name and text(name) or from
+      receiver = self_type(node)
     elseif kind == "call_expression" and from then
-      record(node, from)
+      record(node, from, chain, receiver)
     end
     for child in node:iter_children() do
-      walk(child, from)
+      walk(child, from, chain, receiver)
     end
   end
-  walk(root, nil)
+  walk(root, nil, nil, nil)
   return out
 end
 
