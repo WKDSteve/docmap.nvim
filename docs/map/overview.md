@@ -3,7 +3,7 @@
 > **Generated** by `docmap`. Do not edit by hand — run `:DocMap`
 > (or `nvim --headless -l scripts/gen_map.lua`) to regenerate.
 
-**8 modules** · 8 namespaces · 170 helper files
+**8 modules** · 8 namespaces · 171 helper files
 
 The [interactive map](index.html) has filtering, full descriptions and
 source links; this page is the version the code host renders directly.
@@ -77,6 +77,7 @@ flowchart LR
   nlua_docmap_core_duplicates_lua["docmap.core.duplicates"]
   nlua_docmap_core_endpoint_coverage_lua["docmap.core.endpoint_coverage"]
   nlua_docmap_core_endpoints_lua["docmap.core.endpoints"]
+  nlua_docmap_core_exit_code_lua["docmap.core.exit_code"]
   nlua_docmap_core_features_lua["docmap.core.features"]
   nlua_docmap_core_find_lua["docmap.core.find"]
   nlua_docmap_core_findings_lua["docmap.core.findings"]
@@ -118,6 +119,7 @@ flowchart LR
   nlua_docmap_editor_browse["docmap.editor.browse"]
   nlua_docmap_editor_callhierarchy_lua["docmap.editor.callhierarchy"]
   nlua_docmap_editor_command_lua["docmap.editor.command"]
+  nlua_docmap_editor_generate_all_lua["docmap.editor.generate_all"]
   nlua_docmap_editor_health_lua["docmap.editor.health"]
   nlua_docmap_editor_pick_lua["docmap.editor.pick"]
   nlua_docmap_editor_registry_lua["docmap.editor.registry"]
@@ -144,6 +146,7 @@ flowchart LR
   nlua_docmap_bindings_usrcmds --> nlua_docmap_core_consumers_lua
   nlua_docmap_bindings_usrcmds --> nlua_docmap_core_deps_lua
   nlua_docmap_bindings_usrcmds --> nlua_docmap_core_diff_lua
+  nlua_docmap_bindings_usrcmds --> nlua_docmap_core_exit_code_lua
   nlua_docmap_bindings_usrcmds --> nlua_docmap_core_find_lua
   nlua_docmap_bindings_usrcmds --> nlua_docmap_core_findings_lua
   nlua_docmap_bindings_usrcmds --> nlua_docmap_core_history_lua
@@ -298,6 +301,7 @@ flowchart LR
   nlua_docmap_editor_browse --> nlua_docmap_core_check_lua
   nlua_docmap_editor_browse --> nlua_docmap_core_deps_lua
   nlua_docmap_editor_browse --> nlua_docmap_core_endpoint_coverage_lua
+  nlua_docmap_editor_browse --> nlua_docmap_core_exit_code_lua
   nlua_docmap_editor_browse --> nlua_docmap_core_history_lua
   nlua_docmap_editor_browse --> nlua_docmap_core_i18n
   nlua_docmap_editor_browse --> nlua_docmap_core_lang_registry_lua
@@ -316,6 +320,7 @@ flowchart LR
   nlua_docmap_editor_callhierarchy_lua --> nlua_docmap_core_telemetry_join_lua
   nlua_docmap_editor_command_lua --> nlua_docmap_bindings_usrcmds
   nlua_docmap_editor_command_lua --> nlua_docmap_core_find_lua
+  nlua_docmap_editor_generate_all_lua --> nlua_docmap_core_exit_code_lua
   nlua_docmap_editor_health_lua --> nlua_docmap_core_i18n
   nlua_docmap_editor_health_lua --> nlua_docmap_core_lang_registry_lua
   nlua_docmap_editor_health_lua --> nlua_docmap_core_safe_fs_lua
@@ -331,10 +336,12 @@ flowchart LR
   nlua_docmap_editor_registry_lua --> nlua_docmap_core_telemetry_join_lua
   nlua_docmap_editor_registry_lua --> nlua_docmap_editor_callhierarchy_lua
   nlua_docmap_editor_serve_lua --> nlua_docmap_core_api_lua
+  nlua_docmap_editor_serve_lua --> nlua_docmap_core_exit_code_lua
   nlua_docmap_editor_serve_lua --> nlua_docmap_core_safe_fs_lua
   nlua_docmap_editor_serve_lua --> nlua_docmap_core_safe_out_dir_lua
   nlua_docmap_mcp_protocol_lua --> nlua_docmap_mcp_tools_lua
   nlua_docmap_mcp_tools_lua --> nlua_docmap_core_checklist_lua
+  nlua_docmap_mcp_tools_lua --> nlua_docmap_core_exit_code_lua
   nlua_docmap_mcp_tools_lua --> nlua_docmap_core_findings_lua
   nlua_docmap_mcp_tools_lua --> nlua_docmap_core_json_lua
   nlua_docmap_testing_freshness_lua --> nlua_docmap_testing_git_lua
