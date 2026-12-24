@@ -204,10 +204,8 @@ function M.check()
   -- `functions.lua`, `calls.lua` and `symbols.lua` produce nothing, and the
   -- map still renders — a tree of modules with no functions in it, which
   -- looks like a scanner bug rather than a missing parser.
-  local ok_parser = pcall(vim.treesitter.language.add, "lua")
-  if not ok_parser then
-    ok_parser = pcall(vim.treesitter.get_string_parser, "local M = {}", "lua")
-  end
+  -- Asked by parsing: `language.add` answers nil for a missing parser and does not raise.
+  local ok_parser = pcall(vim.treesitter.get_string_parser, "local M = {}", "lua")
   if ok_parser then
     h_ok(i18n.t("health.parser.ok"))
   else
