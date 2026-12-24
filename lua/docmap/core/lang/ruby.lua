@@ -570,6 +570,12 @@ local function call_rules(src, requires)
       if not method or (method:type() ~= "identifier" and method:type() ~= "constant") then
         return nil
       end
+      -- `self.total = 0` calls `total=`, not `total`.
+      local parent = node:parent()
+      local written_to = parent and parent:type() == "assignment" and parent:field("left")[1]
+      if written_to and written_to:id() == node:id() then
+        return nil
+      end
       local name = text_of(method, src)
       if not receiver then
         return name
