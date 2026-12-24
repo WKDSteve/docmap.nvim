@@ -367,14 +367,14 @@ as having no order. The check and the view use one crossing test
 ## Routes view (file-based routing as a tree)
 
 File-based routing among the Hierarchy views: the route directories of
-Next.js (`app` and `pages`), SvelteKit (`src/routes`) and Remix
-(`app/routes`) as route trees, a box per segment, with the URL where a page
+Next.js (`app` and `pages`), SvelteKit (`src/routes`), Nuxt
+(`pages`, `server/api`, `server/routes`) and Remix (`app/routes`) as route trees, a box per segment, with the URL where a page
 or a handler makes it a route. Dynamic and optional segments, catch-alls,
 route groups, slots and intercepting routes are recognized and named as
 written; private folders and colocated files are left out. It is the other
 half of the endpoint inventory: call-based routes are rows in the Endpoints
 panel, file-based ones are a tree because the nesting is the information.
-Read off the names of the scanned files. `.svelte` files are no nodes of
+Read off the names of the scanned files. `.svelte` and `.vue` files are no nodes of
 the map; the tree knows them by name only, and says so.
 
 - **Module:** `core/endpoints.lua` (`file_routes`, with the recognition

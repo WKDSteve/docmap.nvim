@@ -1147,7 +1147,9 @@ function M.scan(opts)
     order = order,
     nodes = index,
     edges = {},
-    route_evidence = route_evidence.gather(route_unread),
+    route_evidence = route_evidence.gather(route_unread, index, function(dir)
+      return safe_fs.entries(root, dir == "" and root or root .. "/" .. dir)
+    end),
   }
 
   -- Both graph stages run here rather than in `scan_full`, unlike the LuaLS

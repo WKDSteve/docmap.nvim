@@ -8,7 +8,7 @@
 --- **File-based** routing is the other half and deliberately not a list: a
 --- route's parent directory carries real structure there, and flattening it
 --- would lose the fact worth showing. `file_routes`, at the end of this file,
---- reads the conventions of Next.js, SvelteKit and Remix off the paths of the
+--- reads the conventions of Next.js, SvelteKit, Nuxt and Remix off the paths of the
 --- scanned files and returns route trees for the Routes view of the
 --- Hierarchy; its recognition rule is stated there.
 ---
@@ -244,6 +244,18 @@ end
 -- says that they are known by name only. Without that list (a map read back
 -- from `module_map.json`) no tree is drawn: it would miss its pages.
 --
+-- ## Nuxt
+--
+-- A `pages` directory of `.vue` files is common without Nuxt, so the evidence
+-- is a `nuxt.config.*` beside it (also around `app/pages`, the place of Nuxt
+-- 4, and `src/pages`). The pages of a project are one tree; the handlers of
+-- `server/api` and `server/routes` are read by Nitro and are a tree each, the
+-- first below `/api`. A URL with a file per method (`users.get.ts`,
+-- `users.post.ts`) is one route. Which layout a page uses is written inside
+-- the `.vue` file, so layouts are not drawn. Not read: what the config
+-- changes (`dir.pages`, `srcDir`, `serverDir`, `pages`), the routes a module
+-- or a hook adds, and `server/middleware`, which answers every URL.
+--
 -- ## What "framework" means here
 --
 -- `"next"` when a file in or below the root imports `next` or `next/...`
@@ -254,8 +266,7 @@ end
 --
 -- ## What is not recognized
 --
--- Nuxt (`pages/*.vue`). Also not read: `pageExtensions` and `basePath` from
--- `next.config.*`, `kit.files.routes` and `kit.paths.base` from the config of
+-- Beside what is said above: `pageExtensions` and `basePath` from `next.config.*`, `kit.files.routes` and `kit.paths.base` from the config of
 -- SvelteKit, `middleware`, and whether an `app` and a `pages` root claim the
 -- same URL.
 --
@@ -406,8 +417,8 @@ end
 
 ---One route tree: an `app` or a `pages` directory.
 ---@class Docmap.RouteRoot : Docmap.RouteNode
----@field router "app"|"pages"|"remix"|"sveltekit"
----@field framework string? `"next"`, `"remix"` or `"sveltekit"` with evidence, nil when only the shape matched.
+---@field router "app"|"pages"|"remix"|"sveltekit"|"nuxt"|"nitro" `nuxt` is the `pages` directory of a Nuxt project, `nitro` its `server/api` or `server/routes`.
+---@field framework string? `"next"`, `"remix"`, `"sveltekit"` or `"nuxt"` with evidence, nil when only the shape matched.
 ---@field unread string[]? Extensions of its route files that no language backend reads: known by name only.
 ---@field routes integer How many routes the tree has.
 
@@ -474,30 +485,65 @@ function M.file_routes(ir)
 
   -- Which root a file belongs to: the first `app` or `pages` on its path.
   local candidates = {} -- root dir -> { router, files, evidence... }
+  local claimed = {} -- directories of another framework: nothing below them is looked at for Next.js
+  local function leave_claimed()
+    for i = #files, 1, -1 do
+      local at = ""
+      for _, part in ipairs(files[i].parts) do
+        at = at == "" and part or at .. "/" .. part
+        if claimed[at] then
+          table.remove(files, i)
+          break
+        end
+      end
+    end
+  end
+
   -- SvelteKit: the `+` in front of a route file's name says whose convention it is.
-  local kit = {} -- routes dir -> true
   if evidence then
     for _, file in ipairs(files) do
       local depth = names.kit_role(file.name) and names.kit_root(file.parts)
       if depth then
         local dir = table.concat(file.parts, "/", 1, depth)
-        kit[dir] = true
+        claimed[dir] = true
         candidates[dir] = candidates[dir]
           or { dir = dir, router = "sveltekit", depth = depth, files = {} }
         table.insert(candidates[dir].files, file)
       end
     end
     -- what else lies in such a directory is a helper, whatever its folder is called
-    for i = #files, 1, -1 do
-      local at = ""
-      for _, part in ipairs(files[i].parts) do
-        at = at == "" and part or at .. "/" .. part
-        if kit[at] then
-          table.remove(files, i)
+    leave_claimed()
+  end
+
+  -- Nuxt: the `pages` and the `server` directory of a project with a `nuxt.config`.
+  local nuxt = evidence and evidence.nuxt or {}
+  if next(nuxt) then
+    for _, file in ipairs(files) do
+      for _, place in ipairs(names.nuxt_places(file.parts)) do
+        if nuxt[place.project] then
+          local dir = table.concat(file.parts, "/", 1, place.depth)
+          local pages = place.what == "pages"
+          if (pages and names.nuxt_page or names.nitro_handler)(file.name) then
+            candidates[dir] = candidates[dir]
+              or {
+                dir = dir,
+                router = pages and "nuxt" or "nitro",
+                base = place.what == "api" and "/api" or "/",
+                depth = place.depth,
+                files = {},
+              }
+            table.insert(candidates[dir].files, file)
+          end
           break
         end
       end
     end
+    for project in pairs(nuxt) do
+      for _, dir in ipairs({ "app", "pages", "server", "src" }) do
+        claimed[project == "" and dir or project .. "/" .. dir] = true
+      end
+    end
+    leave_claimed()
   end
 
   -- An `app` directory with a `routes` directory and an import of Remix below it is a Remix app, not a Next.js one.
@@ -519,7 +565,7 @@ function M.file_routes(ir)
     end
   end
   for _, file in ipairs(files) do
-    for i, part in ipairs(file.parts) do
+    for i, part in ipairs(file.unread and {} or file.parts) do
       if part == "app" or part == "pages" then
         local dir = table.concat(file.parts, "/", 1, i)
         if part == "app" and remix[dir] then
@@ -556,6 +602,8 @@ function M.file_routes(ir)
     end
     if cand.router == "remix" then
       cand.framework, is_route_tree = "remix", true
+    elseif cand.router == "nuxt" or cand.router == "nitro" then
+      cand.framework, is_route_tree = "nuxt", true
     elseif cand.router == "sveltekit" then
       cand.framework = "sveltekit"
       for _, file in ipairs(cand.files) do
@@ -688,6 +736,22 @@ function M.file_routes(ir)
           at.resets = at.resets or {}
           at.resets[role] = reset
         end
+      elseif cand.router == "nuxt" then
+        local segment, view = names.nuxt_page(file.name)
+        local index = segment == "index"
+        if not index then
+          below[#below + 1] = segment
+        end
+        -- `parent.vue` beside `parent/index.vue` is what the pages of `parent/` are shown in
+        reach(below, names.nuxt_segment).files[view and "view " .. view or index and "index" or "page"] =
+          file.id
+      elseif cand.router == "nitro" then
+        local segment, role = names.nitro_handler(file.name)
+        if segment ~= "index" then
+          below[#below + 1] = segment
+        end
+        local at = reach(below, names.nuxt_segment)
+        at.files[role], at.is_handler = file.id, true
       elseif cand.router == "app" then
         local private = false
         for _, name in ipairs(below) do
@@ -716,7 +780,7 @@ function M.file_routes(ir)
       elseif url and node.kind ~= "root" and node.kind ~= "group" then
         url = (url == "/" and "" or url) .. "/" .. (node.part or node.segment)
       end
-      -- Remix: beside an index the file of the same name is the layout around it
+      -- Remix and Nuxt: beside an index the file of the same name is the layout around it
       if node.files.index then
         node.files.layout = node.files.page or node.files.layout
         node.files.page, node.files.index = node.files.index, nil
@@ -724,11 +788,12 @@ function M.file_routes(ir)
       node.part = nil
       api = api or (cand.router == "pages" and node.dir == cand.dir .. "/api")
       local is_page = node.files.page ~= nil or node.is_page
-      node.is_page = nil
-      if is_page or node.files.route then
+      local is_handler = node.files.route ~= nil or node.is_handler
+      node.is_page, node.is_handler = nil, nil
+      if is_page or is_handler then
         node.url = url
         -- SvelteKit answers with either from one directory, by what the request asks for
-        if api or (node.files.route and not (is_page and cand.router == "sveltekit")) then
+        if api or (is_handler and not (is_page and cand.router == "sveltekit")) then
           node.handler = true
         end
         if url then
@@ -745,7 +810,7 @@ function M.file_routes(ir)
         finish(child, url, api)
       end
     end
-    finish(root, "/", false)
+    finish(root, cand.base or "/", false)
 
     total = total + root.routes
     out[#out + 1] = root

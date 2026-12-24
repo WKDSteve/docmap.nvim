@@ -6,6 +6,7 @@
 --- used. The rules are those of the frameworks' own documentation:
 ---
 ---   * SvelteKit: svelte.dev/docs/kit/routing and /advanced-routing
+---   * Nuxt: nuxt.com/docs, the directories `app/pages` and `server`; the server files are read by Nitro
 
 local M = {}
 
@@ -105,6 +106,120 @@ function M.kit_segment(name)
     return "option", part
   end
   return plain:find("[", 1, true) and "dynamic" or "static", part
+end
+
+-- ── Nuxt ──────────────────────────────────────────────────────────────────
+
+local NUXT_EXT = { vue = true, js = true, jsx = true, mjs = true, ts = true, tsx = true }
+local NITRO_EXT =
+  { js = true, jsx = true, mjs = true, cjs = true, ts = true, tsx = true, mts = true, cts = true }
+local NITRO_METHODS = {
+  connect = true,
+  delete = true,
+  get = true,
+  head = true,
+  options = true,
+  patch = true,
+  post = true,
+  put = true,
+  trace = true,
+}
+local NITRO_ENV = { dev = true, prod = true, prerender = true }
+
+---Name and extension of a file Nuxt looks at; nil for what its default `ignore` leaves out.
+---@param filename string
+---@param extensions table<string, true>
+---@return string? stem
+local function nuxt_stem(filename, extensions)
+  local stem, ext = filename:match("^(.+)%.(%w+)$")
+  if not stem or not extensions[ext] or stem:sub(1, 1) == "-" then
+    return nil
+  end
+  for _, suffix in ipairs({ "test", "spec", "stories", "d" }) do
+    if stem:sub(-#suffix - 1) == "." .. suffix then
+      return nil
+    end
+  end
+  return stem
+end
+
+---What a file below `pages` adds to the tree, or nil when it is no page.
+---@param filename string
+---@return string? segment `index` is the page of its directory.
+---@return string? view The named view it fills (`parent@side.vue`): no route of its own.
+function M.nuxt_page(filename)
+  local stem = nuxt_stem(filename, NUXT_EXT)
+  if not stem then
+    return nil
+  end
+  stem = stem:gsub("%.client$", ""):gsub("%.server$", "")
+  local base, view = stem:match("^(.*[%w_%]])@([%w_-]+)$")
+  return base or stem, view
+end
+
+---What a file below `server/api` or `server/routes` adds to the tree, or nil when it is no handler.
+---@param filename string
+---@return string? segment `index` is the handler of its directory.
+---@return string? role The method in its name (`users.post.ts`), `route` without one; behind it the environment, if any.
+function M.nitro_handler(filename)
+  local stem = nuxt_stem(filename, NITRO_EXT)
+  if not stem then
+    return nil
+  end
+  local rest, env = stem:match("^(.+)%.(%l+)$")
+  if rest and NITRO_ENV[env] then
+    stem = rest
+  else
+    env = nil
+  end
+  local base, method = stem:match("^(.+)%.(%l+)$")
+  if base and NITRO_METHODS[method] then
+    stem = base
+  else
+    method = nil
+  end
+  return stem, (method or "route") .. (env and " " .. env or "")
+end
+
+---What a directory or a page of a Nuxt tree is.
+---@param name string
+---@return Docmap.RouteKind
+function M.nuxt_segment(name)
+  if name:match("^%(.+%)$") then
+    return "group"
+  end
+  -- `[id]+` takes one segment or more
+  if name:match("^%[%.%.%.[^%]]*%]$") or name:match("^%[.+%]%+$") then
+    return "catchall"
+  end
+  if name:match("^%[%[[^%[%]]+%]%]$") then
+    return "option"
+  end
+  return name:find("%[.+%]") and "dynamic" or "static"
+end
+
+---The projects a file may be a route of when they are Nuxt ones: a `pages` or a `server` directory on its path, and
+---the directory it would sit in (`app` is the source directory of Nuxt 4, `src` a common setting before).
+---@param parts string[] The directories of the file.
+---@return { project: string, depth: integer, what: "pages"|"api"|"routes" }[] places Outermost first; `depth` parts lead to the route directory.
+function M.nuxt_places(parts)
+  local places = {}
+  for i, part in ipairs(parts) do
+    local what = part == "pages" and "pages" or nil
+    if part == "server" and (parts[i + 1] == "api" or parts[i + 1] == "routes") then
+      what = parts[i + 1]
+    end
+    if what then
+      local depth = what == "pages" and i or i + 1
+      for _, up in ipairs({ 1, 2 }) do
+        if up == 1 or parts[i - 1] == "app" or parts[i - 1] == "src" then
+          places[#places + 1] =
+            { project = table.concat(parts, "/", 1, i - up), depth = depth, what = what }
+        end
+      end
+    end
+  end
+  return places
 end
 
 return M
