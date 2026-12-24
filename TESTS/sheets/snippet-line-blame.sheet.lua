@@ -63,7 +63,12 @@ return {
     },
     { wait = POP .. ".classList.contains('on')", note = "the card opens" },
     { wait = shown("lua/app/init.lua:8"), note = "the card names the line it asked about" },
-    { wait = "!" .. POP .. ".textContent.includes('Asking git')", note = "the host has answered" },
+    -- a real git answers: on a busy machine that takes more than the 2 s a wait has
+    {
+      wait = "!" .. POP .. ".textContent.includes('Asking git')",
+      timeout = 15000,
+      note = "the host has answered",
+    },
     {
       wait = shown("first: the sources of the fixture"),
       note = "the card names the commit that wrote the line",
@@ -104,7 +109,11 @@ return {
     { press = "ArrowDown" },
     { press = "ArrowDown" },
     { press = "Enter", note = "the keyboard asks the same question of the line the arrows picked" },
-    { wait = shown("first: the sources of the fixture"), note = "and gets the same card" },
+    {
+      wait = shown("first: the sources of the fixture"),
+      timeout = 15000,
+      note = "and gets the same card",
+    },
     { expect = shown("lua/app/init.lua:8"), note = "for the second line, where two arrows lead" },
     { press = "ArrowDown", note = "the snippet still has the keyboard" },
     { press = "Enter" },
@@ -113,7 +122,11 @@ return {
     { press = "ArrowUp" },
     { press = "Enter" },
     { wait = shown("lua/app/init.lua:7"), note = "and back up to the first line" },
-    { wait = shown("first: the sources of the fixture"), note = "with its commit" },
+    {
+      wait = shown("first: the sources of the fixture"),
+      timeout = 15000,
+      note = "with its commit",
+    },
     { press = "Escape", note = "Escape closes the card the keyboard opened" },
     { wait = "!" .. POP .. ".classList.contains('on')" },
   },
