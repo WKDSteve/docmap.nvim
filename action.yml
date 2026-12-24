@@ -150,7 +150,7 @@ runs:
         DOCMAP_ACTION_OUT_DIR: ${{ inputs['out-dir'] }}
         DOCMAP_ACTION_REPO_URL: ${{ inputs['repo-url'] }}
         DOCMAP_ACTION_BRANCH: ${{ inputs.branch }}
-        # Read by the shell below rather than by `action_run.lua`: both are
+        # Read by the shell below rather than by `action_run.lua`: these are
         # already flags `core/cli.run` parses, so they travel as arguments
         # like `--check` does and need no second reading path. Passed through
         # the environment rather than interpolated into the script, because
@@ -158,16 +158,19 @@ runs:
         # splices text straight into the shell.
         DOCMAP_EXCLUDE: ${{ inputs.exclude }}
         DOCMAP_LANGUAGES: ${{ inputs.languages }}
+        DOCMAP_CHECK: ${{ inputs.check }}
+        DOCMAP_LENIENT: ${{ inputs.lenient }}
+        DOCMAP_SARIF: ${{ inputs.sarif }}
       run: |
         set -euo pipefail
-        engine="${{ runner.temp }}/docmap-engine/docmap.nvim"
+        engine="$DOCMAP_ACTION_PLUGIN"
 
         # Built as an array so an empty input contributes nothing, rather
         # than an empty string that `cli.run` would see as an unknown flag.
         args=()
-        [ "${{ inputs.check }}" = "true" ] && args+=("--check")
-        [ "${{ inputs.lenient }}" = "true" ] && args+=("--lenient")
-        [ -n "${{ inputs.sarif }}" ] && args+=("--sarif=${{ inputs.sarif }}")
+        [ "$DOCMAP_CHECK" = "true" ] && args+=("--check")
+        [ "$DOCMAP_LENIENT" = "true" ] && args+=("--lenient")
+        [ -n "$DOCMAP_SARIF" ] && args+=("--sarif=$DOCMAP_SARIF")
 
         # One `--exclude=` per line. `--languages=` is one flag, comma
         # separated, matching the flag's own grammar rather than repeating
