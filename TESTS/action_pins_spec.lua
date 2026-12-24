@@ -104,6 +104,8 @@ end
 ---@return string[] problems # "<file>:<line>: <reference>"
 ---@return integer foreign
 local function inspect(root)
+  -- glob() finds nothing below a short Windows name, as in the temp folder of a hosted runner (RUNNER~1)
+  root = vim.fs.normalize(vim.uv.fs_realpath(root) or root)
   local queue, seen, problems, foreign = {}, {}, {}, 0
   local function add(path)
     path = vim.fs.normalize(path)
