@@ -186,6 +186,7 @@ return function(H)
       ["Pages Router"] = "the name Next.js gives the router, not a word of the page",
       ["Next.js "] = "a product name before the router's name",
       ["Remix"] = "a product name, shown where the router's name stands",
+      ["React Router"] = "a product name, shown where the router's name stands",
       ["SvelteKit"] = "a product name, shown where the router's name stands",
       ["Nuxt"] = "a product name, shown where the router's name stands",
       ["Nuxt (Nitro)"] = "two product names, shown where the router's name stands",

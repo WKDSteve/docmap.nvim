@@ -7,6 +7,7 @@
 ---
 ---   * SvelteKit: svelte.dev/docs/kit/routing and /advanced-routing
 ---   * Nuxt: nuxt.com/docs, the directories `app/pages` and `server`; the server files are read by Nitro
+---   * Remix and React Router: v2.remix.run and reactrouter.com, "Route File Naming" / "File Route Conventions"
 
 local M = {}
 
@@ -220,6 +221,106 @@ function M.nuxt_places(parts)
     end
   end
   return places
+end
+
+-- ── Remix and React Router ────────────────────────────────────────────────
+
+local REMIX_EXT = { js = true, jsx = true, ts = true, tsx = true, md = true, mdx = true }
+
+---What a file's imports say about the framework, or nil when they say nothing.
+---@param requires string[]?
+---@return { react_router: boolean, config: boolean, flat: boolean }? uses `config`: it can be the `routes.ts` of an app; `flat`: with the file convention.
+function M.remix_imports(requires)
+  local uses
+  for _, mod in ipairs(requires or {}) do
+    local remix, router = mod:match("^@remix%-run/([%w-]+)"), mod:match("^@react%-router/([%w-]+)")
+    local package = remix or router
+    if package then
+      uses = uses or { react_router = false, config = false, flat = false }
+      uses.react_router = uses.react_router or router ~= nil
+      uses.flat = uses.flat or package == "fs-routes"
+      uses.config = uses.config
+        or package == "fs-routes"
+        or package == "route-config"
+        or package == "routes-option-adapter"
+        or router == "dev"
+    end
+  end
+  return uses
+end
+
+---The route name a file below `app/routes` stands for: its own, or its folder's when it is the route module of one.
+---@param filename string
+---@param parts string[] The directories of the file.
+---@param depth integer How many of them lead to `app/routes`.
+---@return string? name nil for a file that is no route module.
+function M.remix_route(filename, parts, depth)
+  local stem, ext = filename:match("^([^.].*)%.(%w+)$")
+  if not stem or not REMIX_EXT[ext] then
+    return nil
+  end
+  if #parts == depth then
+    return stem
+  end
+  return #parts == depth + 1 and (stem == "route" or stem == "index") and parts[#parts] or nil
+end
+
+---@class Docmap.RemixSegment
+---@field raw string As written.
+---@field text string Without the brackets that escape.
+---@field first boolean The first character is escaped: no `$`, `_` or `(` of the convention.
+---@field last boolean The last one is.
+
+---The segments of a flat route name: dots separate them, except inside `[...]`, which takes what is in it literally.
+---@param name string
+---@return Docmap.RemixSegment[]
+function M.remix_segments(name)
+  local out, inside = {}, false
+  local seg = { raw = "", text = "", first = false, last = false }
+  for c in name:gmatch(".") do
+    if c == "." and not inside then
+      out[#out + 1] = seg
+      seg = { raw = "", text = "", first = false, last = false }
+    else
+      seg.raw = seg.raw .. c
+      if c == "[" and not inside then
+        inside = true
+      elseif c == "]" and inside then
+        inside = false
+      else
+        seg.first = seg.first or (inside and seg.text == "")
+        seg.last = inside
+        seg.text = seg.text .. c
+      end
+    end
+  end
+  out[#out + 1] = seg
+  return out
+end
+
+---What a segment of a flat route name is and what it adds to the URL.
+---@param seg Docmap.RemixSegment
+---@return Docmap.RouteKind kind
+---@return string? part nil for a pathless one.
+function M.remix_segment(seg)
+  local text = seg.text
+  if not seg.first and text:sub(1, 1) == "_" then
+    return "group", nil
+  end
+  -- a trailing underscore only leaves the parent's layout, the URL is the same
+  if not seg.last then
+    text = text:gsub("_$", "")
+  end
+  if seg.first then
+    return "static", text
+  end
+  if text:match("^%(.+%)$") then
+    return "option", text
+  end
+  if text == "$" then
+    return "catchall", text
+  end
+  return text:sub(1, 1) == "$" and "dynamic" or "static", text
 end
 
 return M

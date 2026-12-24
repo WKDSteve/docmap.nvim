@@ -1242,7 +1242,7 @@ return [[
   };
   var RESET_TIPS = { layout: "page.routes.tip.reset.layout", page: "page.routes.tip.reset.page" };
   // The names Next.js gives its two routers and those of the other frameworks, not words of this page.
-  var ROUTERS = { app: "App Router", pages: "Pages Router", remix: "Remix", sveltekit: "SvelteKit", nuxt: "Nuxt", nitro: "Nuxt (Nitro)" };
+  var ROUTERS = { app: "App Router", pages: "Pages Router", remix: "Remix", "react-router": "React Router", sveltekit: "SvelteKit", nuxt: "Nuxt", nitro: "Nuxt (Nitro)" };
 
   // Every segment of every route tree by its key, built once: the trees do
   // not change while the page is open.
@@ -1286,7 +1286,8 @@ return [[
     var files = routeFiles(n);
     var line;
     if(n.kind === "root"){
-      line = ROUTERS[top.router] + " · " + ringPlural(top.routes, "route");
+      line = ROUTERS[top.router] + " · " + (top.config && !top.children.length
+        ? t("page.routes.config") : ringPlural(top.routes, "route"));
     } else if(n.url){
       line = n.url + (n.handler ? " · " + t("page.routes.handler")
         : n.files.route ? " · " + t("page.routes.both") : "");
@@ -1294,7 +1295,9 @@ return [[
       line = t(ROUTE_KINDS[n.kind]) + (files.length && n.kind === "static" ? " · " + files.join(", ") : "");
     }
     var tip = [ n.dir ];
-    if(n.url) tip.push(t(n.handler ? "page.routes.tip.handler" : "page.routes.tip.page", { url: n.url }));
+    // Remix does not say in the name whether a route module has a page.
+    if(n.url) tip.push(t(n.handler ? "page.routes.tip.handler"
+      : top.router === "remix" || top.router === "react-router" ? "page.routes.tip.module" : "page.routes.tip.page", { url: n.url }));
     else if(n.kind !== "root") tip.push(files.length
       ? t("page.routes.tip.holds", { files: files.join(", ") })
       : t("page.routes.tip.groups"));
@@ -1302,6 +1305,8 @@ return [[
     if(n.kind === "root") tip.push(top.framework === "next"
       ? "Next.js " + ROUTERS[top.router]
       : top.router === "app" || top.router === "pages" ? t("page.routes.tip.no-next") : ROUTERS[top.router]);
+    if(n.kind === "root" && top.config) tip.push(t(top.children.length || top.routes
+      ? "page.routes.tip.config-may" : "page.routes.tip.config-only", { file: top.config }));
     if(n.kind === "root" && top.unread) tip.push(t("page.routes.tip.unread",
       { files: top.unread.map(function(ext){ return "." + ext; }).join(", ") }));
     // SvelteKit's `+page@name`: the layouts between that one and the page do not wrap it.
@@ -1310,7 +1315,7 @@ return [[
       if(reset !== undefined) tip.push(t(RESET_TIPS[role], { layout: reset || t("page.routes.root-layout") }));
     });
     files.forEach(function(role){ tip.push(role + ": " + n.files[role]); });
-    var open = n.files.page || n.files.route || n.files[files[0] ] || n.node || null;
+    var open = n.files.page || n.files.route || n.files[files[0] ] || n.node || top.config || null;
     return {
       cls: "hnode rt-" + n.kind + (n.url ? " rt-route" : "") + (n.handler ? " rt-handler" : ""),
       title: tip.join("\n"),
