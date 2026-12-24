@@ -351,6 +351,18 @@ local function param_names(node, src)
   return out
 end
 
+---The name of a type declaration. An `extension` holds it one level down, in a `user_type`.
+---@param node TSNode
+---@return TSNode?
+local function type_name_node(node)
+  local name = child_of(node, "type_identifier")
+  if name then
+    return name
+  end
+  local user = child_of(node, "user_type")
+  return user and child_of(user, "type_identifier")
+end
+
 ---@param path string
 ---@return Docmap.Header
 function M.parse_header(path)
@@ -473,7 +485,7 @@ function M.scan_file(path)
 
   ---@param node TSNode A type declaration.
   local function record_type(node)
-    local name_node = child_of(node, "type_identifier")
+    local name_node = type_name_node(node)
     if not name_node then
       return
     end
@@ -490,13 +502,16 @@ function M.scan_file(path)
       or head:match("%f[%w](extension)%f[%W]")
       or "class"
 
-    symbols[#symbols + 1] = {
-      name = bare,
-      kind = "table",
-      detail = what,
-      summary = doc.summary,
-      line = node:start() + 1,
-    }
+    -- An extension adds to a type that is declared elsewhere, so it is no symbol of its own.
+    if what ~= "extension" then
+      symbols[#symbols + 1] = {
+        name = bare,
+        kind = "table",
+        detail = what,
+        summary = doc.summary,
+        line = node:start() + 1,
+      }
+    end
 
     -- **A protocol member is public and carries no modifier** — the sixth
     -- language in a row to need this. Swift's grammar gives the members
