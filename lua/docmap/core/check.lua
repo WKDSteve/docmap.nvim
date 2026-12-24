@@ -408,7 +408,7 @@ local function strip_code(content)
       comment = not close
       line = close and line:sub(close + 3) or ""
     end
-    local f = line:match("^%s*(```+)") or line:match("^%s*(~~~+)")
+    local f = line:find("^%s*[`~]") and (line:match("^%s*(```+)") or line:match("^%s*(~~~+)"))
     if fence then
       if f and f:sub(1, 1) == fence:sub(1, 1) and #f >= #fence then
         fence = nil
@@ -418,8 +418,14 @@ local function strip_code(content)
       fence = f
       out[#out + 1] = ""
     else
-      line = line:gsub("``.-``", ""):gsub("`[^`]+`", ""):gsub("<!%-%-.-%-%->", "")
+      if line:find("`", 1, true) then
+        line = line:gsub("``.-``", ""):gsub("`[^`]+`", "")
+      end
       local open = line:find("<!--", 1, true)
+      if open then
+        line = line:gsub("<!%-%-.-%-%->", "")
+        open = line:find("<!--", 1, true)
+      end
       if open then
         comment = true
         line = line:sub(1, open - 1)
@@ -1167,7 +1173,10 @@ local function check_test_references(ir, findings, opts)
     end
     local literal = false
     for _, line in ipairs(lines) do
-      if line:match("^local%s+" .. exported .. "%s*=%s*{%s*}%s*$") then
+      if
+        line:find(exported, 1, true)
+        and line:match("^local%s+" .. exported .. "%s*=%s*{%s*}%s*$")
+      then
         literal = true
         break
       end
@@ -1180,8 +1189,11 @@ local function check_test_references(ir, findings, opts)
     -- members no static reader sees: like a surface that is not a plain table, it has nothing to say.
     for _, line in ipairs(lines) do
       if
-        line:find("setmetatable%(%s*" .. exported .. "%s*,")
-        or line:match("^%s*" .. exported .. "%[[^%]]+%]%s*=[^=]")
+        line:find(exported, 1, true)
+        and (
+          line:find("setmetatable%(%s*" .. exported .. "%s*,")
+          or line:match("^%s*" .. exported .. "%[[^%]]+%]%s*=[^=]")
+        )
       then
         return entry
       end
@@ -1189,14 +1201,21 @@ local function check_test_references(ir, findings, opts)
 
     entry.enumerable = true
     for _, line in ipairs(lines) do
-      local name = line:match("^%s*" .. exported .. "%.([%w_]+)%s*=")
-        or line:match("^%s*function%s+" .. exported .. "[%.:]([%w_]+)%s*%(")
+      -- Looking for the name first costs a fraction of the patterns, which few lines match.
+      local name = line:find(exported, 1, true)
+        and (
+          line:match("^%s*" .. exported .. "%.([%w_]+)%s*=")
+          or line:match("^%s*function%s+" .. exported .. "[%.:]([%w_]+)%s*%(")
+        )
       if name then
         entry.members[name] = true
       end
       -- A lazy field map (`keys = "viewer_keys"`, resolved by a `__index`): the field is a member when its value
       -- names a submodule of this module.
-      local field, target = line:match('^%s*([%w_]+)%s*=%s*"([%w_]+)"%s*,?%s*$')
+      local field, target
+      if line:find('"', 1, true) then
+        field, target = line:match('^%s*([%w_]+)%s*=%s*"([%w_]+)"%s*,?%s*$')
+      end
       if field and idx.modules[module .. "." .. target] then
         entry.members[field] = true
       end

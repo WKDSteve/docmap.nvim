@@ -122,6 +122,21 @@ return function(H)
     "",
     "<!-- [c](../lua/t/comment-gone.md) --> [y](../lua/t/after-comment-gone.md)",
   })
+  -- what is code or a comment, line by line: a `<!--` in a code span opens none, a fence may be indented and ends
+  -- with its own mark only
+  H.write(root .. "/docs/code.md", {
+    "`<!--` [a](../lua/t/after-span-gone.md)",
+    "`[b](../lua/t/in-span.md)` and ``[c](../lua/t/in-`-span.md)``",
+    "<!-- one --> <!-- [d](../lua/t/open-comment.md)",
+    "[e](../lua/t/in-comment.md) --> [f](../lua/t/comment-end-gone.md)",
+    "  ~~~ text",
+    "[g](../lua/t/in-tilde.md)",
+    "```",
+    "[h](../lua/t/still-in-tilde.md)",
+    "~~~",
+    "[i](../lua/t/after-fence-gone.md)",
+    "a ``` in a line [j](../lua/t/after-ticks-gone.md)",
+  })
   H.write(root .. "/lua/t/$x.md", { "x" })
   H.write(root .. "/lua/t/f(1).md", { "x" })
 
@@ -140,6 +155,10 @@ return function(H)
     "../lua/t/head-gone.md",
     "../lua/t/esc-label-gone.md",
     "../lua/t/after-comment-gone.md",
+    "../lua/t/after-span-gone.md",
+    "../lua/t/comment-end-gone.md",
+    "../lua/t/after-fence-gone.md",
+    "../lua/t/after-ticks-gone.md",
   }
   table.sort(want_list)
   local want = table.concat(want_list, " ")
