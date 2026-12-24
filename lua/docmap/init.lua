@@ -210,15 +210,18 @@ local function scan_full_body(opts)
 
   local luals_err
   if opts.luals then
-    local luals = require("docmap.core.luals")
-    local doc_json, err =
+    -- The standalone engine is packed without it (scripts/manifest_rules.lua).
+    local found, luals = pcall(require, "docmap.core.luals")
+    local doc_json, err = nil, tostring(luals):match("^[^\n]*")
+    if found then
       -- LuaLS is given one directory, so a multi-root tree gets the
       -- repository root rather than an arbitrary third of itself.
-      luals.run(
+      doc_json, err = luals.run(
         opts.root,
         require("docmap.config").primary_source(opts) or ".",
         { timeout_ms = opts.luals_timeout_ms }
       )
+    end
     if doc_json then
       luals.merge(ir, doc_json, require("docmap.config").primary_source(opts) or ".")
     else

@@ -301,6 +301,12 @@ if package.loaded["rules.settings"] then
   require("rules.env")
 end
 
+-- What no probe above reaches although the engine needs it: options and flags with a module of their own.
+local manifest_rules = dofile(self_dir .. "/manifest_rules.lua")
+for _, also in ipairs(manifest_rules.ALSO) do
+  require(also.module)
+end
+
 -- `commit/<sha>` needs a real sha, unlike the fixed-name routes above: on
 -- success it requires `core.history` for the diff analysis, which
 -- measured (`nvim --headless`, package.loaded before/after) is not pulled
@@ -486,7 +492,6 @@ if #groups.rules == 0 then
 end
 
 -- A bundle that lacks a module one of its own needs at run time is no bundle: this stops the build.
-local manifest_rules = dofile(self_dir .. "/manifest_rules.lua")
 local staged = {}
 for _, entries in pairs(groups) do
   for _, entry in ipairs(entries) do
@@ -494,6 +499,16 @@ for _, entries in pairs(groups) do
   end
 end
 local lacking = manifest_rules.missing(staged, probed_routes)
+-- The probes say what was loaded; the sources say what can be asked for.
+local sources = {}
+for _, entry in ipairs(groups.project) do
+  local fd = assert(io.open(entry.path, "rb"))
+  sources[entry.name] = fd:read("*a")
+  fd:close()
+end
+for _, line in ipairs(manifest_rules.unpacked(sources)) do
+  lacking[#lacking + 1] = line
+end
 if #lacking > 0 then
   io.stderr:write("bundle_manifest: the manifest lacks " .. table.concat(lacking, ", ") .. "\n")
   os.exit(1)

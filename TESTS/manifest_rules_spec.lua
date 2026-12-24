@@ -62,7 +62,99 @@ return function(H)
     "with it nothing is missing"
   )
 
+  -- The names in the sources: a module only a rare input asks for is missing in a measured list without a word.
+  local named = rules.requires(table.concat({
+    'local a = require("docmap.one") -- require("docmap.comment")',
+    "local b = require 'docmap.two'",
+    '--[==[ require("docmap.block")',
+    ']] ]==] local ok, c = pcall(require, "docmap.three")',
+    'local text = "require(\\"docmap.text\\")" .. [[require("docmap.long")]]',
+    'local d = require("docmap.lang." .. name)',
+    'local e = required("docmap.other")',
+  }, "\n"))
+  local seen = {}
+  for _, req in ipairs(named) do
+    seen[#seen + 1] = req.name .. ":" .. req.line
+  end
+  eq(
+    table.concat(seen, " "),
+    "docmap.one:1 docmap.two:2 docmap.three:4",
+    "requires: calls by a fixed name, no comment, no string, no composed name"
+  )
+
+  -- The engine as the build packs it: the entry point and what it names, without what is left out on purpose.
+  local function source_of(name)
+    local rel = name:gsub("%.", "/")
+    for _, path in ipairs({ rel .. ".lua", "lua/" .. rel .. ".lua", "lua/" .. rel .. "/init.lua" }) do
+      if vim.fn.filereadable(vim.fn.getcwd() .. "/" .. path) == 1 then
+        return read(path)
+      end
+    end
+  end
+  local sources, queue, asked = {}, { "standalone.docmap" }, {}
+  for _, also in ipairs(rules.ALSO) do
+    queue[#queue + 1] = also.module
+  end
+  for _, language in
+    ipairs(vim.fn.glob(vim.fn.getcwd() .. "/lua/docmap/core/lang/*.lua", true, true))
+  do
+    queue[#queue + 1] = "docmap.core.lang." .. vim.fn.fnamemodify(language, ":t:r")
+  end
+  while #queue > 0 do
+    local name = table.remove(queue)
+    if not sources[name] and not rules.LEFT_OUT[name] then
+      sources[name] = assert(source_of(name), "no source for " .. name)
+      for _, req in ipairs(rules.requires(sources[name])) do
+        if req.name:match("^docmap") or req.name:match("^standalone%.") then
+          asked[req.name] = true
+          queue[#queue + 1] = req.name
+        end
+      end
+    end
+  end
+  eq(table.concat(rules.unpacked(sources), "\n"), "", "a complete engine lacks nothing")
+  for _, name in ipairs({
+    "docmap.core.type_calls",
+    "docmap.core.find",
+    "docmap.core.lang.line_header",
+  }) do
+    local source = sources[name]
+    sources[name] = nil
+    local lacks = rules.unpacked(sources)
+    eq(#lacks, 1, "without " .. name .. " the build stops")
+    ok(lacks[1]:find(name .. " (required by docmap.core.", 1, true), "and names it and who asks")
+    sources[name] = source
+  end
+  for name, reason in pairs(rules.LEFT_OUT) do
+    ok(asked[name] and reason ~= "", "left out, still asked for, with a reason: " .. name)
+  end
+  for _, also in ipairs(rules.ALSO) do
+    ok(asked[also.module] and also.why ~= "", "loaded for the build and asked for: " .. also.module)
+  end
+
+  -- `--full` in the engine, which is packed without the LuaLS half: a finding, no crash
+  local luals = "docmap.core.luals"
+  local loaded, preload = package.loaded[luals], package.preload[luals]
+  package.loaded[luals] = nil
+  package.preload[luals] = function()
+    error("module '" .. luals .. "' not found:\n\tno field", 0)
+  end
+  local opts = require("docmap.config").build(
+    vim.fn.getcwd() .. "/TESTS/fixtures/asmcalls",
+    { source = ".", luals = true }
+  )
+  local scanned, _, findings = pcall(require("docmap").scan_full, opts)
+  package.loaded[luals], package.preload[luals] = loaded, preload
+  ok(scanned, "a scan with luals = true goes on without the module")
+  local said
+  for _, finding in ipairs(type(findings) == "table" and findings or {}) do
+    said = said or (finding.check == "luals-unavailable" and finding.message or nil)
+  end
+  ok(said and said:find("not found:", 1, true) and not said:find("\n"), "and says so in one line")
+
   local script = read("scripts/bundle_manifest.lua")
+  ok(script:find("manifest_rules.unpacked(sources)", 1, true), "the build reads the sources")
+  ok(script:find("ipairs(manifest_rules.ALSO)", 1, true), "the build loads what no probe reaches")
   ok(script:find('probe("--fleet", {', 1, true), "the build probes --fleet")
   ok(
     script:find('probed_routes[#probed_routes + 1] = "--fleet"', 1, true),

@@ -44,7 +44,7 @@ for entry in "${CALLS[@]}"; do
   want="${entry#* }"
   # A copy: the engine writes docs/map below the project.
   cp -r "$fixtures/$name" "$work/$name"
-  if ! (cd "$work/$name" && "$engine" . --source=.) >"$work/log" 2>&1; then
+  if ! (cd "$work/$name" && "$engine" . --source=. --sarif=out.sarif) >"$work/log" 2>&1; then
     echo "error: $name: the engine failed" >&2
     tail -n 20 "$work/log" >&2
     failed=1
@@ -58,4 +58,13 @@ for entry in "${CALLS[@]}"; do
     failed=1
   fi
 done
+
+# `--at` answers from the map of a project: 0 when a node holds the position.
+if (cd "$work/zigcalls" && "$engine" . --source=. --at=src/main.zig:1) >"$work/log" 2>&1; then
+  echo "  ok: --at"
+else
+  echo "error: --at failed" >&2
+  tail -n 20 "$work/log" >&2
+  failed=1
+fi
 exit "$failed"
