@@ -34,6 +34,15 @@
 --- caller. `require_relative` is the one that names a file, and it is the one
 --- that resolves.
 
+--- **Call scope** (`core/type_calls.lua` walks the file, the lookup is Ruby's own). `name`, `name(...)` and
+--- `self.name` are a method of the class or module around them — instance from an instance method, singleton from a
+--- `def self.` one — here or where it is reopened. A bare name that is none may be a top-level method of this file or
+--- of a `require_relative`'d one, unless the class has a superclass or mixes something in. `Const.name` looks the
+--- constant up through the enclosing modules, outwards, and `Const.new` is its `initialize`. A name that is a local
+--- variable or parameter is not a call. Not resolved: a call on any other value (`x.run`), `super`, inherited and
+--- mixed-in methods, `send`/`method(:name)`, methods in `class << self` (they are not recorded at all) and
+--- anything `define_method` or `method_missing` makes.
+
 local M = {}
 
 M.name = "ruby"
@@ -378,6 +387,261 @@ function M.parse_header(path)
   return { module = nil, summary = doc.summary, body = doc.body, tags = {} }
 end
 
+M.emits_calls = true
+
+M.call_family = "ruby"
+
+---@type table<string, boolean>
+local SCOPES = { class = true, module = true }
+
+---@type table<string, boolean>
+local BLOCKS = {
+  method = true,
+  singleton_method = true,
+  block = true,
+  do_block = true,
+  lambda = true,
+}
+
+---@type table<string, boolean>
+local PARAMETER_LISTS = {
+  method_parameters = true,
+  block_parameters = true,
+  lambda_parameters = true,
+  destructured_parameter = true,
+  left_assignment_list = true,
+  exception_variable = true,
+}
+
+---The full constant path of a `class`/`module` node, the way the recorded owners are written.
+---@param node TSNode?
+---@param src string
+---@return string?
+local function nesting_of(node, src)
+  local path
+  while node do
+    if SCOPES[node:type()] then
+      local name = node:field("name")[1]
+      if name then
+        path = path and (text_of(name, src) .. "::" .. path) or text_of(name, src)
+      end
+    end
+    node = node:parent()
+  end
+  return path
+end
+
+---The class or module around `node`, and whether `self` there is the class itself.
+---@param node TSNode
+---@param src string
+---@return string? owner
+---@return boolean singleton
+---@return boolean open Whether a superclass or a mixin can supply names too.
+local function context_of(node, src)
+  local current = node:parent()
+  local singleton = false
+  while current do
+    local kind = current:type()
+    if kind == "singleton_method" then
+      singleton = true
+    elseif SCOPES[kind] then
+      local open = current:field("superclass")[1] ~= nil
+      local body = child_of(current, "body_statement")
+      if body then
+        for child in body:iter_children() do
+          local word = child:type() == "call" and child:field("method")[1]
+          word = word and text_of(word, src)
+          open = open or word == "include" or word == "extend" or word == "prepend"
+        end
+      end
+      return nesting_of(current, src), singleton, open
+    end
+    current = current:parent()
+  end
+  return nil, singleton, false
+end
+
+---Whether an `identifier` stands where a value does, so it may be a call without arguments or a receiver.
+---@param node TSNode
+---@return boolean
+local function is_expression(node)
+  local parent = node:parent()
+  if not parent then
+    return false
+  end
+  local kind = parent:type()
+  if PARAMETER_LISTS[kind] or kind:match("_parameter$") or kind == "simple_symbol" then
+    return false
+  end
+  for _, field in ipairs({ "name", "method", "left", "pattern", "parameters" }) do
+    local held = parent:field(field)[1]
+    if held and held:id() == node:id() then
+      return false
+    end
+  end
+  return true
+end
+
+---What the calls of a file are looked up with.
+---@param src string
+---@param requires Docmap.RawRequire[]
+---@return Docmap.TypeCallsLang
+local function call_rules(src, requires)
+  ---The top-level method `name`: this file's, then a `require_relative`'d file's.
+  ---@param env Docmap.TypeCallsEnv
+  ---@param name string
+  ---@param tiers Docmap.CallTarget[][]
+  local function add_top(env, name, tiers)
+    if env.top[name] then
+      tiers[#tiers + 1] = { { name = name } }
+    end
+    local required = {}
+    for _, req in ipairs(requires) do
+      if req.module:sub(1, 1) == "." then
+        required[#required + 1] = { file = req.module, name = name }
+      end
+    end
+    if #required > 0 then
+      tiers[#tiers + 1] = required
+    end
+  end
+
+  ---This file first, then wherever else the class is reopened.
+  ---@param declared string
+  ---@param tiers Docmap.CallTarget[][]
+  local function add_member(declared, tiers)
+    tiers[#tiers + 1] = { { name = declared } }
+    tiers[#tiers + 1] = { { package = "", name = declared } }
+  end
+
+  return {
+    values_callable = false,
+    top_level = true,
+    suffixed = true,
+
+    ctor_name = function()
+      return "initialize"
+    end,
+
+    is_function = function(node)
+      return BLOCKS[node:type()] == true
+    end,
+
+    declared = function(node)
+      local kind = node:type()
+      local out = {}
+      local function add(child)
+        if child and child:type() == "identifier" then
+          out[#out + 1] = text_of(child, src)
+        end
+      end
+      if PARAMETER_LISTS[kind] then
+        for child in node:iter_children() do
+          add(child)
+        end
+      elseif kind:match("_parameter$") then
+        add(node:field("name")[1])
+      elseif kind == "assignment" or kind == "operator_assignment" then
+        add(node:field("left")[1])
+      elseif kind == "for" then
+        add(node:field("pattern")[1])
+      end
+      return out
+    end,
+
+    scope = function(node)
+      if not SCOPES[node:type()] then
+        return nil
+      end
+      return { name = nesting_of(node, src), members = {}, supertypes = false }
+    end,
+
+    call = function(node)
+      local kind = node:type()
+      if kind == "identifier" then
+        return is_expression(node) and text_of(node, src) or nil
+      end
+      if kind ~= "call" then
+        return nil
+      end
+      local method, receiver = node:field("method")[1], node:field("receiver")[1]
+      if not method or (method:type() ~= "identifier" and method:type() ~= "constant") then
+        return nil
+      end
+      local name = text_of(method, src)
+      if not receiver then
+        return name
+      end
+      local written = text_of(receiver, src)
+      if written == "self" or written == "self.class" then
+        return "this." .. name
+      end
+      local of = receiver:type()
+      if of == "constant" or of == "scope_resolution" then
+        return (written:gsub("^::", ""):gsub("::", ".")) .. "." .. name, name == "new"
+      end
+      return nil
+    end,
+
+    targets = function(parts, _, env, node)
+      local name = parts[#parts]
+      local owner, singleton, open = context_of(node, src)
+      local receiver = node:type() == "call" and node:field("receiver")[1] or nil
+      local tiers = {} ---@type Docmap.CallTarget[][]
+
+      if not receiver then
+        -- A local wins over a method of its name, unless it is called with arguments.
+        if not node:field("arguments")[1] then
+          for i = #env.frames, 1, -1 do
+            if env.frames[i].scope then
+              break
+            end
+            if env.frames[i].names[name] then
+              return nil
+            end
+          end
+        end
+        if owner then
+          add_member(owner .. (singleton and "." or "#") .. name, tiers)
+          if singleton and name == "new" then
+            add_member(owner .. "#initialize", tiers)
+          end
+        end
+        if not (owner and open) then
+          add_top(env, name, tiers)
+        end
+        return tiers[1] and tiers or nil
+      end
+
+      local written = text_of(receiver, src)
+      if written == "self" or written == "self.class" then
+        if not owner or (written == "self.class" and singleton) then
+          return nil
+        end
+        local class_side = singleton or written == "self.class"
+        add_member(owner .. (class_side and "." or "#") .. name, tiers)
+        return tiers
+      end
+
+      -- A constant, looked up outwards through the modules around the call.
+      local path = written:gsub("^::", "")
+      local nesting = written:sub(1, 2) ~= "::" and nesting_of(node, src) or nil
+      local member = name == "new" and "#initialize" or ("." .. name)
+      while nesting do
+        local full = nesting .. "::" .. path
+        add_member(full .. member, tiers)
+        -- A class this file declares under that name is the one meant, whether or not it has the method.
+        if env.types[full] then
+          return tiers
+        end
+        nesting = nesting:match("^(.*)::[^:]+$")
+      end
+      add_member(path .. member, tiers)
+      return tiers
+    end,
+  }
+end
+
 ---@param path string
 ---@return Docmap.FunctionInfo[], Docmap.RawCall[], Docmap.RawRequire[], Docmap.SymbolInfo[], table[], Docmap.EndpointSpec[], integer, Docmap.BindingSpec[]
 function M.scan_file(path)
@@ -432,6 +696,8 @@ function M.scan_file(path)
       internal = (not singleton and internal) or doc.internal,
       owner = owner,
       owner_kind = owner and (owner_kind or "class") or nil,
+      -- Constants are global: one namespace for the whole tree.
+      package = "",
       see = {},
       overload = {},
       todo = {},
@@ -623,7 +889,14 @@ function M.scan_file(path)
   end
   walk_top(root, nil)
 
-  return fns, {}, requires, symbols, {}, {}, lines, {}
+  local calls = require("docmap.core.type_calls").extract(
+    call_rules(src, requires),
+    root,
+    src,
+    fns,
+    { package = "", enclosing = {}, imports = { types = {}, members = {}, wildcards = {} } }
+  )
+  return fns, calls, requires, symbols, {}, {}, lines, {}
 end
 
 require("docmap.core.lang_registry").register(M.name, M)
