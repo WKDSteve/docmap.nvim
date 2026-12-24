@@ -301,12 +301,6 @@ if package.loaded["rules.settings"] then
   require("rules.env")
 end
 
--- What no probe above reaches although the engine needs it: options and flags with a module of their own.
-local manifest_rules = dofile(self_dir .. "/manifest_rules.lua")
-for _, also in ipairs(manifest_rules.ALSO) do
-  require(also.module)
-end
-
 -- `commit/<sha>` needs a real sha, unlike the fixed-name routes above: on
 -- success it requires `core.history` for the diff analysis, which
 -- measured (`nvim --headless`, package.loaded before/after) is not pulled
@@ -341,6 +335,12 @@ else
       .. " to probe --api=commit/<sha>; "
       .. "core.history's closure will not be measured this run.\n"
   )
+end
+
+-- What no probe above reaches although the engine needs it: options and flags with a module of their own.
+local manifest_rules = dofile(self_dir .. "/manifest_rules.lua")
+for _, also in ipairs(manifest_rules.ALSO) do
+  require(also.module)
 end
 
 ---Collapse `a/b/../c` to `a/c`. `package.searchpath` returns whatever
