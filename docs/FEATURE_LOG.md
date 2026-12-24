@@ -3912,3 +3912,13 @@ less than the parser (text where the parser builds an element), never more, and 
 so closing them would add code to the one place that is an attack surface without changing a rendered page. If the page
 ever writes one of these, the 304-fragment comparison of `markup_check.js` (`strict`) fails first and the reader is
 extended then, with a case in `markup_corpus.js`.
+
+## Call edges for Java, Kotlin, Scala and C#
+
+- **Lexical scope in the backend, lookup in the resolver** — the four share `core/type_calls.lua`: each backend names
+  its call nodes, type scopes, declared names and imports, and every call carries an ordered list of places its callee
+  can be (`RawCall.targets`). The first place that has it decides; two functions there are no edge.
+- **A package is a declaration, not a directory** — targets are looked up by `package`/`namespace` and declared name,
+  and Java, Kotlin and Scala share the lookup. A C# `using` resolves calls even where it yields no require edge.
+- **No types** — calls on values, `super`/`base` and inherited members are dropped. Limits per language:
+  [`languages.md`](languages.md).
