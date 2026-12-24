@@ -324,7 +324,8 @@ rebuild what `rules.nvim` guarantees, and would drift from it. So:
   replacing a file on Windows renames the old one aside first, so for a moment the name is missing; and off Linux the
   process number in a temp name is not the pid. Permission bits are kept as in the editor: a file or directory gets
   the mode it was asked for less the umask, and a replaced file keeps its own (plain Lua cannot do this, so on Linux
-  and macOS a shell creates the file or runs `chmod`: one short process each). The writers re-read the file before writing (`verdicts.accept`) or
+  and macOS a shell creates the file or runs `chmod`: one short process each). A file system without permission bits
+  (Windows, the memory of a VM in a browser) gets files and directories without them, and no process. The writers re-read the file before writing (`verdicts.accept`) or
   compare its etag (`rules.ops`), so a race between two writers can lose a write that was not yet checked, never
   overwrite one that was. The `standalone` gate of `scripts/ci.lua` runs both routes on both hosts and compares the
   answers and the written files byte for byte.

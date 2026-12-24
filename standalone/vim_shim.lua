@@ -2422,6 +2422,16 @@ end
 ---`fs_open` below implements.
 uv.constants = { O_RDONLY = 0 }
 
+---Whether a file system has permission bits, asked of a path that exists on it. Windows has none, and the file system
+---of a VM in a browser names none (its `lfs` has no `permissions`) and has no shell either, so a mode is left out
+---there. Not a question to `os.execute()`: the VM says it has a shell when it runs under Node, and raises past `pcall`
+---when it is given a command. Where there are bits and the shell is missing, setting them fails as any other failure.
+---@param path string
+---@return boolean
+local function has_mode_bits(path)
+  return not IS_WINDOWS and lfs.attributes(path, "permissions") ~= nil
+end
+
 ---Run a POSIX shell line; its output is dropped.
 ---@param line string
 ---@return boolean ok
@@ -2496,11 +2506,11 @@ local function open_for_writing(path, flags, mode)
   if lfs.attributes(path, "mode") == "directory" then
     return nil, "EISDIR: illegal operation on a directory: " .. path, "EISDIR"
   end
-  -- `io.open` asks for 0666, less the umask; Windows has no such bits
-  local made = IS_WINDOWS
-    or mode == nil
+  -- `io.open` asks for 0666, less the umask
+  local made = mode == nil
     or mode % 512 == 438
     or lfs.attributes(path, "mode") ~= nil
+    or not has_mode_bits(dir)
     or create_file(path, mode --[[@as integer]])
   local fh = made and io.open(path, "wb")
   if not fh then
@@ -2531,8 +2541,8 @@ function uv.fs_write(fd, data, offset)
 end
 
 ---Set the permission bits of an open file, by the path it was opened by. `lib.nvim.fs.write.atomic` gives the new file
----the mode of the one it replaces with this, so a private file stays private. On Windows, which has no such bits, it
----changes nothing and says so.
+---the mode of the one it replaces with this, so a private file stays private. Where there are no such bits (Windows,
+---`has_mode_bits`) it changes nothing and says so.
 ---@param fd table
 ---@param mode integer
 ---@return boolean|nil
@@ -2542,8 +2552,8 @@ function uv.fs_fchmod(fd, mode)
   if type(fd) ~= "table" or not fd.fh then
     return nil, "EBADF: bad file descriptor", "EBADF"
   end
-  if IS_WINDOWS then
-    return nil, "ENOTSUP: no permission bits on Windows: " .. fd.path, "ENOTSUP"
+  if not has_mode_bits(fd.path) then
+    return nil, "ENOTSUP: no permission bits here: " .. fd.path, "ENOTSUP"
   end
   if not sh(("chmod %o "):format(mode % 4096) .. sh_path(fd.path)) then
     return nil, "EPERM: operation not permitted: " .. fd.path, "EPERM"
@@ -2972,7 +2982,7 @@ end
 ---@param mode integer
 ---@return boolean|nil ok `true`, or `nil` the way `uv` reports a failure.
 function uv.fs_mkdir(path, mode)
-  if not IS_WINDOWS and mode then
+  if mode and has_mode_bits((split_parent(path))) then
     -- `lfs.mkdir` has no mode parameter (it asks for 0775): a shell makes the directory, never with more rights than
     -- asked for.
     if lfs.attributes(path, "mode") then

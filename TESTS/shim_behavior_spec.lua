@@ -611,6 +611,95 @@ return function(H)
     vim.fn.delete(modes, "rf")
   end
 
+  -- A host where no process can be started. The web variant of docmap-desktop runs this shim in a VM whose `lfs` names
+  -- no permissions and whose `os.execute` raises: a folder and a file are made there without a mode. Where the file
+  -- system does have the bits, a mode that cannot be set stays a failure, never a file with more rights than asked for.
+  -- The separator is set to `/`, so this runs the POSIX branch on Windows too.
+  do
+    -- luacheck: ignore 122
+    ---@param bits boolean Whether the `lfs` of the simulated host names permissions.
+    ---@param execute function Its `os.execute`.
+    ---@param dir string A folder that exists.
+    ---@return string answers
+    local function made_without_a_shell(bits, execute, dir)
+      local saved = {
+        vim = _G.vim,
+        config = package.config,
+        execute = os.execute,
+        lfs = package.preload.lfs,
+        dkjson = package.preload.dkjson,
+        lfs_loaded = package.loaded.lfs,
+        dkjson_loaded = package.loaded.dkjson,
+        popup = package.preload["lib.nvim.notify.popup"],
+      }
+      local ran, answer = pcall(function()
+        local host_chunk = assert(loadfile(root .. "/standalone/vim_shim.lua"))
+        package.loaded.lfs, package.loaded.dkjson = nil, nil
+        package.preload.lfs = function()
+          local lfs = lfs_on_uv()
+          local attributes = lfs.attributes
+          lfs.attributes = function(path, what)
+            if what == "permissions" and not bits then
+              return nil
+            end
+            return attributes(path, what)
+          end
+          lfs.mkdir = function(path)
+            return saved.vim.uv.fs_mkdir(path, 509)
+          end
+          return lfs
+        end
+        package.preload.dkjson = dkjson_refusing
+        package.config = "/" .. saved.config:sub(2)
+        os.execute = execute
+        _G.vim = nil
+        local uv = host_chunk().uv
+        _G.vim = saved.vim -- the adapter below the shim asks the editor
+        local out = { "mkdir " .. tostring(uv.fs_mkdir(dir .. "/map", 493)) }
+        local fd, err = uv.fs_open(dir .. "/new.txt", "wx", 384)
+        out[#out + 1] = "open " .. tostring(fd ~= nil) .. " " .. tostring(code_of(err))
+        fd = fd or assert(uv.fs_open(dir .. "/plain.txt", "wx", 438))
+        out[#out + 1] = "write " .. tostring(uv.fs_write(fd, "abc", 0))
+        local set, set_err = uv.fs_fchmod(fd, 384)
+        out[#out + 1] = "fchmod " .. tostring(set) .. " " .. tostring(code_of(set_err))
+        uv.fs_close(fd)
+        return table.concat(out, ", ")
+      end)
+      _G.vim = saved.vim
+      package.config = saved.config
+      os.execute = saved.execute
+      package.preload.lfs, package.preload.dkjson = saved.lfs, saved.dkjson
+      package.loaded.lfs, package.loaded.dkjson = saved.lfs_loaded, saved.dkjson_loaded
+      package.preload["lib.nvim.notify.popup"] = saved.popup
+      return ran and answer or ("raised: " .. tostring(answer))
+    end
+
+    local hosts = vim.fn.tempname() .. "-shim-no-shell"
+    vim.fn.mkdir(hosts .. "/vm", "p")
+    vim.fn.mkdir(hosts .. "/posix", "p")
+    eq(
+      made_without_a_shell(false, function()
+        error("no process can be started here")
+      end, hosts .. "/vm"),
+      "mkdir true, open true nil, write 3, fchmod nil ENOTSUP",
+      "shim behavior: without permission bits a folder and a file are made without a process"
+    )
+    eq(read_all(hosts .. "/vm/new.txt"), "abc", "shim behavior: what was written there is there")
+    eq(
+      made_without_a_shell(true, function()
+        return nil, "exit", 127
+      end, hosts .. "/posix"),
+      "mkdir nil, open false EACCES, write 3, fchmod nil EPERM",
+      "shim behavior: with permission bits and no shell a mode that cannot be set is a failure"
+    )
+    ok(
+      vim.uv.fs_stat(hosts .. "/posix/map") == nil
+        and vim.uv.fs_stat(hosts .. "/posix/new.txt") == nil,
+      "shim behavior: and nothing with more rights is left behind"
+    )
+    vim.fn.delete(hosts, "rf")
+  end
+
   -- What the writers ask of the process and the host, compared where an answer can be: `os_getpid` is a positive
   -- whole number that stays the same, `os_uname().sysname` is the editor's on Windows and Linux (the two systems
   -- the engine is built for), `in_fast_event` is false outside a callback, `wait` with a condition that holds
