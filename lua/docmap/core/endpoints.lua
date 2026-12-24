@@ -281,14 +281,19 @@ end
 --
 -- ## What is not recognized
 --
--- Beside what is said above: `pageExtensions` and `basePath` from `next.config.*`, `kit.files.routes` and `kit.paths.base` from the config of
+-- Beside what is said above: `pageExtensions` and `basePath` from
+-- `next.config.*`, `kit.files.routes` and `kit.paths.base` from the config of
 -- SvelteKit, `middleware`, and whether an `app` and a `pages` root claim the
--- same URL.
+-- same URL. A segment called like a directory the scan leaves out (`vendor`,
+-- `target`, `build`, `dist`, `out`) is missing with all below it.
 --
 -- Checked against two real trees (an App Router project of Next 14 with eight
 -- routes, a Pages Router project of Next 13 with five): the routes found are
--- the ones the directories hold. Neither has a dynamic segment, a group or a
--- slot; those forms are covered by the fixture only.
+-- the ones the directories hold.
+-- The segment kinds were counted against the file names of public projects
+-- (empty files of the same names): the 770 test apps of Next.js itself with
+-- 229 slots and 59 intercepting segments, and one or two projects each for
+-- SvelteKit, Nuxt and Remix. The one difference was the left-out names above.
 
 local names = require("docmap.core.route_names")
 
