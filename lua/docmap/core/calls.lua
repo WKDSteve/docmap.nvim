@@ -348,7 +348,7 @@ local function family_index(ir)
         -- A backend that knows a function's namespace says so (PHP: the module of a file without one is its path).
         local bucket = by_family[family][fn.package or package] or {}
         by_family[family][fn.package or package] = bucket
-        -- A half-written `def ..` leaves a name that ends in a dot and has no last part.
+        -- A half-written `void () {}` records `C.`: a method name without a last part.
         local method = fn.owner and fn.name:match("[^.]+$")
         if method then
           methods[family][method] = true
