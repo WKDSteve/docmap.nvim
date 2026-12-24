@@ -116,7 +116,12 @@ return {
     },
     { scheme = "light" },
 
-    { open = "TESTS/sheets/out/patterns-page.html#tab=hierarchy&view=modules&tint=patterns" },
+    -- `open` takes a file name, in which `#` is a character like any other: the link is set in the page and loaded anew
+    {
+      expect = "(history.replaceState(null, '', '#tab=hierarchy&view=modules&tint=patterns'),"
+        .. " setTimeout(() => location.reload(), 0), true)",
+    },
+    { wait = "typeof window.box === 'undefined' && document.readyState === 'complete'" },
     { expect = HELPERS },
     { wait = "box('/own/registry.lua') !== null && txt(box('/own/registry.lua')) === 'R'" },
     { expect = six(3), note = "the link alone shows the same" },
