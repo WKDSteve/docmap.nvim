@@ -119,7 +119,7 @@ local url, err = require("docmap.editor.serve").start({
       return record:format(NEWER, "bbbbbbb", "2026-01-02", "the newer commit")
         .. record:format(OLDER, "aaaaaaa", "2026-01-01", "the older commit")
     end
-    local sha = args[1] == "show" and (args[2] or ""):match("^(%x+):docs/map/module_map%.json$")
+    local sha = args[1] == "show" and (args[2] or ""):match("^(%x+):%./docs/map/module_map%.json$")
     if sha and maps[sha] then
       return maps[sha]
     end

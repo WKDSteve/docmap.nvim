@@ -57,9 +57,20 @@
 
 local M = {}
 
+---The `<rev>:<path>` that names the committed map of the project for `git show`. The `./` makes git read the path
+---from the folder it runs in; without it the path counts from the root of the repository, which is another file
+---(or none) for a project in a folder of its repository.
+---@param rev string
+---@param out_dir string? Default `docs/map`.
+---@return string
+function M.map_spec(rev, out_dir)
+  return ("%s:./%s/module_map.json"):format(rev, out_dir or "docs/map")
+end
+
 ---The arguments after `git` for a patch `parse_diff` can read, whatever the reader's git configuration says:
 ---`diff.noprefix` and `diff.mnemonicPrefix` change the `a/` `b/` of the header paths, `color.ui = always` colours
 ---the output, `diff.external` and textconv replace it, and `core.quotePath` quotes a name that is not ASCII.
+---`--relative` names the files from the folder git runs in, which is how `node.source` names them.
 ---@param subcommand "diff"|"show"
 ---@param tail string[] The revision, `--` and pathspecs.
 ---@return string[]
@@ -69,6 +80,7 @@ function M.patch_args(subcommand, tail)
     "core.quotepath=off",
     subcommand,
     "--unified=0",
+    "--relative",
     "--no-color",
     "--no-ext-diff",
     "--no-textconv",

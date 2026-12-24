@@ -82,7 +82,8 @@ function M.run(ctx, arg)
   local rel = (ctx.cfg.out_dir or "docs/map") .. "/module_map.json"
 
   local token = git_async.take("diff")
-  git_async.run({ "git", "show", ("%s:%s"):format(ref, rel) }, ctx.cfg.root, function(proc)
+  local spec = require("docmap.core.history").map_spec(ref, ctx.cfg.out_dir)
+  git_async.run({ "git", "show", spec }, ctx.cfg.root, function(proc)
     if not git_async.current("diff", token) then
       return
     end

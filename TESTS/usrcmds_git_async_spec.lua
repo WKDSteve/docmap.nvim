@@ -77,7 +77,7 @@ return function(H)
         eq(#starts, 1, "diff: one git start")
         eq(
           table.concat(starts[1].argv, " "),
-          "git show v1:docs/map/module_map.json",
+          "git show v1:./docs/map/module_map.json",
           "diff: the map at the ref"
         )
         eq(starts[1].cwd, "/fixture/root", "diff: in the root of the command")
@@ -119,7 +119,7 @@ return function(H)
         ok(vim.tbl_contains(starts[1].argv, "diff"), "impact: the changed lines")
         eq(
           table.concat(starts[2].argv, " "),
-          "git show HEAD:docs/map/module_map.json",
+          "git show HEAD:./docs/map/module_map.json",
           "impact: the committed map"
         )
         eq(#calls.info + #calls.warn, 0, "impact: nothing is said before git answers")

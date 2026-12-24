@@ -67,8 +67,8 @@ end
 ---@param rev string Already validated.
 ---@return Docmap.IR|nil
 local function ir_at(opts, rev)
-  local rel = (opts.out_dir or "docs/map") .. "/module_map.json"
-  local out = opts.git(opts, { "show", ("%s:%s"):format(rev, rel) })
+  local spec = require("docmap.core.history").map_spec(rev, opts.out_dir)
+  local out = opts.git(opts, { "show", spec })
   if not out or out == "" then
     return nil
   end
