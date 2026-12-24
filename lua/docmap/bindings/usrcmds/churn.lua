@@ -16,6 +16,8 @@
 local i18n = require("docmap.core.i18n")
 local list = require("lib.nvim.ui.list")
 
+local exit_code = require("docmap.core.exit_code")
+
 local M = {}
 
 ---@internal
@@ -109,7 +111,7 @@ function M.run(ctx, arg)
         return
       end
 
-      if require("docmap.core.exit_code")(proc) ~= 0 then
+      if exit_code(proc) ~= 0 then
         local stderr = vim.trim(proc.stderr or "")
         if progress then
           progress:finish(i18n.t("editor.progress.git-failed"))

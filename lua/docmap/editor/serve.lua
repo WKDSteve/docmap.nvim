@@ -36,6 +36,8 @@
 ---    name, so `out_dir` or a file in it can be a link to somebody else's file; the read goes through
 ---    `core/safe_fs.lua`, which follows only links that stay inside.
 
+local exit_code = require("docmap.core.exit_code")
+
 local M = {}
 
 ---Shared with `init.lua`'s `write_artifacts` (SEC-42) — see that module for
@@ -113,7 +115,7 @@ local function git(cfg, args)
   else
     proc = vim.system(cmd, sys_opts):wait()
   end
-  if require("docmap.core.exit_code")(proc) ~= 0 then
+  if exit_code(proc) ~= 0 then
     return nil, vim.trim(proc.stderr or "git failed")
   end
   return proc.stdout or ""

@@ -47,6 +47,8 @@
 
 require("docmap.editor.@types")
 
+local exit_code = require("docmap.core.exit_code")
+
 local M = {}
 
 ---docmap.nvim's own repo root, resolved once. `debug.getinfo`
@@ -101,7 +103,7 @@ local function generate_one(project, luals, on_done)
       DOCMAP_GEN_LUALS = luals and "1" or "0",
     },
   }, function(res)
-    local code = require("docmap.core.exit_code")(res)
+    local code = exit_code(res)
     if code ~= 0 then
       on_done({
         project = project,

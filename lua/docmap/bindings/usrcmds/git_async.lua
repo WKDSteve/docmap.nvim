@@ -16,6 +16,8 @@
 --- * **A count to wait on.** Specs and sheets that ran the command and checked
 ---   right after now wait for `idle()`: no request is in flight.
 
+local exit_code = require("docmap.core.exit_code")
+
 local M = {}
 
 ---@type table<string, table>
@@ -80,7 +82,7 @@ function M.run(argv, cwd, on_done)
   end
   local ok, err = pcall(vim.system, argv, { cwd = cwd, text = true }, function(proc)
     settle({
-      code = require("docmap.core.exit_code")(proc),
+      code = exit_code(proc),
       stdout = proc.stdout or "",
       stderr = proc.stderr or "",
     })

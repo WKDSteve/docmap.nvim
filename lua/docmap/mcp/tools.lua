@@ -41,6 +41,8 @@ require("docmap.mcp.@types")
 
 local json = require("docmap.core.json")
 
+local exit_code = require("docmap.core.exit_code")
+
 local M = {}
 
 ---Clamp a caller-supplied limit into something sane.
@@ -398,7 +400,7 @@ catalogue.docmap_checklist = {
     local settled = vim.wait(timeout, function()
       return proc ~= nil
     end, 20)
-    if not settled or not proc or require("docmap.core.exit_code")(proc) ~= 0 then
+    if not settled or not proc or exit_code(proc) ~= 0 then
       return result({
         available = false,
         reason = (
