@@ -348,8 +348,10 @@ local function family_index(ir)
         -- A backend that knows a function's namespace says so (PHP: the module of a file without one is its path).
         local bucket = by_family[family][fn.package or package] or {}
         by_family[family][fn.package or package] = bucket
-        if fn.owner then
-          methods[family][fn.name:match("[^.]+$")] = true
+        -- A half-written `def ..` leaves a name that ends in a dot and has no last part.
+        local method = fn.owner and fn.name:match("[^.]+$")
+        if method then
+          methods[family][method] = true
         end
         if not fn.file_private then
           local held = bucket[fn.name]
