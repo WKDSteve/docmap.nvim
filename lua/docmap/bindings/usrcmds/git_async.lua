@@ -80,7 +80,7 @@ function M.run(argv, cwd, on_done)
   end
   local ok, err = pcall(vim.system, argv, { cwd = cwd, text = true }, function(proc)
     settle({
-      code = proc.code or -1,
+      code = require("docmap.core.exit_code")(proc),
       stdout = proc.stdout or "",
       stderr = proc.stderr or "",
     })

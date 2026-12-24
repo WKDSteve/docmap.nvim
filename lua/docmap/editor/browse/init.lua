@@ -104,7 +104,7 @@ local function git(st, args, cb)
     -- vim.system callbacks run off the main loop; every caller here goes on to
     -- touch buffers and windows.
     vim.schedule(function()
-      if proc.code ~= 0 then
+      if require("docmap.core.exit_code")(proc) ~= 0 then
         return cb(nil, vim.trim(proc.stderr or "git failed"))
       end
       cb(proc.stdout or "", nil)
