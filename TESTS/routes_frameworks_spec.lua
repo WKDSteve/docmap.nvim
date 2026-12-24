@@ -200,6 +200,32 @@ return function(H)
       "sveltekit: a role names the file, node or not"
     )
 
+    -- an escape that is no character: the name goes into the page as JSON, which holds valid UTF-8 only
+    do
+      local names = require("docmap.core.route_names")
+      local got = {}
+      for _, name in ipairs({
+        "[u+D83E][u+DD2A]",
+        "[u+d83e]",
+        "[u+110000]",
+        "[x+ffffffffffff]",
+        "[u+10FFFF]",
+      }) do
+        got[#got + 1] = select(2, names.kit_segment(name))
+      end
+      eq(
+        got,
+        {
+          vim.fn.nr2char(0x1F92A, true),
+          "[u+d83e]",
+          "[u+110000]",
+          "[x+ffffffffffff]",
+          vim.fn.nr2char(0x10FFFF, true),
+        },
+        "sveltekit: a surrogate pair is one character in either case, what is none stays as written"
+      )
+    end
+
     -- no false alarm: a `routes` folder is common, the `+` files are not
     eq(
       lines(endpoints.file_routes(tree({

@@ -451,16 +451,25 @@ function M.file_routes(ir)
   local candidates = {} -- root dir -> { router, files, evidence... }
   local claimed = {} -- directories of another framework: nothing below them is looked at for Next.js
   local function leave_claimed()
-    for i = #files, 1, -1 do
-      local at = ""
-      for _, part in ipairs(files[i].parts) do
+    if not next(claimed) then
+      return
+    end
+    -- a new list, not `table.remove`: that moves every file behind each one taken out
+    local left = {}
+    for _, file in ipairs(files) do
+      local at, taken = "", false
+      for _, part in ipairs(file.parts) do
         at = at == "" and part or at .. "/" .. part
         if claimed[at] then
-          table.remove(files, i)
+          taken = true
           break
         end
       end
+      if not taken then
+        left[#left + 1] = file
+      end
     end
+    files = left
   end
 
   -- SvelteKit: the `+` in front of a route file's name says whose convention it is.

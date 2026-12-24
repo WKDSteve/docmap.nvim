@@ -88,14 +88,18 @@ end
 ---@return Docmap.RouteKind kind
 ---@return string part
 function M.kit_segment(name)
-  -- `[x+3a]` and `[u+1f92a]` write a character a file name cannot hold; two halves of a surrogate pair are one
+  -- `[x+3a]` and `[u+1f92a]` write a character a file name cannot hold; two halves of a surrogate pair are one.
+  -- What is no character (half a pair, a number beyond Unicode) stays as written: its bytes are no valid UTF-8.
   local plain = name:gsub("%[[xu]%+%x+%]", "")
   local part = name
-    :gsub("%[u%+(d[89ab]%x%x)%]%[u%+(d[c-f]%x%x)%]", function(high, low)
+    :gsub("%[u%+([dD][89abAB]%x%x)%]%[u%+([dD][c-fC-F]%x%x)%]", function(high, low)
       return utf8(0x10000 + (tonumber(high, 16) - 0xD800) * 0x400 + tonumber(low, 16) - 0xDC00)
     end)
     :gsub("%[[xu]%+(%x+)%]", function(hex)
-      return utf8(tonumber(hex, 16))
+      local code = tonumber(hex, 16)
+      if code <= 0x10FFFF and (code < 0xD800 or code > 0xDFFF) then
+        return utf8(code)
+      end
     end)
   if plain:match("^%(.+%)$") then
     return "group", part
