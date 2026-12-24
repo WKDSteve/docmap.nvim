@@ -522,15 +522,11 @@ function M.commit(opts, sha)
   -- name. The out_dir exclusion is not cosmetic — measured in
   -- `editor/serve.lua`'s own history, one commit's full diff was 4.8 MB of
   -- which all but ~16 KB was the regenerated map.
-  local diff_text, diff_err = opts.git(opts, {
-    "show",
-    "--unified=0",
-    "--format=",
-    sha,
-    "--",
-    ".",
-    (":(exclude)%s"):format(out_dir),
-  })
+  local history = require("docmap.core.history")
+  local diff_text, diff_err = opts.git(
+    opts,
+    history.patch_args("show", { "--format=", sha, "--", ".", (":(exclude)%s"):format(out_dir) })
+  )
   if not diff_text then
     return { available = false, reason = diff_err or "git show failed" }
   end
@@ -540,7 +536,6 @@ function M.commit(opts, sha)
   -- and here the absent parent IR is simply nil, which `analyze` accepts.
   local ir_before = ir_at(opts, sha .. "^")
 
-  local history = require("docmap.core.history")
   local impact = history.analyze(diff_text, ir_after, ir_before)
 
   -- Module display names are resolved here rather than in the browser: the

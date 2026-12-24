@@ -183,15 +183,11 @@ end
 local function load_impact(st, sha, on_ready)
   local out_dir = st.opts.out_dir or "docs/map"
 
-  git(st, {
+  local args = require("docmap.core.history").patch_args(
     "show",
-    "--unified=0",
-    "--format=",
-    sha,
-    "--",
-    ".",
-    (":(exclude)%s"):format(out_dir),
-  }, function(diff_text, derr)
+    { "--format=", sha, "--", ".", (":(exclude)%s"):format(out_dir) }
+  )
+  git(st, args, function(diff_text, derr)
     if not diff_text then
       notify.warn(i18n.t("editor.browse.git-show-failed", { error = tostring(derr) }))
       st.impact = nil
