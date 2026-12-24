@@ -105,5 +105,56 @@ end
       end
       vim.fn.delete(base, "rf")
     end
+
+    -- bundle_manifest.lua asks git for the HEAD of the checkout, and probes the engine with that commit
+    do
+      local base = vim.fs.normalize(vim.fn.tempname()) .. "-manifest-" .. i
+      local checkout = base .. "/" .. name
+      for _, file in ipairs({
+        "scripts/bundle_manifest.lua",
+        "scripts/manifest_rules.lua",
+        "standalone/shell_quote.lua",
+      }) do
+        write(checkout .. "/" .. file, assert(read(source .. "/" .. file)))
+      end
+      write(
+        checkout .. "/standalone/docmap.lua",
+        ('local f = io.open(%q, "ab")\nf:write(table.concat(arg, " ", 2), "\\n")\nf:close()\n'):format(
+          base .. "/probes"
+        )
+      )
+      vim.fn.mkdir(checkout .. "/.deps/bundle-manifest-write", "p")
+      ---@param args string[]
+      ---@return string stdout
+      local function git(args)
+        local done =
+          vim.system(vim.list_extend({ "git" }, args), { cwd = checkout, text = true }):wait()
+        return vim.trim(done.stdout or "")
+      end
+      git({ "init", "-q" })
+      git({
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@example.invalid",
+        "-c",
+        "commit.gpgsign=false",
+        "commit",
+        "-q",
+        "--allow-empty",
+        "-m",
+        "one",
+      })
+      local sha = git({ "rev-parse", "HEAD" })
+      eq(#sha, 40, "the checkout has a commit: " .. shown)
+      local cwd = run(base, checkout, "bundle_manifest.lua", { checkout })
+      eq(vim.uv.fs_stat(cwd .. "/ran"), nil, "bundle_manifest.lua starts nothing out of " .. shown)
+      eq(
+        (read(base .. "/probes") or ""):find("--api=commit/" .. sha, 1, true) ~= nil,
+        true,
+        "bundle_manifest.lua finds the HEAD of " .. shown
+      )
+      vim.fn.delete(base, "rf")
+    end
   end
 end
