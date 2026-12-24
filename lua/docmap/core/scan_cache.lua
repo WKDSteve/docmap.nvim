@@ -28,9 +28,11 @@
 --- miss. A result is stored only when it survives a JSON round trip unchanged (`vim.deep_equal`), so a warm
 --- read can never differ from the cold one in a way the cold one did not already show.
 ---
---- **Bounded.** After a scan that wrote entries the directory is pruned to `MAX_ENTRIES` files, oldest mtime
---- first. So that an entry in use does not age out, the entries a scan hit get a fresh mtime at its end, at most
---- once a day per project (a `used-<project>` stamp file in the directory): one `stat` per scan, not one per hit.
+--- **Bounded.** After a scan that wrote entries the directory is pruned to `MAX_ENTRIES` files and
+--- `MAX_TOTAL_BYTES`, oldest mtime first. An entry this very scan read is the last to go, and never for its size:
+--- a project larger than the whole limit would otherwise throw out on every scan what the next one needs. So that
+--- an entry in use does not age out, the entries a scan hit get a fresh mtime at its end, at most once a day per
+--- project (a `used-<project>` stamp file in the directory): one `stat` per scan, not one per hit.
 --- `scan_full` reads entries after `scan` as well, so there both happen when its scope ends (`M.scoped`), also when
 --- a stage raised.
 ---
@@ -45,6 +47,9 @@ M.SCHEMA = 1
 
 ---Most entries kept; the directory is pruned back to this after a scan that stored something.
 M.MAX_ENTRIES = 20000
+
+---Most space the entries take together (`disk_size`); the directory is pruned back to this at the same time.
+M.MAX_TOTAL_BYTES = 200 * 1024 * 1024
 
 ---Entries larger than this (bytes of body) are not stored: one huge file must not fill the cache.
 M.MAX_ENTRY_BYTES = 4 * 1024 * 1024
@@ -536,13 +541,21 @@ function Cache:touch()
   end
 end
 
----Mark what was read as used, then delete the oldest entries beyond `MAX_ENTRIES`.
+---What a file of `size` bytes takes on disk, in the 4 KB blocks of the usual file systems: a third of the entries hold
+---a few bytes and still fill a block each.
+---@param size integer
+---@return integer
+local function disk_size(size)
+  return math.ceil(size / 4096) * 4096
+end
+
+---Mark what was read as used, then delete the oldest entries beyond `MAX_ENTRIES` and `MAX_TOTAL_BYTES`.
 function Cache:prune()
   self:touch()
   if self.stored == 0 then
     return
   end
-  local files = {}
+  local files, total = {}, 0
   local top = uv.fs_scandir(self.dir)
   if not top then
     return
@@ -562,20 +575,35 @@ function Cache:prune()
         local p = self.dir .. "/" .. name .. "/" .. f
         local st = uv.fs_stat(p)
         if st then
-          files[#files + 1] = { p = p, t = st.mtime.sec * 1e9 + (st.mtime.nsec or 0) }
+          local size = disk_size(st.size)
+          total = total + size
+          files[#files + 1] = {
+            p = p,
+            t = st.mtime.sec * 1e9 + (st.mtime.nsec or 0),
+            size = size,
+            -- looked up, not read off the mtime: `touch` renews that only once a day
+            used = self.used[p] == true,
+          }
         end
       end
     end
   end
   local over = #files - M.MAX_ENTRIES
-  if over <= 0 then
+  if over <= 0 and total <= M.MAX_TOTAL_BYTES then
     return
   end
   table.sort(files, function(a, b)
+    if a.used ~= b.used then
+      return b.used
+    end
     return a.t < b.t
   end)
-  for i = 1, over do
-    pcall(uv.fs_unlink, files[i].p)
+  for i, file in ipairs(files) do
+    if i > over and (file.used or total <= M.MAX_TOTAL_BYTES) then
+      break
+    end
+    pcall(uv.fs_unlink, file.p)
+    total = total - file.size
   end
 end
 
