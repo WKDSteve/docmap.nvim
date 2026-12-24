@@ -73,6 +73,10 @@ local function script_json(text)
   return (text:gsub("<", "\\u003c"))
 end
 
+---Fields of a `Docmap.FunctionInfo` the page does not carry: no script of it reads them.
+---@type table<string, true>
+local NOT_ON_PAGE_FN = { shape = true, shape_size = true, local_refs = true }
+
 ---@param ir Docmap.IR
 ---@param findings Docmap.Finding[]
 ---@param opts Docmap.Opts
@@ -121,14 +125,28 @@ function M.render(ir, findings, opts)
     )
   end
 
-  -- A copy of each node without the unresolved `requires_raw`/`calls_raw`, which `to_json` leaves out of
-  -- the artifact too: scratch input of the graph stages that no script of the page reads, and on a tree of
-  -- 5000 files 16 of 74 MB.
+  -- A copy of each node without what no script of the page reads; the IR and `module_map.json` keep it all.
+  -- `requires_raw`/`calls_raw` are scratch input of the graph stages (`to_json` leaves them out too). A
+  -- function's `shape`/`shape_size` only feed `core/duplicates.lua`, whose result is on the page as
+  -- `duplicates`, and `local_refs` only feeds the unused-function check. On a tree of 5000 files the first
+  -- two were 16 of 74 MB of the page, the other three 2 of the remaining 58.
   local nodes = {}
   for _, id in ipairs(ir.order) do
     local node = {}
     for field, value in pairs(ir.nodes[id]) do
-      if field ~= "requires_raw" and field ~= "calls_raw" then
+      if field == "functions" then
+        local functions = {}
+        for i, fn in ipairs(value) do
+          local copy = {}
+          for key, v in pairs(fn) do
+            if not NOT_ON_PAGE_FN[key] then
+              copy[key] = v
+            end
+          end
+          functions[i] = copy
+        end
+        node[field] = functions
+      elseif field ~= "requires_raw" and field ~= "calls_raw" then
         node[field] = value
       end
     end

@@ -435,6 +435,23 @@ And the map embeds source snippets and signatures, so publishing it publishes
 those; on a public repository that changes nothing, on a private one it would
 be a leak.
 
+## Large trees
+
+A tree of about **5000 source files** is the largest size the single-page map is
+supported for. Measured on 5000 Lua files (33000 functions): the scan takes a
+few minutes and about 1.2 GB of memory, `index.html` is about 56 MB (9 MB
+gzipped), `module_map.json` about 53 MB, and the page loads in under two seconds
+on an eight-core desktop. Larger trees are not refused, just not measured. The
+map is not split: it stays one file that opens from disk.
+
+The largest share of both files is the source snippets (up to 40 lines per
+function). `snippet_max_lines` lowers that cap; 12 takes about 8 MB off a tree
+of this size:
+
+```json
+{ "snippet_max_lines": 12 }
+```
+
 ## What the tree has to look like
 
 **In Lua, one requirement: files carry `---@module`.** That is what the
