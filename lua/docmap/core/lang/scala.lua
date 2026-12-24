@@ -32,6 +32,17 @@
 --- names a declaration, and in every project that follows the convention it
 --- is where that declaration lives. Where a project does not, the edge does
 --- not resolve, which under-claims rather than pointing somewhere wrong.
+---
+--- **Call scope** (`core/type_calls.lua` does the lookup). An unqualified
+--- `run()` is a member of the definition it is written in (a class does not see
+--- its companion object's members without the object's name), then of an outer
+--- one, then an imported name, then a top-level function of this file, then of
+--- the package, then of a wildcard import. `Type.run()` names the type in this
+--- file, else the imported one (selectors and renames included), else one of
+--- this package, else one of a wildcard import. Not resolved: a call on a
+--- value, `super`, anything inherited, a call written without parentheses or
+--- infix, `apply` behind `Type(...)`, imports inside a definition, relative
+--- imports and chained package clauses.
 
 local M = {}
 
@@ -307,6 +318,184 @@ local function param_names(node, src)
   return out
 end
 
+M.emits_calls = true
+
+---Java, Kotlin and Scala share packages and can call each other.
+M.call_family = "jvm"
+
+---@type table<string, boolean>
+local TYPES = {
+  class_definition = true,
+  object_definition = true,
+  trait_definition = true,
+  enum_definition = true,
+}
+
+---@type Docmap.TypeCallsLang
+local CALLS = {
+  values_callable = true,
+
+  ctor_name = function(type_name)
+    return type_name
+  end,
+
+  call = function(node, src)
+    local kind = node:type()
+    if kind == "call_expression" then
+      local callee = node:field("function")[1]
+      if callee and callee:type() == "generic_function" then
+        callee = callee:field("function")[1]
+      end
+      local callee_kind = callee and callee:type()
+      if callee and (callee_kind == "identifier" or callee_kind == "field_expression") then
+        return text_of(callee, src)
+      end
+    elseif kind == "instance_expression" then
+      local type_node = node:named_child(0)
+      local type_kind = type_node and type_node:type()
+      if
+        type_node
+        and (
+          type_kind == "type_identifier"
+          or type_kind == "stable_type_identifier"
+          or type_kind == "generic_type"
+        )
+      then
+        return text_of(type_node, src):gsub("%b[]", ""), true
+      end
+    end
+    return nil
+  end,
+
+  is_function = function(node)
+    local kind = node:type()
+    return kind == "function_definition" or kind == "lambda_expression"
+  end,
+
+  scope = function(node, src)
+    local kind = node:type()
+    local name, body
+    if TYPES[kind] then
+      local name_node = child_of(node, "identifier") or child_of(node, "type_identifier")
+      name = name_node and text_of(name_node, src)
+      body = child_of(node, "template_body") or child_of(node, "enum_body")
+    elseif kind == "instance_expression" then
+      body = child_of(node, "template_body")
+      if not body then
+        return nil
+      end
+    else
+      return nil
+    end
+
+    local members = {}
+    if body then
+      for member in body:iter_children() do
+        local mk = member:type()
+        if mk == "function_definition" or mk == "function_declaration" then
+          local member_name = child_of(member, "identifier")
+          if member_name then
+            members[text_of(member_name, src)] = true
+          end
+        end
+      end
+    end
+    return {
+      name = name,
+      members = members,
+      supertypes = not TYPES[kind] or child_of(node, "extends_clause") ~= nil,
+    }
+  end,
+
+  declared = function(node, src)
+    local kind = node:type()
+    local name
+    if kind == "parameter" or kind == "class_parameter" then
+      name = child_of(node, "identifier")
+    elseif kind == "val_definition" or kind == "var_definition" then
+      name = node:field("pattern")[1]
+      if name and name:type() ~= "identifier" then
+        name = nil
+      end
+    end
+    return name and { text_of(name, src) }
+  end,
+}
+
+---One clause of an import: `a.b.C`, `a.b._` or `a.b.{C, D => E, _}`.
+---@param clause string
+---@param imports Docmap.TypeCallsImports
+local function add_import(clause, imports)
+  ---@param name string
+  ---@param path string
+  local function add(name, path)
+    -- An import names a type or a method and does not say which.
+    imports.types[name] = path
+    imports.members[name] = path
+  end
+
+  clause = clause:match("^%s*(.-)%s*$")
+  local prefix, selectors = clause:match("^(.-)%s*%.%s*{(.*)}$")
+  if prefix then
+    prefix = prefix:gsub("%s+", "")
+    for selector in selectors:gmatch("[^,]+") do
+      local from, to = selector:match("^%s*([%w_]+)%s*=>%s*([%w_]+)%s*$")
+      if not from then
+        from, to = selector:match("^%s*([%w_]+)%s+as%s+([%w_]+)%s*$")
+      end
+      local plain = selector:match("^%s*([%w_*]+)%s*$")
+      if plain == "_" or plain == "*" then
+        imports.wildcards[#imports.wildcards + 1] = prefix
+      elseif plain then
+        add(plain, prefix .. "." .. plain)
+      elseif from and to ~= "_" then
+        add(to, prefix .. "." .. from)
+      end
+    end
+    return
+  end
+
+  clause = clause:gsub("%s+", "")
+  local wildcard = clause:match("^(.*)%.[_*]$")
+  local name = clause:match("([%w_]+)$")
+  if wildcard then
+    imports.wildcards[#imports.wildcards + 1] = wildcard
+  elseif name then
+    add(name, clause)
+  end
+end
+
+---What the calls of a file are looked up against: its package and its imports.
+---@param root TSNode
+---@param src string
+---@return Docmap.TypeCallsFile
+local function call_context(root, src)
+  local package = ""
+  local imports = { types = {}, members = {}, wildcards = {} }
+  for child in root:iter_children() do
+    local kind = child:type()
+    if kind == "package_clause" and package == "" then
+      local name = child_of(child, "package_identifier")
+      package = name and (text_of(name, src):gsub("%s+", "")) or ""
+    elseif kind == "import_declaration" then
+      local text = text_of(child, src):gsub("^import%s+", "")
+      -- `import a.B, c.D`: split at the commas outside braces.
+      local braced = {}
+      text = text:gsub("%b{}", function(group)
+        braced[#braced + 1] = group
+        return "\1" .. #braced
+      end)
+      for clause in text:gmatch("[^,]+") do
+        local whole = clause:gsub("\1(%d+)", function(i)
+          return braced[tonumber(i)]
+        end)
+        add_import(whole, imports)
+      end
+    end
+  end
+  return { package = package, enclosing = {}, imports = imports }
+end
+
 ---@param path string
 ---@return Docmap.Header
 function M.parse_header(path)
@@ -534,7 +723,9 @@ function M.scan_file(path)
     end
   end
 
-  return fns, {}, requires, symbols, {}, {}, lines, {}
+  local calls =
+    require("docmap.core.type_calls").extract(CALLS, root, src, fns, call_context(root, src))
+  return fns, calls, requires, symbols, {}, {}, lines, {}
 end
 
 require("docmap.core.lang_registry").register(M.name, M)
