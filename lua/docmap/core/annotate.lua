@@ -321,17 +321,21 @@ function M.apply(plan, root, mode)
   if insert_at == 1 and lines[1]:sub(1, 2) == "#!" then
     insert_at = 2
   end
+  -- `plan.lines` were split at "\n": in a CRLF file every line still ends in "\r", and the new ones must too.
+  local cr = lines[1]:sub(-1) == "\r" and "\r" or ""
   local out = {}
   for i = 1, insert_at - 1 do
     out[#out + 1] = lines[i]
   end
-  vim.list_extend(out, plan.header)
+  for _, line in ipairs(plan.header) do
+    out[#out + 1] = line .. cr
+  end
   -- A `---@class`/`---@field` block must sit directly above the line it
   -- describes with no blank line — LuaLS attaches a doc comment to the next
   -- statement immediately, not across a gap. A bare `---@module` block has no
   -- such requirement, so it gets a blank line for readability instead.
   if not plan.has_class then
-    out[#out + 1] = ""
+    out[#out + 1] = cr
   end
   for i = insert_at, #lines do
     out[#out + 1] = lines[i]
