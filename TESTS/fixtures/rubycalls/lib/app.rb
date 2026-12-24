@@ -18,6 +18,7 @@ module Shop
       shared
       reopened
       from_helper
+      ready == 1
       # Not resolved: a parameter, a local, a value, a block parameter.
       render
       total = 1
@@ -35,6 +36,8 @@ module Shop
     end
 
     def reset; end
+
+    def ready; end
 
     def total; end
 
