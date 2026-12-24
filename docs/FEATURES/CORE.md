@@ -368,7 +368,8 @@ as having no order. The check and the view use one crossing test
 
 File-based routing among the Hierarchy views: the route directories of
 Next.js (`app` and `pages`), SvelteKit (`src/routes`), Nuxt
-(`pages`, `server/api`, `server/routes`) and Remix (`app/routes`) as route trees, a box per segment, with the URL where a page
+(`pages`, `server/api`, `server/routes`) and Remix or
+React Router (`app/routes`) as route trees, a box per segment, with the URL where a page
 or a handler makes it a route. Dynamic and optional segments, catch-alls,
 route groups, slots and intercepting routes are recognized and named as
 written; private folders and colocated files are left out. It is the other

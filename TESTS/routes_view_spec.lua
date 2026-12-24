@@ -369,6 +369,7 @@ return function(H)
     local got = lines(routes)
     ok(got:find("blog static /blog {layout,page}", 1, true), got)
     ok(got:find("_auth group - {layout}", 1, true), got)
+    ok(got:find("($lang) option - {}", 1, true), got)
     -- without the import it is no Remix app, and a routes folder of Next stays Next's
     local plain = endpoints.file_routes(tree({ "app/routes/page.tsx", "app/routes/_index.tsx" }))
     eq(plain.roots[1].router, "app")

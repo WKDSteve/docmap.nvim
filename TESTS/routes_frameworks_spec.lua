@@ -446,6 +446,149 @@ return function(H)
     )
   end
 
+  -- ── Remix and React Router ───────────────────────────────────────────────
+  do
+    local r = "app/routes/"
+    local remix = { ["app/root.tsx"] = { "@remix-run/react" } }
+    local routes = endpoints.file_routes(tree({
+      "app/root.tsx",
+      r .. "_index.tsx",
+      r .. "reports.$id[.pdf].ts",
+      r .. "[$]price.tsx",
+      r .. "[[so-weird]].tsx",
+      r .. "weird-url.[_index].tsx",
+      r .. "[__]secret.tsx",
+      r .. "tail[_].tsx",
+      r .. "blog_.$slug_.edit.tsx",
+      r .. "(en).about.tsx",
+      r .. "_auth._index.tsx",
+      r .. "notes.mdx",
+      r .. ".hidden.tsx",
+      r .. "styles.css",
+      r .. "both/index.tsx",
+      r .. "both/route.tsx",
+      r .. "deep/er/route.tsx",
+      "app/components/pages/index.tsx",
+    }, remix))
+    eq(
+      lines(routes),
+      table.concat({
+        "== app/routes remix remix 12",
+        "app/routes root / {page}",
+        "  _auth group / {page}",
+        "  [$]price static /$price {page}",
+        "  [[so-weird]] static /[so-weird] {page}",
+        "  [__]secret static /__secret {page}",
+        "  blog_ static - {}",
+        "    $slug_ dynamic - {}",
+        "      edit static /blog/$slug/edit {page}",
+        "  both static /both {page}",
+        "  notes static /notes {page}",
+        "  reports static - {}",
+        "    $id[.pdf] dynamic /reports/$id.pdf {page}",
+        "  tail[_] static /tail_ {page}",
+        "  weird-url static - {}",
+        "    [_index] static /weird-url/_index {page}",
+        "  (en) option - {}",
+        "    about static /(en)/about {page}",
+      }, "\n"),
+      "remix: brackets take their content literally, a parameter with an escape in it stays one, a hidden file and a "
+        .. "folder in a folder are no routes"
+    )
+    eq(at(routes, r .. "both").files.page, r .. "both/route.tsx", "remix: `route` before `index`")
+    eq(routes.roots[1].config, nil, "remix: no config, no word of one")
+
+    -- React Router: app/routes.ts decides, and only its imports are known
+    local files = { "app/root.tsx", "app/routes.ts", r .. "home.tsx", r .. "users.$id.tsx" }
+    local function rr(imports, extra)
+      return endpoints.file_routes(
+        tree(files, vim.tbl_extend("force", { ["app/routes.ts"] = imports }, extra or {}))
+      )
+    end
+    local flat = rr({ "@react-router/dev/routes", "@react-router/fs-routes" })
+    eq(
+      lines(flat),
+      table.concat({
+        "== app/routes react-router react-router 2",
+        "app/routes root - {}",
+        "  home static /home {page}",
+        "  users static - {}",
+        "    $id dynamic /users/$id {page}",
+      }, "\n"),
+      "react router: with the file convention in app/routes.ts"
+    )
+    eq(flat.roots[1].config, "app/routes.ts", "react router: the root names the config")
+    local own = rr({ "@react-router/dev/routes" })
+    eq(
+      lines(own),
+      "== app react-router react-router 0\napp root - {}",
+      "react router: routes written out in app/routes.ts are not guessed from the files"
+    )
+    eq(
+      own.roots[1].config,
+      "app/routes.ts",
+      "react router: the root names the config it did not read"
+    )
+    eq(
+      lines(rr({ "@remix-run/route-config" }, remix)),
+      "== app remix remix 0\napp root - {}",
+      "remix: with a config of its own"
+    )
+    eq(
+      lines(rr({ "@remix-run/route-config", "@remix-run/fs-routes" }, remix)):match("[^\n]+"),
+      "== app/routes remix remix 2",
+      "remix: with fs-routes in the config"
+    )
+    -- no false alarm
+    eq(
+      lines(rr({ "react-router" })),
+      "none",
+      "react router: as a library it routes nothing by file"
+    )
+    eq(
+      lines(rr({}, { ["app/root.tsx"] = { "@react-router/node" } })),
+      "none",
+      "react router: no app/routes.ts that says so, no routes"
+    )
+    eq(
+      vim.tbl_map(
+        function(root)
+          return root.dir .. " " .. root.router
+        end,
+        endpoints.file_routes(tree({
+          "apps/one/app/root.tsx",
+          "apps/one/app/routes/a.tsx",
+          "apps/two/app/routes/page.tsx",
+        }, { ["apps/one/app/root.tsx"] = { "@remix-run/react" } })).roots
+      ),
+      { "apps/one/app/routes remix", "apps/two/app app" },
+      "remix: beside a Next.js app that has a folder called routes"
+    )
+  end
+
+  -- What app/routes.ts imports is read by the typescript parser, unlike the names.
+  if
+    pcall(vim.treesitter.language.add, "typescript") and vim.treesitter.language.add("typescript")
+  then
+    local ir = scan("routes_react_router", { source = "app" })
+    eq(
+      lines(endpoints.file_routes(ir)),
+      table.concat({
+        "== app/routes react-router react-router 5",
+        "app/routes root / {page}",
+        "  _auth group - {}",
+        "    login static /login {page}",
+        "  concerts static /concerts {layout,page}",
+        "    $city dynamic /concerts/$city {page}",
+        "  reports static - {}",
+        "    $id[.pdf] dynamic /reports/$id.pdf {page}",
+      }, "\n"),
+      "react router fixture: scanned for real"
+    )
+  else
+    H.no_parser("typescript", "react router fixture")
+  end
+
   -- ── The boxes, in node ───────────────────────────────────────────────────
   if vim.fn.executable("node") == 0 then
     return
@@ -533,5 +676,32 @@ return function(H)
       "/api/users · handler",
       "server/api/users\nrequest handler at /api/users\nget: server/api/users.get.ts\npost: server/api/users.post.ts",
     }, "nuxt boxes: one URL, a file per method")
+  end
+  do
+    local function rr(imports)
+      return boxes(endpoints.file_routes(tree({ "app/routes.ts", "app/routes/a.tsx" }, {
+        ["app/routes.ts"] = imports,
+      })))
+    end
+    local own = rr({ "@react-router/dev/routes" }).boxes.app
+    eq(
+      own[3],
+      "React Router · routes written in a config",
+      "react router boxes: no number where none is known"
+    )
+    ok(
+      own[4]:find("the routes are written in app/routes.ts, which docmap does not read", 1, true),
+      own[4]
+    )
+    local flat = rr({ "@react-router/fs-routes" }).boxes
+    eq(flat["app/routes"][3], "React Router · 1 route", "react router boxes: the files are drawn")
+    ok(
+      flat["app/routes"][4]:find("app/routes.ts may add, rename or leave out routes", 1, true),
+      flat["app/routes"][4]
+    )
+    ok(
+      flat["app/routes/a"][4]:find("route module at /a (a page", 1, true),
+      "react router boxes: a route module is not called a page"
+    )
   end
 end

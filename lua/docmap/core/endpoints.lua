@@ -256,6 +256,21 @@ end
 -- changes (`dir.pages`, `srcDir`, `serverDir`, `pages`), the routes a module
 -- or a hook adds, and `server/middleware`, which answers every URL.
 --
+-- ## Remix and React Router
+--
+-- An `app` directory below which a file imports `@remix-run/...` or
+-- `@react-router/...` (`react-router` alone is also what an app without file
+-- routes imports). The routes are the files of `app/routes` and `route` or
+-- `index` in a folder of it, their names read as v2 of Remix does; the nested
+-- folders of v1 are not read. An `app/routes.ts` decides, always in React
+-- Router: when it imports the `fs-routes` package the files are drawn, and
+-- the root says that the config may add, rename or leave out some; when it
+-- does not, the root says that the routes are written there and has none.
+-- The same settings in `vite.config.*` or `remix.config.js` (`routes`,
+-- `ignoredRouteFiles`) are not seen. Whether a route module is a page or a
+-- resource without one is written in the file, so the page says "route
+-- module".
+--
 -- ## What "framework" means here
 --
 -- `"next"` when a file in or below the root imports `next` or `next/...`
@@ -344,63 +359,6 @@ local function imports_next(requires)
   return false
 end
 
----@param requires string[]?
----@return boolean
-local function imports_remix(requires)
-  for _, mod in ipairs(requires or {}) do
-    if mod:sub(1, 11) == "@remix-run/" then
-      return true
-    end
-  end
-  return false
-end
-
----The segments of a Remix flat route name: dots separate them, except inside `[...]`, which also escapes them.
----@param name string
----@return { raw: string, escaped: boolean }[]
-local function remix_segments(name)
-  local out, raw, escaped, bracket = {}, "", false, false
-  for c in name:gmatch(".") do
-    if c == "[" and not bracket then
-      bracket, escaped, raw = true, true, raw .. c
-    elseif c == "]" and bracket then
-      bracket, raw = false, raw .. c
-    elseif c == "." and not bracket then
-      out[#out + 1] = { raw = raw, escaped = escaped }
-      raw, escaped = "", false
-    else
-      raw = raw .. c
-    end
-  end
-  out[#out + 1] = { raw = raw, escaped = escaped }
-  return out
-end
-
----What one Remix segment is and what it adds to the URL (nil: nothing).
----@param seg { raw: string, escaped: boolean }
----@return Docmap.RouteKind kind, string? part
-local function remix_kind(seg)
-  local name = seg.raw
-  if seg.escaped then
-    return "static", (name:gsub("[%[%]]", ""))
-  end
-  if name:sub(1, 1) == "_" then
-    return "group", nil
-  end
-  -- a trailing underscore only leaves the parent's layout, the URL is the same
-  local part = (name:gsub("_$", ""))
-  if part:match("^%(.+%)$") then
-    return "optional", part
-  end
-  if part == "$" then
-    return "catchall", part
-  end
-  if part:sub(1, 1) == "$" then
-    return "dynamic", part
-  end
-  return "static", part
-end
-
 ---One segment of a route tree.
 ---@alias Docmap.RouteKind "root"|"static"|"dynamic"|"catchall"|"optional"|"option"|"group"|"slot"|"intercept"
 
@@ -417,8 +375,9 @@ end
 
 ---One route tree: an `app` or a `pages` directory.
 ---@class Docmap.RouteRoot : Docmap.RouteNode
----@field router "app"|"pages"|"remix"|"sveltekit"|"nuxt"|"nitro" `nuxt` is the `pages` directory of a Nuxt project, `nitro` its `server/api` or `server/routes`.
----@field framework string? `"next"`, `"remix"`, `"sveltekit"` or `"nuxt"` with evidence, nil when only the shape matched.
+---@field router "app"|"pages"|"remix"|"react-router"|"sveltekit"|"nuxt"|"nitro" `nuxt` is the `pages` directory of a Nuxt project, `nitro` its `server/api` or `server/routes`.
+---@field framework string? `"next"`, `"remix"`, `"react-router"`, `"sveltekit"` or `"nuxt"` with evidence, nil when only the shape matched.
+---@field config string? The `app/routes.ts` that decides on the routes: a node id. It is not read; without the file convention in it the tree has no routes.
 ---@field unread string[]? Extensions of its route files that no language backend reads: known by name only.
 ---@field routes integer How many routes the tree has.
 
@@ -462,7 +421,7 @@ function M.file_routes(ir)
         name = stem .. "." .. ext,
         stem = stem,
         next = imports_next(node.requires_external),
-        remix = imports_remix(node.requires_external),
+        requires = node.requires_external,
       }
     end
   end
@@ -546,37 +505,63 @@ function M.file_routes(ir)
     leave_claimed()
   end
 
-  -- An `app` directory with a `routes` directory and an import of Remix below it is a Remix app, not a Next.js one.
-  local remix = {} -- app dir -> true
-  local has_routes = {}
+  -- Remix and React Router: an `app` directory below which their packages are imported. The files of `app/routes` are
+  -- the routes, unless an `app/routes.ts` says otherwise; that file is not read, only what it imports.
+  local remix = {} ---@type table<string, { framework: string, flat: boolean, config: string? }> app dir -> what it is
+  for _, file in ipairs(files) do
+    local uses = names.remix_imports(file.requires)
+    for i, part in ipairs(uses and file.parts or {}) do
+      if part == "app" then
+        local app = table.concat(file.parts, "/", 1, i)
+        remix[app] = remix[app] or { framework = "remix", flat = true }
+        if uses.react_router then
+          remix[app].react_router = true
+        end
+        if i == #file.parts and file.stem == "routes" and uses.config then
+          remix[app].config, remix[app].flat = file.id, uses.flat
+        end
+      end
+    end
+  end
+  for app, found in pairs(remix) do
+    if found.react_router then
+      -- React Router has no routes without its `app/routes.ts`
+      found.framework = "react-router"
+      found.flat = found.flat and found.config ~= nil
+    end
+    if found.config and not found.flat then
+      candidates[app] = {
+        dir = app,
+        router = found.framework,
+        config = found.config,
+        depth = #split(app),
+        files = {},
+      }
+    end
+  end
   for _, file in ipairs(files) do
     for i, part in ipairs(file.parts) do
-      if part == "app" and file.parts[i + 1] == "routes" then
-        has_routes[table.concat(file.parts, "/", 1, i)] = true
+      local app = part == "app" and remix[table.concat(file.parts, "/", 1, i)]
+      if app and app.flat and file.parts[i + 1] == "routes" then
+        if names.remix_route(file.name, file.parts, i + 1) then
+          local dir = table.concat(file.parts, "/", 1, i + 1)
+          candidates[dir] = candidates[dir]
+            or { dir = dir, router = app.framework, config = app.config, depth = i + 1, files = {} }
+          table.insert(candidates[dir].files, file)
+        end
+        break
       end
     end
   end
-  for _, file in ipairs(files) do
-    local path = table.concat(file.parts, "/") .. "/"
-    for app in pairs(has_routes) do
-      if file.remix and path:sub(1, #app + 1) == app .. "/" then
-        remix[app] = true
-      end
-    end
+  for app in pairs(remix) do
+    claimed[app] = true
   end
+  leave_claimed()
+
   for _, file in ipairs(files) do
     for i, part in ipairs(file.unread and {} or file.parts) do
       if part == "app" or part == "pages" then
         local dir = table.concat(file.parts, "/", 1, i)
-        if part == "app" and remix[dir] then
-          if file.parts[i + 1] == "routes" then
-            local rdir = dir .. "/routes"
-            candidates[rdir] = candidates[rdir]
-              or { dir = rdir, router = "remix", depth = i + 1, files = {} }
-            table.insert(candidates[rdir].files, file)
-          end
-          break
-        end
         local root = candidates[dir]
         if not root then
           root = { dir = dir, router = part, depth = i, files = {} }
@@ -600,8 +585,8 @@ function M.file_routes(ir)
         is_route_tree = true
       end
     end
-    if cand.router == "remix" then
-      cand.framework, is_route_tree = "remix", true
+    if cand.router == "remix" or cand.router == "react-router" then
+      cand.framework, is_route_tree = cand.router, true
     elseif cand.router == "nuxt" or cand.router == "nitro" then
       cand.framework, is_route_tree = "nuxt", true
     elseif cand.router == "sveltekit" then
@@ -640,6 +625,7 @@ function M.file_routes(ir)
       children = {},
       router = cand.router,
       framework = cand.framework,
+      config = cand.config,
       routes = 0,
     }
     local by_dir = { [cand.dir] = root }
@@ -647,9 +633,11 @@ function M.file_routes(ir)
     ---The node of a segment path below the root, made on the way down.
     ---@param below string[]
     ---@param read (fun(name: string): Docmap.RouteKind, string?)? What a name is and what it adds to the URL.
+    ---@param from Docmap.RouteNode? Where the path starts, when not at the root.
     ---@return Docmap.RouteNode
-    local function reach(below, read)
-      local at, dir = root, cand.dir
+    local function reach(below, read, from)
+      local at = from or root
+      local dir = at.dir
       for _, name in ipairs(below) do
         dir = dir .. "/" .. name
         local child = by_dir[dir]
@@ -684,47 +672,23 @@ function M.file_routes(ir)
       for i = cand.depth + 1, #file.parts do
         below[#below + 1] = file.parts[i]
       end
-      if cand.router == "remix" then
-        -- a route is a file of `routes/`, or `route`/`index` in a folder of it; other files of a folder are helpers
-        local name
-        if #below == 0 then
-          name = file.stem
-        elseif #below == 1 and (file.stem == "route" or file.stem == "index") then
-          name = below[1]
+      if cand.router == "remix" or cand.router == "react-router" then
+        local segments = names.remix_segments(names.remix_route(file.name, file.parts, cand.depth))
+        local index = segments[#segments].raw == "_index"
+        if index then
+          table.remove(segments)
         end
-        if name then
-          local at, dir, index, last = root, cand.dir, false, "static"
-          local segments = remix_segments(name)
-          for i, seg in ipairs(segments) do
-            if i == #segments and seg.raw == "_index" then
-              index = true
-            else
-              local kind, part = remix_kind(seg)
-              dir = dir .. "/" .. seg.raw
-              local child = by_dir[dir]
-              if not child then
-                child = {
-                  segment = seg.raw,
-                  kind = kind,
-                  part = part,
-                  dir = dir,
-                  node = dir_node[dir],
-                  files = {},
-                  children = {},
-                }
-                by_dir[dir] = child
-                at.children[#at.children + 1] = child
-              end
-              at, last = child, kind
-            end
-          end
-          if index then
-            at.files.index = file.id
-          elseif last == "group" then
-            at.files.layout = file.id
-          else
-            at.files.page = file.id
-          end
+        local at, last = root, "root"
+        for _, seg in ipairs(segments) do
+          at = reach({ seg.raw }, function()
+            return names.remix_segment(seg)
+          end, at)
+          last = at.kind
+        end
+        local role = index and "index" or last == "group" and "layout" or "page"
+        -- of `route` and `index` in one folder the first is the route
+        if file.stem ~= "index" or #below == 0 or not at.files[role] then
+          at.files[role] = file.id
         end
       elseif cand.router == "sveltekit" then
         local role, reset = names.kit_role(file.name)

@@ -695,7 +695,7 @@ Ordered so each step is independently useful and nothing is a big-bang.
    for Next.js (2026-11-13)** — the Routes view of the Hierarchy draws the
    `app` and `pages` directories as route trees (`core/endpoints.lua`,
    `file_routes`), in a Hierarchy view per the reasoning in §3.1. SvelteKit,
-   Nuxt and Remix remain not attempted.
+   Nuxt and Remix followed as route trees (Routes view, see 3.1).
 
 **Then in runtime-analysis.nvim:**
 

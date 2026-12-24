@@ -45,6 +45,9 @@ function M.wants(rel)
     return true
   end
   local ext = name:match("%.(%w+)$")
+  if ext == "md" or ext == "mdx" then -- a route module of Remix can be one
+    return rel:find("/app/routes/", 1, true) ~= nil or rel:find("^%.?/?app/routes/") ~= nil
+  end
   return (ext == "vue" or ext == "mjs" or ext == "cjs" or ext == "mts" or ext == "cts")
     and names.nuxt_places(dirs_of(rel))[1] ~= nil
 end
