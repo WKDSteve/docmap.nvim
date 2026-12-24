@@ -35,9 +35,9 @@
 ---
 --- **Call scope.** A scope is a module (`defmodule`), of which one file may hold several. A call is `f(x)`,
 --- `Mod.f(x)` or `x |> f`. A bare name is the module's own function, else one an `import` in scope brings (`only:` and
---- `except:` count). `Mod` is expanded through `alias` (plain, `as:`, `A.{B, C}`), a nested `defmodule` declared above
---- and `__MODULE__`. A `defp` is reached from its own module only. `&f/1`, `f.()`, `apply/3`, calls into `:erlang`
---- modules, `quote` blocks and macros from `use` are not followed.
+--- `except:` count). `Mod` is expanded through `alias` (plain, `as:`, `A.{B, C}`), `require ... as:`, a nested
+--- `defmodule` declared above and `__MODULE__`. A `defp` is reached from its own module only. `&f/1`, `f.()`,
+--- `apply/3`, calls into `:erlang` modules, `quote` blocks and macros from `use` are not followed.
 
 local M = {}
 
@@ -402,7 +402,7 @@ end
 local function calls_of(root, src, fns)
   local known = {}
   for _, fn in ipairs(fns) do
-    known[fn.name] = true
+    known[fn.name] = fn
   end
 
   local out = {}
@@ -464,7 +464,9 @@ local function calls_of(root, src, fns)
     local module = expand(written, env.owner, env.aliases)
     local declared = module .. "." .. name
     local targets = { { { package = module, name = declared } } }
-    if known[declared] then
+    local here = known[declared]
+    -- Another module of this file reaches only the public functions, as from anywhere else.
+    if here and (module == env.owner or not here.file_private) then
       table.insert(targets, 1, { { name = declared } })
     end
     record(node, targets, declared, env, { module = module, member = name })
@@ -531,26 +533,32 @@ local function calls_of(root, src, fns)
       if not first then
         return
       end
-      if name == "alias" then
-        if first:type() == "alias" then
+      if name == "alias" or name == "require" then
+        local as = text_of(arguments, src):match("as:%s*([%w_]+)")
+        -- `require` names a module anew only with `as:`.
+        if name == "require" and not as then
+          return
+        end
+        local left, right = nil, nil
+        if first:type() == "dot" then
+          left, right = first:field("left")[1], first:field("right")[1]
+        end
+        if first:type() == "alias" or (right and right:type() == "alias") then
+          -- `alias A.B`, and `alias __MODULE__.B`, which the grammar reads as a dot.
           local full = expand(text_of(first, src), owner, aliases)
-          local as = text_of(arguments, src):match("as:%s*([%w_]+)")
           local short = as or full:match("([^.]+)$")
           if short then
             aliases[short] = full
           end
-        elseif first:type() == "dot" then
+        elseif left and right then
           -- `alias A.B.{C, D}`
-          local left, right = first:field("left")[1], first:field("right")[1]
-          if left and right then
-            local prefix = expand(text_of(left, src), owner, aliases)
-            for part in right:iter_children() do
-              if part:type() == "alias" then
-                local written = text_of(part, src):gsub("%s+", "")
-                local short = written:match("([^.]+)$")
-                if short then
-                  aliases[short] = prefix .. "." .. written
-                end
+          local prefix = expand(text_of(left, src), owner, aliases)
+          for part in right:iter_children() do
+            if part:type() == "alias" then
+              local written = text_of(part, src):gsub("%s+", "")
+              local short = written:match("([^.]+)$")
+              if short then
+                aliases[short] = prefix .. "." .. written
               end
             end
           end
@@ -564,7 +572,7 @@ local function calls_of(root, src, fns)
 
     for stmt in body:iter_children() do
       local name = stmt:named() and call_name(stmt, src) or nil
-      if name == "alias" or name == "import" then
+      if name == "alias" or name == "import" or name == "require" then
         directive(stmt)
       elseif name == "defmodule" then
         local arguments = child_of(stmt, "arguments")
@@ -586,10 +594,13 @@ local function calls_of(root, src, fns)
             aliases = setmetatable({}, { __index = aliases }),
             imports = vim.list_slice(imports),
           }
-          -- An `alias` or `import` inside the function holds for that function.
+          -- An `alias` or `import` inside the function holds for that function. One inside `quote` holds for the
+          -- code the block writes elsewhere.
           local function inside(node)
             local word = node:type() == "call" and call_name(node, src)
-            if word == "alias" or word == "import" then
+            if word == "quote" then
+              return
+            elseif word == "alias" or word == "import" or word == "require" then
               local saved_aliases, saved_imports = aliases, imports
               aliases, imports = env.aliases, env.imports
               directive(node)

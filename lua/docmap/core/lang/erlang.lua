@@ -27,9 +27,9 @@
 --- `fun_decl`, with the EDoc block above the spec when there is one and above
 --- the function when there is not. Both are looked at.
 ---
---- **Call scope.** A scope is a module (`-module`). `f()` is this module's own function, else an `-import`ed one,
---- else one an included header defines. `mod:f()` and `?MODULE:f()` name the module; only an exported function is
---- reached from outside. A variable as module or function (`M:f()`, `F()`), `fun f/1` and `apply/3` are not
+--- **Call scope.** A scope is a module (`-module`). `f()` is this module's own function of that arity, else an
+--- `-import`ed one, else one an included header defines. `mod:f()` and `?MODULE:f()` name the module; only an
+--- exported function is reached from outside. A variable as module or function (`M:f()`, `F()`), `fun f/1` and `apply/3` are not
 --- followed, and two arities of one name are one function of the map.
 
 local M = {}
@@ -298,10 +298,35 @@ local function calls_of(root, src, fns, requires)
     own[fn.name] = true
   end
 
+  ---The number of arguments between the parentheses of a head or a call.
+  local function arity_of(node)
+    local args, n = child_of(node, "expr_args"), 0
+    if args then
+      for child in args:iter_children() do
+        if child:named() and child:type() ~= "comment" then
+          n = n + 1
+        end
+      end
+    end
+    return n
+  end
+
+  -- The arities each function of this file is written with: `length/1` is not the local `length/2`.
+  local arities = {}
+
   local module, imported = nil, {}
   for child in root:iter_children() do
     local kind = child:type()
-    if kind == "module_attribute" then
+    if kind == "fun_decl" then
+      for clause in child:iter_children() do
+        local name = clause:type() == "function_clause" and child_of(clause, "atom")
+        if name then
+          local written = text_of(name, src)
+          arities[written] = arities[written] or {}
+          arities[written][arity_of(clause)] = true
+        end
+      end
+    elseif kind == "module_attribute" then
       module = atom_of(child_of(child, "atom"), src)
     elseif kind == "import_attribute" then
       local from = atom_of(child:field("module")[1], src)
@@ -328,7 +353,7 @@ local function calls_of(root, src, fns, requires)
 
   ---`name(...)`: this module's, an `-import`ed one, or one an included header defines.
   local function local_call(node, from, name)
-    if own[name] then
+    if own[name] and arities[name] and arities[name][arity_of(node)] then
       record(node, from, name, { { { name = name } } })
     elseif imported[name] then
       local of = imported[name]
@@ -356,7 +381,8 @@ local function calls_of(root, src, fns, requires)
       local of = node:field("module")[1]
       of = of and of:field("module")[1]
       local call = node:field("fun")[1]
-      local name = call and call:type() == "call" and atom_of(call:field("expr")[1], src)
+      local applied = call and call:type() == "call"
+      local name = applied and atom_of(call:field("expr")[1], src)
       if of and name then
         -- `?MODULE` is this module, whether or not its `-module` line is written yet.
         local own_module = of:type() == "macro_call_expr"
@@ -376,7 +402,15 @@ local function calls_of(root, src, fns, requires)
             { module = target, member = name }
           )
         end
-        -- The arguments may hold calls of their own; the call itself is done.
+      end
+      if applied then
+        -- Never read the call of a `remote` as a local one, whatever stands before the colon (`M:f()`,
+        -- `(m()):f()`, a half-written line). The module expression and the arguments may hold calls of their own.
+        for part in node:iter_children() do
+          if part:type() == "remote_module" then
+            walk(part, from)
+          end
+        end
         for part in call:iter_children() do
           if part:type() == "expr_args" then
             walk(part, from)

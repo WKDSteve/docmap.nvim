@@ -68,9 +68,11 @@
 ---
 --- **Call scope.** A call is an instruction that leaves a return address: `call`, `lcall`, `rcall`, `bl`, `blx`,
 --- `bsr`, `jsr`, `jal` with a label as its operand. A jump is not a call, so a tail call draws no edge; a register or
---- an address names nothing. The label is looked up in the file, then in the files it includes, then among the labels
---- that exactly one file of the tree publishes (`.globl`, `global`, `PUBLIC`). The caller is the routine above the
---- line. **Calls a macro generates are not seen**, and nothing inside a macro body counts.
+--- an address names nothing, and `jal zero, f` is a jump. The label is looked up in the file, then in the files it
+--- includes, then among the labels that exactly one file of the tree publishes (`.globl`, `global`, `PUBLIC`); a name
+--- the file defines itself (a branch target or a data label too) is never looked up elsewhere. The caller is the
+--- routine above the line. **Calls a macro generates are not seen**, and nothing inside a macro body or a multi-line
+--- `#define` counts.
 
 local M = {}
 
@@ -259,16 +261,21 @@ end
 
 ---Every line of `src`, split into code and comment.
 ---@param src string
----@return { code: string, comment: string?, blank: boolean }[]
+---@return { code: string, comment: string?, blank: boolean, continued: boolean }[]
 local function read_lines(src)
-  local out, in_block = {}, false
+  local out, in_block, in_define = {}, false, false
   for raw in (src .. "\n"):gmatch("([^\n]*)\n") do
     local code, comment
     code, comment, in_block = split_line(raw, in_block)
+    -- The lines a `#define ... \` runs on over: the body of a C preprocessor macro in a `.S` file.
+    local continued = in_define
+    in_define = (continued or raw:match("^%s*#%s*define%f[%W]") ~= nil)
+      and raw:match("\\%s*$") ~= nil
     out[#out + 1] = {
       code = code,
       comment = comment,
       blank = raw:match("^%s*$") ~= nil,
+      continued = continued,
     }
   end
   return out
@@ -614,13 +621,68 @@ local CALLS = {
   jal = true,
 }
 
----The label a call instruction's operands name, or nil for a register or an address.
+---The link registers that throw the return address away: `jal zero, f` is a jump.
+---@type table<string, boolean>
+local NO_LINK = { x0 = true, zero = true, ["$0"] = true, ["$zero"] = true }
+
+---What opens and what closes a macro body, in the spellings of GAS, NASM, MASM, ca65 and armasm.
+---@type table<string, boolean>
+local MACRO_OPEN = {
+  [".macro"] = true,
+  [".mac"] = true,
+  ["%macro"] = true,
+  ["%imacro"] = true,
+  ["%rmacro"] = true,
+  ["%irmacro"] = true,
+  macro = true,
+}
+
+---@type table<string, boolean>
+local MACRO_CLOSE = {
+  [".endm"] = true,
+  [".endmacro"] = true,
+  [".endmac"] = true,
+  ["%endmacro"] = true,
+  ["%endm"] = true,
+  endm = true,
+  endmacro = true,
+  mend = true,
+}
+
+---MASM's repeat blocks close with `ENDM` too, so inside a macro they count.
+---@type table<string, boolean>
+local ENDM_BLOCKS = {
+  rept = true,
+  irp = true,
+  irpc = true,
+  ["for"] = true,
+  forc = true,
+  ["while"] = true,
+  ["repeat"] = true,
+}
+
+---Whether a line opens a MASM macro, which names it first: `name MACRO a, b`.
+---@param code string
+---@return boolean
+local function named_macro(code)
+  local word, after = code:match("^%s*[%w_%$%?@]+%s+(%a+)(.*)$")
+  if not word or word:lower() ~= "macro" then
+    return false
+  end
+  return after:match("^%s*$") ~= nil or after:match("^%s+[^,%s]") ~= nil
+end
+
+---The label a call instruction's operands name, or nil for a register, an address or a jump.
 ---@param operands string
 ---@return string?
 local function call_target(operands)
   operands = operands:gsub("%s+$", "")
   -- RISC-V and MIPS write the link register first: `jal ra, printf`.
-  operands = operands:match("^%$?[%w]+%s*,%s*(.+)$") or operands
+  local link, target = operands:match("^(%$?[%w]+)%s*,%s*(.+)$")
+  if link and NO_LINK[link] then
+    return nil
+  end
+  operands = target or operands
   local word, rest = operands:match("^([%a]+)%s+(.+)$")
   if word and (word:lower() == "near" or word:lower() == "far") then
     operands = rest
@@ -637,14 +699,29 @@ end
 ---@param lines table[] From `read_lines`.
 ---@param fns Docmap.FunctionInfo[]
 ---@param requires Docmap.RawRequire[]
+---@param symbols Docmap.SymbolInfo[]
 ---@return Docmap.RawCall[]
-local function calls_of(lines, fns, requires)
+local function calls_of(lines, fns, requires, symbols)
   local starts = {}
   for _, fn in ipairs(fns) do
     starts[fn.line] = fn.name
   end
 
-  local out, from, in_macro = {}, nil, false
+  -- Every name this file itself defines, routine or not: a branch target, a data label, a constant, a `PROC`. The
+  -- assembler takes that one, so another file's label of the same name is not what is called.
+  local defined = {}
+  for _, symbol in ipairs(symbols) do
+    defined[symbol.name] = true
+  end
+  for _, entry in ipairs(lines) do
+    local label = label_on(entry.code)
+      or entry.code:match("^%s*([%w_%$%?@]+)%s+[Pp][Rr][Oo][Cc]%f[%W]")
+    if label then
+      defined[label] = true
+    end
+  end
+
+  local out, from, macros = {}, nil, 0
   for idx, entry in ipairs(lines) do
     from = starts[idx] or from
     local code = entry.code
@@ -655,25 +732,27 @@ local function calls_of(lines, fns, requires)
     end
     local mnemonic, operands = code:match("^%s*([%%%.]?[%a][%w%.]*)%s*(.*)$")
     local word = mnemonic and mnemonic:lower()
-    if word == ".macro" or word == "%macro" or word == "macro" then
-      in_macro = true
-    elseif word == ".endm" or word == "%endmacro" or word == "endm" then
-      in_macro = false
-    elseif word and CALLS[word] and from and not in_macro then
+    if (word and MACRO_OPEN[word]) or named_macro(code) or (macros > 0 and ENDM_BLOCKS[word]) then
+      macros = macros + 1
+    elseif word and MACRO_CLOSE[word] then
+      macros = math.max(macros - 1, 0)
+    elseif word and CALLS[word] and from and macros == 0 and not entry.continued then
       local name = call_target(operands)
       if name then
         -- `call printf@PLT`
         local tiers = { { { name = name } } }
-        local included = {}
-        for _, req in ipairs(requires) do
-          included[#included + 1] = { file = req.module, name = name }
-        end
-        if #included > 0 then
-          tiers[#tiers + 1] = included
-        end
-        -- The linker resolves the rest: any one file that publishes the label.
-        if name:sub(1, 1) ~= "." then
-          tiers[#tiers + 1] = { { package = "", name = name } }
+        if not defined[name] then
+          local included = {}
+          for _, req in ipairs(requires) do
+            included[#included + 1] = { file = req.module, name = name }
+          end
+          if #included > 0 then
+            tiers[#tiers + 1] = included
+          end
+          -- The linker resolves the rest: any one file that publishes the label.
+          if name:sub(1, 1) ~= "." then
+            tiers[#tiers + 1] = { { package = "", name = name } }
+          end
         end
         out[#out + 1] = { callee = name, from_fn = from, line = idx, targets = tiers }
       end
@@ -796,7 +875,7 @@ function M.scan_file(path)
     end
   end
 
-  return fns, calls_of(lines, fns, requires), requires, symbols, {}, {}, count, {}
+  return fns, calls_of(lines, fns, requires, symbols), requires, symbols, {}, {}, count, {}
 end
 
 require("docmap.core.lang_registry").register(M.name, M)
