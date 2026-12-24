@@ -21,7 +21,8 @@ local root = vim.fs.dirname(vim.fs.dirname(this))
 -- maps-page a small layered tree with markers and uneven documentation (and its own .docmap.json), routes-page a
 -- Next.js tree with an `app` and a `pages` directory, lookup-page one function whose snippet holds every kind of the
 -- lookup layer, types-page classes that use and extend each other
--- (`classes`: LuaLS finds them in a real run, here they are given, in the shape core/luals.lua stores).
+-- (`classes`: LuaLS finds them in a real run, here they are given, in the shape core/luals.lua stores), patterns-page
+-- files with the design patterns lib.nvim's detector finds (its .docmap.json asks for the scan).
 -- `parsers` names the grammars a page needs to be what its sheets expect. routes-page without tsx and typescript is
 -- still rendered and still has its routes (they come from the paths), but no import of `next` is read, so its roots
 -- are not Next.js (seen on a machine whose editor had the parsers in a directory this run does not put on the
@@ -37,6 +38,7 @@ local PAGES = {
   },
   { name = "types-page", fixture = "types_page", source = "lua/shapes", classes = true },
   { name = "lookup-page", fixture = "lookup_page", source = "lua/look" },
+  { name = "patterns-page", fixture = "patterns_page", source = "lua/pat" },
 }
 
 ---Three layers of classes on one node: a field that uses a class, and classes that extend one.
