@@ -308,11 +308,17 @@ local function package_index(ir, receiver_only)
   return out
 end
 
----The package of a node of a `call_family` language: its module name without the last segment, `""` without one.
+---The package of a node of a `call_family` language: its module name without the file's stem, `""` without one.
+---The stem and not the last segment, since `Program.Part.cs` has a dot of its own.
 ---@param node Docmap.Node
 ---@return string
 local function package_of(node)
-  return node.module and node.module:match("^(.*)%.[^.]*$") or ""
+  local stem = (node.path or ""):match("([^/]+)%.[^./]+$")
+  local module = node.module
+  if not (module and stem) or module:sub(-#stem - 1) ~= "." .. stem then
+    return ""
+  end
+  return module:sub(1, -#stem - 2)
 end
 
 ---Every function of a `call_family` language under its family, package and declared name, for the targets

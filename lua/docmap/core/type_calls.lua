@@ -19,6 +19,7 @@ local M = {}
 ---@field name string? The type's name, `nil` for an anonymous class.
 ---@field members table<string, boolean> Methods declared directly in it.
 ---@field supertypes boolean Whether it extends or implements something whose members are not visible here.
+---@field partial boolean? Other files declare more of it (C# `partial`).
 
 ---@class Docmap.TypeCallsImports
 ---@field types table<string, string> Simple name to fully qualified name, from single imports and aliases.
@@ -147,6 +148,7 @@ end
 ---@return Docmap.CallExternal? external
 local function unqualified(lang, file, frames, top, name)
   local types_closed = false
+  local parts = {} ---@type Docmap.CallTarget[][]
   for i = #frames, 1, -1 do
     local frame = frames[i]
     local scope = frame.scope
@@ -159,6 +161,10 @@ local function unqualified(lang, file, frames, top, name)
       end
       if lang.values_callable and frame.names[name] then
         return nil
+      end
+      -- The other files of a partial type, before anything outside the type.
+      if not types_closed and scope.partial and scope.name then
+        parts[#parts + 1] = { { package = file.package, name = scope.name .. "." .. name } }
       end
       -- An inherited member wins over an outer type's, and it cannot be seen from here.
       types_closed = types_closed or scope.supertypes
@@ -179,7 +185,7 @@ local function unqualified(lang, file, frames, top, name)
     }, { module = owner, member = declared }
   end
 
-  local tiers = {}
+  local tiers = parts
   if top[name] then
     tiers[#tiers + 1] = { { name = name } }
   end
@@ -265,7 +271,12 @@ local function targets_of(lang, file, frames, types, top, parts, constructs)
         if not scope.name then
           return nil
         end
-        return { { { name = scope.name .. "." .. name } } }
+        local declared = scope.name .. "." .. name
+        local tiers = { { { name = declared } } }
+        if scope.partial then
+          tiers[2] = { { package = file.package, name = declared } }
+        end
+        return tiers
       end
     end
     return nil
