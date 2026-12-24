@@ -42,6 +42,14 @@
 --- a language that also has real keywords — the only backend here where both
 --- kinds of evidence are available and both are read.
 
+--- **Call scope** (`core/type_calls.lua` walks the file, the lookup is PHP's own). A function or class is found by
+--- its namespace: `use` and `use function` aliases, a qualified name relative to the current namespace, `\\A\\B`
+--- from the root, and for an unqualified *function* the global namespace after the current one, as PHP does it.
+--- `$this->m()`, `self::m()` and `static::m()` are a method the class itself declares, `C::m()` one of the class
+--- `C` names, `new C()` its `__construct`. Not resolved: a call on any other value (`$x->run()`), `parent::`,
+--- inherited and trait methods, `$callable()` and string callables. Names are compared with their case, which PHP
+--- does not do.
+
 local M = {}
 
 M.name = "php"
@@ -349,6 +357,312 @@ local function param_names(node, src)
   return out
 end
 
+M.emits_calls = true
+
+M.call_family = "php"
+
+---@type table<string, boolean>
+local CLASSES = {
+  class_declaration = true,
+  interface_declaration = true,
+  trait_declaration = true,
+  enum_declaration = true,
+  anonymous_class = true,
+}
+
+---@type table<string, boolean>
+local FUNCTIONS = {
+  method_declaration = true,
+  function_definition = true,
+  anonymous_function = true,
+  arrow_function = true,
+}
+
+---A qualified name as dotted segments, without a leading separator.
+---@param text string
+---@return string
+local function dotted(text)
+  return (text:gsub("%s+", ""):gsub("^\\", ""):gsub("\\", "."))
+end
+
+---@param a string
+---@param b string
+---@return string
+local function join(a, b)
+  if a == "" then
+    return b
+  end
+  return b == "" and a or (a .. "." .. b)
+end
+
+---@param fqn string
+---@return string namespace
+---@return string name
+local function split(fqn)
+  local namespace, name = fqn:match("^(.*)%.([^.]+)$")
+  if namespace then
+    return namespace, name
+  end
+  return "", fqn
+end
+
+---The namespace in force at a 1-based line.
+---@param root TSNode
+---@param src string
+---@return fun(line: integer): string
+local function namespaces(root, src)
+  local spans = {}
+  for child in root:iter_children() do
+    if child:type() == "namespace_definition" then
+      local name = child_of(child, "namespace_name")
+      spans[#spans + 1] = {
+        from = child:start() + 1,
+        -- `namespace A;` holds until the next one, `namespace A { }` until its brace.
+        to = child_of(child, "compound_statement") and (child:end_() + 1) or math.huge,
+        name = name and dotted(text_of(name, src)) or "",
+      }
+    end
+  end
+  return function(line)
+    local out = ""
+    for _, span in ipairs(spans) do
+      if line >= span.from and line <= span.to then
+        out = span.name
+      end
+    end
+    return out
+  end
+end
+
+---The `use` aliases of a file: class and namespace imports, and `use function` ones.
+---@param root TSNode
+---@param src string
+---@return table<string, string> types Alias to fully qualified name, dotted.
+---@return table<string, string> functions
+local function use_aliases(root, src)
+  local types, functions = {}, {}
+  local function visit(node)
+    for child in node:iter_children() do
+      local kind = child:type()
+      if kind == "namespace_use_declaration" then
+        local prefix = child_of(child, "namespace_name")
+        local group = child_of(child, "namespace_use_group")
+        local whole = text_of(child, src)
+        for clause in (group or child):iter_children() do
+          if clause:type() == "namespace_use_clause" then
+            local name = child_of(clause, "qualified_name") or child_of(clause, "name")
+            if name then
+              local fqn = dotted(text_of(name, src))
+              if group and prefix then
+                fqn = join(dotted(text_of(prefix, src)), fqn)
+              end
+              local written = text_of(clause, src)
+              local alias = written:match("%f[%w]as%s+([%w_]+)") or select(2, split(fqn))
+              if whole:match("^use%s+function%f[%W]") or written:match("^function%f[%W]") then
+                functions[alias] = fqn
+              elseif not (whole:match("^use%s+const%f[%W]") or written:match("^const%f[%W]")) then
+                types[alias] = fqn
+              end
+            end
+          end
+        end
+      elseif kind == "namespace_definition" or kind == "compound_statement" then
+        visit(child)
+      end
+    end
+  end
+  visit(root)
+  return types, functions
+end
+
+---What the calls of a file are looked up with.
+---@param root TSNode
+---@param src string
+---@param namespace_at fun(line: integer): string
+---@return Docmap.TypeCallsLang
+local function call_rules(root, src, namespace_at)
+  local types, functions = use_aliases(root, src)
+
+  ---A class or function name as written, fully qualified.
+  ---@param node TSNode `name`, `qualified_name` or `relative_name`
+  ---@param namespace string
+  ---@return string
+  local function resolve(node, namespace)
+    local written = text_of(node, src):gsub("%s+", "")
+    if written:sub(1, 1) == "\\" then
+      return dotted(written)
+    end
+    if node:type() == "relative_name" then
+      return join(namespace, dotted((written:gsub("^[^\\]*\\", ""))))
+    end
+    local path = dotted(written)
+    local head, rest = path:match("^([^.]+)%.?(.*)$")
+    if types[head] then
+      return join(types[head], rest)
+    end
+    return join(namespace, path)
+  end
+
+  ---The method `name` of the class around the call, if that class declares it.
+  ---@param env Docmap.TypeCallsEnv
+  ---@param name string
+  ---@return Docmap.CallTarget[][]?
+  local function own_method(env, name)
+    for i = #env.frames, 1, -1 do
+      local scope = env.frames[i].scope
+      if scope then
+        if scope.name and scope.members[name] then
+          return { { { name = scope.name .. "::" .. name } } }
+        end
+        return nil
+      end
+    end
+    return nil
+  end
+
+  ---`Class::method` of the class a written name refers to.
+  ---@param env Docmap.TypeCallsEnv
+  ---@param class TSNode
+  ---@param method string
+  ---@param namespace string
+  ---@return Docmap.CallTarget[][] targets
+  ---@return Docmap.CallExternal? external
+  local function of_class(env, class, method, namespace)
+    local fqn = resolve(class, namespace)
+    local package, short = split(fqn)
+    local declared = short .. "::" .. method
+    local tiers = { { { package = package, name = declared } } }
+    if package == namespace and env.types[short] then
+      table.insert(tiers, 1, { { name = declared } })
+    end
+    return tiers, types[text_of(class, src)] and { module = fqn, member = method } or nil
+  end
+
+  ---@type table<string, boolean>
+  local NAMES = { name = true, qualified_name = true, relative_name = true }
+
+  return {
+    values_callable = false,
+    top_level = true,
+
+    ctor_name = function()
+      return "__construct"
+    end,
+
+    is_function = function(node)
+      return FUNCTIONS[node:type()] == true
+    end,
+
+    declared = function()
+      return nil
+    end,
+
+    scope = function(node)
+      if not CLASSES[node:type()] then
+        return nil
+      end
+      local name = node:type() ~= "anonymous_class" and child_of(node, "name") or nil
+      local members = {}
+      local body = child_of(node, "declaration_list") or child_of(node, "enum_declaration_list")
+      if body then
+        for member in body:iter_children() do
+          if member:type() == "method_declaration" then
+            local member_name = child_of(member, "name")
+            if member_name then
+              members[text_of(member_name, src)] = true
+            end
+          end
+        end
+      end
+      return { name = name and text_of(name, src), members = members, supertypes = false }
+    end,
+
+    call = function(node)
+      local kind = node:type()
+      if kind == "function_call_expression" then
+        local fn = node:field("function")[1]
+        if fn and NAMES[fn:type()] then
+          return dotted(text_of(fn, src))
+        end
+      elseif kind == "member_call_expression" or kind == "nullsafe_member_call_expression" then
+        local object, name = node:field("object")[1], node:field("name")[1]
+        if object and name and text_of(object, src) == "$this" then
+          return "this." .. text_of(name, src)
+        end
+      elseif kind == "scoped_call_expression" then
+        local scope, name = node:field("scope")[1], node:field("name")[1]
+        if scope and name and (NAMES[scope:type()] or scope:type() == "relative_scope") then
+          return dotted(text_of(scope, src)) .. "." .. text_of(name, src)
+        end
+      elseif kind == "object_creation_expression" then
+        for child in node:iter_children() do
+          if NAMES[child:type()] then
+            return dotted(text_of(child, src)), true
+          end
+        end
+      end
+      return nil
+    end,
+
+    targets = function(parts, constructs, env, node)
+      local namespace = namespace_at(node:start() + 1)
+      local kind = node:type()
+      local last = parts[#parts]
+
+      if constructs then
+        for child in node:iter_children() do
+          if NAMES[child:type()] then
+            local written = text_of(child, src)
+            if written == "self" or written == "static" then
+              return own_method(env, "__construct")
+            end
+            if written == "parent" then
+              return nil
+            end
+            return of_class(env, child, "__construct", namespace)
+          end
+        end
+        return nil
+      end
+
+      if kind == "member_call_expression" or kind == "nullsafe_member_call_expression" then
+        return own_method(env, last)
+      end
+
+      if kind == "scoped_call_expression" then
+        local scope = node:field("scope")[1]
+        local written = text_of(scope, src)
+        if written == "self" or written == "static" then
+          return own_method(env, last)
+        end
+        if written == "parent" then
+          return nil
+        end
+        return of_class(env, scope, last, namespace)
+      end
+
+      local fn = node:field("function")[1]
+      if fn:type() ~= "name" then
+        local package, name = split(resolve(fn, namespace))
+        return { { { package = package, name = name } } }
+      end
+      local imported = functions[last]
+      if imported then
+        local package, name = split(imported)
+        return { { { package = package, name = name } } }, { module = package, member = name }
+      end
+      local tiers = { { { package = namespace, name = last } } }
+      if env.top[last] then
+        table.insert(tiers, 1, { { name = last } })
+      end
+      if namespace ~= "" then
+        tiers[#tiers + 1] = { { package = "", name = last } }
+      end
+      return tiers
+    end,
+  }
+end
+
 ---@param path string
 ---@return Docmap.Header
 function M.parse_header(path)
@@ -432,6 +746,7 @@ function M.scan_file(path)
 
   local blocks = doc_blocks(root, src)
   local fns, requires, symbols = {}, {}, {}
+  local namespace_at = namespaces(root, src)
 
   ---@param node TSNode
   ---@param owner string?
@@ -462,6 +777,7 @@ function M.scan_file(path)
       internal = is_internal(node, src, inherited) or doc.internal,
       owner = owner,
       owner_kind = owner and (owner_kind or "class") or nil,
+      package = namespace_at(node:start() + 1),
       see = {},
       overload = {},
       todo = {},
@@ -608,7 +924,14 @@ function M.scan_file(path)
   end
   walk(root)
 
-  return fns, {}, requires, symbols, {}, {}, lines, {}
+  local calls = require("docmap.core.type_calls").extract(
+    call_rules(root, src, namespace_at),
+    root,
+    src,
+    fns,
+    { package = "", enclosing = {}, imports = { types = {}, members = {}, wildcards = {} } }
+  )
+  return fns, calls, requires, symbols, {}, {}, lines, {}
 end
 
 require("docmap.core.lang_registry").register(M.name, M)

@@ -342,9 +342,10 @@ local function family_index(ir)
       family_of[id] = family
       by_family[family] = by_family[family] or {}
       local package = package_of(node)
-      local bucket = by_family[family][package] or {}
-      by_family[family][package] = bucket
       for _, fn in ipairs(node.functions) do
+        -- A backend that knows a function's namespace says so (PHP: the module of a file without one is its path).
+        local bucket = by_family[family][fn.package or package] or {}
+        by_family[family][fn.package or package] = bucket
         if not fn.file_private then
           local held = bucket[fn.name]
           if held == nil then
