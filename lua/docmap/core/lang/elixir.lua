@@ -32,12 +32,21 @@
 --- `use` invokes another module's `__using__` macro. All four are edges to
 --- the same module and all four are recorded as such — the distinction
 --- matters to a compiler and not to a dependency graph.
+---
+--- **Call scope.** A scope is a module (`defmodule`), of which one file may hold several. A call is `f(x)`,
+--- `Mod.f(x)` or `x |> f`. A bare name is the module's own function, else one an `import` in scope brings (`only:` and
+--- `except:` count). `Mod` is expanded through `alias` (plain, `as:`, `A.{B, C}`), a nested `defmodule` declared above
+--- and `__MODULE__`. A `defp` is reached from its own module only. `&f/1`, `f.()`, `apply/3`, calls into `:erlang`
+--- modules, `quote` blocks and macros from `use` are not followed.
 
 local M = {}
 
 M.name = "elixir"
 
 M.grammar = "elixir"
+
+M.emits_calls = true
+M.call_family = "elixir"
 
 ---@type string[]
 M.extensions = { "ex", "exs" }
@@ -343,6 +352,287 @@ function M.parse_header(path)
   return empty
 end
 
+---@type table<string, boolean>
+local DEFINITIONS = { def = true, defp = true, defmacro = true, defmacrop = true }
+
+---The names an `only:` or `except:` list of an `import` holds, or nil without one.
+---@param arguments TSNode
+---@param src string
+---@return table<string, boolean>? only
+---@return table<string, boolean>? except
+local function import_filter(arguments, src)
+  local text = text_of(arguments, src)
+  local function names(option)
+    local list = text:match(option .. ":%s*(%b[])")
+    if not list then
+      return nil
+    end
+    local out = {}
+    for name in list:gmatch("([%w_?!]+):") do
+      out[name] = true
+    end
+    return out
+  end
+  return names("only"), names("except")
+end
+
+---The name of the function a `def` head declares.
+---@param head TSNode
+---@param src string
+---@return string?
+local function declared_name(head, src)
+  if head:type() == "binary_operator" then
+    head = head:named_child(0)
+  end
+  if not head then
+    return nil
+  end
+  if head:type() == "identifier" then
+    return text_of(head, src)
+  end
+  local target = head:type() == "call" and head:field("target")[1]
+  return target and target:type() == "identifier" and text_of(target, src) or nil
+end
+
+---Every call site of one file.
+---@param root TSNode
+---@param src string
+---@param fns Docmap.FunctionInfo[]
+---@return Docmap.RawCall[]
+local function calls_of(root, src, fns)
+  local known = {}
+  for _, fn in ipairs(fns) do
+    known[fn.name] = true
+  end
+
+  local out = {}
+
+  ---An alias written short, expanded to the module it stands for.
+  ---@param written string
+  ---@param owner string
+  ---@param aliases table<string, string>
+  ---@return string
+  local function expand(written, owner, aliases)
+    written = written:gsub("%s+", "")
+    local rest = written:match("^__MODULE__(.*)$")
+    if rest then
+      return owner .. rest
+    end
+    local first, tail = written:match("^([^.]+)(.*)$")
+    return aliases[first] and (aliases[first] .. tail) or written
+  end
+
+  ---@param node TSNode
+  ---@param target Docmap.CallTarget[][]?
+  ---@param callee string
+  ---@param env table
+  ---@param external Docmap.CallExternal?
+  local function record(node, target, callee, env, external)
+    if target then
+      out[#out + 1] = {
+        callee = callee,
+        from_fn = env.from,
+        line = node:start() + 1,
+        targets = target,
+        external = external,
+      }
+    end
+  end
+
+  ---A call without a module: this module's function, else an imported one.
+  local function local_call(node, name, env)
+    local own = env.owner .. "." .. name
+    if known[own] then
+      return record(node, { { { name = own } } }, name, env)
+    end
+    local tier, external = {}, nil
+    for _, import in ipairs(env.imports) do
+      local listed = import.only and import.only[name]
+      if (not import.only or listed) and not (import.except and import.except[name]) then
+        tier[#tier + 1] = { package = import.module, name = import.module .. "." .. name }
+        if listed then
+          external = { module = import.module, member = name }
+        end
+      end
+    end
+    if tier[1] then
+      record(node, { tier }, name, env, external)
+    end
+  end
+
+  local function remote_call(node, written, name, env)
+    local module = expand(written, env.owner, env.aliases)
+    local declared = module .. "." .. name
+    local targets = { { { package = module, name = declared } } }
+    if known[declared] then
+      table.insert(targets, 1, { { name = declared } })
+    end
+    record(node, targets, declared, env, { module = module, member = name })
+  end
+
+  local function walk(node, env)
+    local kind = node:type()
+    if kind == "unary_operator" then
+      local operator = node:field("operator")[1]
+      local written = operator and text_of(operator, src)
+      -- `@spec`/`@type` read like calls, and `&Mod.fun/1` names a function without calling it.
+      if written == "@" or written == "&" then
+        return
+      end
+    elseif kind == "call" then
+      local target = node:field("target")[1]
+      if target and target:type() == "identifier" then
+        local name = text_of(target, src)
+        if name == "quote" or name == "defmodule" or DEFINITIONS[name] then
+          return
+        end
+        if name ~= "alias" and name ~= "import" and name ~= "require" and name ~= "use" then
+          local_call(node, name, env)
+        end
+      elseif target and target:type() == "dot" then
+        local left, right = target:field("left")[1], target:field("right")[1]
+        local of = left and left:type()
+        local module_like = of == "alias"
+          or (left and text_of(left, src) == "__MODULE__")
+          or (of == "dot" and text_of(left, src):match("^__MODULE__%."))
+        if module_like and right and right:type() == "identifier" then
+          remote_call(node, text_of(left, src), text_of(right, src), env)
+        end
+      end
+    elseif kind == "binary_operator" then
+      local operator = node:field("operator")[1]
+      local right = node:field("right")[1]
+      -- `x |> helper` without parentheses is a call too.
+      if operator and text_of(operator, src) == "|>" and right and right:type() == "identifier" then
+        local_call(right, text_of(right, src), env)
+      end
+    end
+    for child in node:iter_children() do
+      walk(child, env)
+    end
+  end
+
+  ---@param body TSNode The `do_block` of a module.
+  ---@param owner string
+  ---@param outer_aliases table<string, string>
+  ---@param outer_imports table[]
+  local function walk_module(body, owner, outer_aliases, outer_imports)
+    local aliases = setmetatable({}, { __index = outer_aliases })
+    local imports = vim.list_slice(outer_imports)
+
+    ---`alias`, `import` and a nested `defmodule` change what later names mean.
+    local function directive(stmt)
+      local name = call_name(stmt, src)
+      local arguments = child_of(stmt, "arguments")
+      if not arguments then
+        return
+      end
+      local first = arguments:named_child(0)
+      if not first then
+        return
+      end
+      if name == "alias" then
+        if first:type() == "alias" then
+          local full = expand(text_of(first, src), owner, aliases)
+          local as = text_of(arguments, src):match("as:%s*([%w_]+)")
+          local short = as or full:match("([^.]+)$")
+          if short then
+            aliases[short] = full
+          end
+        elseif first:type() == "dot" then
+          -- `alias A.B.{C, D}`
+          local left, right = first:field("left")[1], first:field("right")[1]
+          if left and right then
+            local prefix = expand(text_of(left, src), owner, aliases)
+            for part in right:iter_children() do
+              if part:type() == "alias" then
+                local written = text_of(part, src):gsub("%s+", "")
+                local short = written:match("([^.]+)$")
+                if short then
+                  aliases[short] = prefix .. "." .. written
+                end
+              end
+            end
+          end
+        end
+      elseif name == "import" and first:type() == "alias" then
+        local only, except = import_filter(arguments, src)
+        imports[#imports + 1] =
+          { module = expand(text_of(first, src), owner, aliases), only = only, except = except }
+      end
+    end
+
+    for stmt in body:iter_children() do
+      local name = stmt:named() and call_name(stmt, src) or nil
+      if name == "alias" or name == "import" then
+        directive(stmt)
+      elseif name == "defmodule" then
+        local arguments = child_of(stmt, "arguments")
+        local alias = arguments and child_of(arguments, "alias")
+        local inner = child_of(stmt, "do_block")
+        if alias and inner then
+          local written = text_of(alias, src):gsub("%s+", "")
+          aliases[written] = owner .. "." .. written
+          walk_module(inner, owner .. "." .. written, aliases, imports)
+        end
+      elseif name and DEFINITIONS[name] then
+        local arguments = child_of(stmt, "arguments")
+        local head = arguments and arguments:named_child(0)
+        local fname = head and declared_name(head, src)
+        if fname then
+          local env = {
+            owner = owner,
+            from = owner .. "." .. fname,
+            aliases = setmetatable({}, { __index = aliases }),
+            imports = vim.list_slice(imports),
+          }
+          -- An `alias` or `import` inside the function holds for that function.
+          local function inside(node)
+            local word = node:type() == "call" and call_name(node, src)
+            if word == "alias" or word == "import" then
+              local saved_aliases, saved_imports = aliases, imports
+              aliases, imports = env.aliases, env.imports
+              directive(node)
+              aliases, imports = saved_aliases, saved_imports
+            end
+            for child in node:iter_children() do
+              inside(child)
+            end
+          end
+          inside(stmt)
+          -- The guard of the head, never the head itself: it reads like a call of the function.
+          if head:type() == "binary_operator" and head:named_child(1) then
+            walk(head:named_child(1), env)
+          end
+          for part in stmt:iter_children() do
+            if part:type() == "do_block" then
+              walk(part, env)
+            end
+          end
+          -- `def f(x), do: g(x)`
+          for part in arguments:iter_children() do
+            if part:type() == "keywords" then
+              walk(part, env)
+            end
+          end
+        end
+      end
+    end
+  end
+
+  for child in root:iter_children() do
+    if call_name(child, src) == "defmodule" then
+      local arguments = child_of(child, "arguments")
+      local alias = arguments and child_of(arguments, "alias")
+      local body = child_of(child, "do_block")
+      if alias and body then
+        walk_module(body, (text_of(alias, src):gsub("%s+", "")), {}, {})
+      end
+    end
+  end
+  return out
+end
+
 ---@param path string
 ---@return Docmap.FunctionInfo[], Docmap.RawCall[], Docmap.RawRequire[], Docmap.SymbolInfo[], table[], Docmap.EndpointSpec[], integer, Docmap.BindingSpec[]
 function M.scan_file(path)
@@ -413,6 +703,9 @@ function M.scan_file(path)
               -- file — see `core/scopes.lua` on what a scope is not.
               owner = owner,
               owner_kind = "module",
+              -- One file may hold several modules: a remote call looks up the module, not the file.
+              package = owner,
+              file_private = name == "defp" or name == "defmacrop",
               see = {},
               overload = {},
               todo = {},
@@ -474,7 +767,7 @@ function M.scan_file(path)
     end
   end
 
-  return fns, {}, requires, symbols, {}, {}, lines, {}
+  return fns, calls_of(root, src, fns), requires, symbols, {}, {}, lines, {}
 end
 
 require("docmap.core.lang_registry").register(M.name, M)

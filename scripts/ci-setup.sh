@@ -23,9 +23,10 @@ ROOT="$(pwd)"
 #   c: Neovim ships that parser. A grammar named here that is missing under CI is red where a spec asks
 #   `H.no_parser` (TESTS/harness.lua), not "n/a".
 #   java, scala, c_sharp (v0.23.5), php, ruby: the *_calls_spec.lua and *_bindings_spec.lua of these languages.
+#   haskell, ocaml (+ocaml_interface), zig: lang_*_spec.lua and *_calls_spec.lua; the revisions nvim-treesitter pins.
 # Only grammars of the GitHub organisations tree-sitter and tree-sitter-grammars are built here. Not here: swift,
-# kotlin and dart (the grammars used elsewhere are not from those two, and swift's ships no generated parser.c), so
-# their specs print "n/a" themselves instead of asking `H.no_parser`.
+# kotlin, dart, elixir and erlang (the grammars used elsewhere are not from those two, and swift's ships no generated
+# parser.c), so their specs print "n/a" themselves instead of asking `H.no_parser`.
 GRAMMARS=(
   "javascript 58404d8cf191d69f2674a8fd507bd5776f46cb11"
   "typescript 75b3874edb2dc714fb1fd77a32013d0f8699989f"
@@ -38,12 +39,16 @@ GRAMMARS=(
   "c_sharp cac6d5fb595f5811a076336682d5d595ac1c9e85"
   "php 58d5643086ae60e93a3746cca648363ee97c8761"
   "ruby ad907a69da0c8a4f7a943a7fe012712208da6dee"
+  "haskell 98aedbd2d6947a168ba3ba3755d70b0cb6b78395"
+  "ocaml a1c562e73ab787dcc69fdc2e5510c53bbce5364f"
+  "zig 6479aa13f32f701c383083d8b28360ebd682fb7d"
 )
 
 # repo_of <name>: the GitHub repository of a grammar, tree-sitter's own unless named here.
 repo_of() {
   case "$1" in
     c_sharp) echo "tree-sitter/tree-sitter-c-sharp" ;;
+    zig) echo "tree-sitter-grammars/tree-sitter-zig" ;;
     *) echo "tree-sitter/tree-sitter-$1" ;;
   esac
 }
@@ -74,6 +79,9 @@ parsers() {
     elif [[ "$name" == "php" ]]; then
       # The repository holds two grammars; `php` is the one with embedded HTML.
       tree-sitter build --output "$out/php.so" "$src/php/php"
+    elif [[ "$name" == "ocaml" ]]; then
+      tree-sitter build --output "$out/ocaml.so" "$src/ocaml/grammars/ocaml"
+      tree-sitter build --output "$out/ocaml_interface.so" "$src/ocaml/grammars/interface"
     else
       tree-sitter build --output "$out/$name.so" "$src/$name"
     fi

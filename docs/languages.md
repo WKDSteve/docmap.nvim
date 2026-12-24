@@ -281,7 +281,7 @@ trusting a build, and it reports **three** states rather than two:
 | `nil` | This backend needs no parser. Full fidelity, not a degradation. |
 
 The same report also carries **`calls`** per backend — whether that backend
-produces call sites at all. Seventeen of the twenty-three do. It is there so a
+produces call sites at all. All twenty-three built-in ones do. It is there so a
 host can say *why* a Calls panel is empty: "this project has no calls" and
 "this build has no call extraction for this language" look identical on
 screen and are not the same fact. Unlike `grammar_loaded` it is a plain
@@ -321,11 +321,11 @@ DOCMAP_TS_DIR=C:/tools/docmap-grammars nvim --headless -u NONE -l scripts/parity
 | `js` | ✓ | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `ts` | ✓ | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `tsx` | ✓ | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `zig` | ✓ | — | ✓ | — | — | ✓ | ✓ | — | ✓ | ✓ | — |
+| `zig` | ✓ | — | ✓ | — | — | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `java` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `c` | ✓ | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `cpp` | ✓ | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
-| `asm` | ✓ | — | ✓ | — | — | ✓ | ✓ | — | ✓ | ✓ | — |
+| `asm` | ✓ | — | ✓ | — | — | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `python` | ✓ | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `csharp` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `go` | ✓ | — | ✓ | — | — | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -336,10 +336,10 @@ DOCMAP_TS_DIR=C:/tools/docmap-grammars nvim --headless -u NONE -l scripts/parity
 | `swift` | ✓ | — | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✓ | ✓ | — |
 | `dart` | ✓ | — | ✓ | — | — | ✓ | ✓ | — | ✓ | ✓ | — |
 | `scala` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
-| `haskell` | ✓ | ✓ | ✓ | — | — | ✓ | ✓ | — | ✓ | ✓ | — |
-| `elixir` | ✓ | ✓ | ✓ | — | — | ✓ | ✓ | — | ✓ | ✓ | — |
-| `erlang` | ✓ | ✓ | ✓ | — | — | ✓ | ✓ | — | ✓ | ✓ | — |
-| `ocaml` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✓ | ✓ | — |
+| `haskell` | ✓ | ✓ | ✓ | — | — | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| `elixir` | ✓ | ✓ | ✓ | — | — | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| `erlang` | ✓ | ✓ | ✓ | — | — | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| `ocaml` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 
 **Four columns are complete across all twenty-three**: file summary,
 declaration summary, visibility and require edges. Markers are complete too,
@@ -400,16 +400,14 @@ These are the failure the parity pass was looking for, and it found them.
 They are simply not built, they had no sentence anywhere before this pass, and
 saying so is the point:
 
-- **Call edges: seventeen backends of twenty-three**: `go` became the fifth on
+- **Call edges: all twenty-three backends**: `go` became the fifth on
   2026-08-20, `python` and `rust` the sixth and seventh on 2026-10-23, `c` and
   `cpp` the eighth and ninth on 2026-11-12, `java`, `kotlin`, `scala` and
   `csharp` the tenth to thirteenth on 2026-12-24, `swift`, `php`, `ruby` and
-  `dart` the fourteenth to seventeenth the same day. The
-  other six return `{}` from `scan_file`'s second slot,
-  so the Hierarchy tab's Calls and Module Calls views, `:DocMap why`, the
-  call-hierarchy LSP integration and `dead-function`'s call-edge tier are
-  still empty there. This remains the largest single gap in the tool; it was
-  invisible from any one language and took a table across all of them to see.
+  `dart` the fourteenth to seventeenth the same day, and `haskell`, `ocaml`,
+  `elixir`, `erlang`, `zig` and `asm` the last six on 2026-12-25. This was the
+  largest single gap in the tool; it was invisible from any one language and
+  took a table across all of them to see.
 
   **What Go cost that Lua and the ECMA family did not**, and why the fifth
   backend is the pattern for the other eighteen rather than a copy of the
@@ -506,6 +504,36 @@ saying so is the point:
     ends where its body does, and a named constructor keeps its own name.
 
   Swift, PHP and Dart are measured against their fixtures only.
+
+  **What Haskell, OCaml, Elixir, Erlang, Zig and assembly cost**: their scopes
+  have little in common, so each backend reads its own tree and lists the
+  places a callee can be; `calls.lua` is unchanged. In all six an edge is drawn
+  only where the text says which function is meant, and two candidates are no
+  edge.
+
+  - **Haskell**: the module, then what its unqualified imports show (import
+    lists, `hiding`, export lists), `Q.f` through the imports named `Q`. A call
+    is an application, a backticked operator or the left side of `$`; a
+    function passed as a value, instance methods and re-exports are not
+    followed.
+  - **OCaml**: the file with its `.mli` as the published surface, `open`ed
+    modules and `M.f`; the later binding wins. Applications, `|>` and `@@`.
+    Functions inside `module X = struct` are not in the map, so they have no
+    edges; a longer path such as `Lib.Mod.f` is not placed.
+  - **Elixir**: the module (a file may hold several), its `import`s and
+    `alias`es. A `defp` is reached from its own module only. Not: `&f/1`,
+    `f.()`, `apply/3`, `quote`, macros brought by `use`.
+  - **Erlang**: the module, `-import`, `mod:f()` to exported functions,
+    included headers. Not: a variable as module or function, `fun f/1`.
+  - **Zig**: the containers around the call, `self`/`@This()`, a type of the
+    file and `@import`ed `.zig` files. Not: methods on a value, nested types of
+    another file, `usingnamespace`.
+  - **Assembly**: `call`, `bl`, `jal`, `jsr` and their relatives with a label,
+    looked up in the file, its includes and the globals of the tree. Jumps are
+    no calls, and **calls a macro generates are not seen**.
+
+  These six are measured against their fixtures only, and the Elixir, Erlang,
+  OCaml and Haskell ones depend on grammars that not every setup has.
 
   **What Python cost**: its module is the file, so there is no package scope,
   but two other resolver facts. **A method is reachable only through a

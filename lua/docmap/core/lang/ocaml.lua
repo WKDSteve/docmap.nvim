@@ -33,6 +33,12 @@
 --- a declaration documents it too, which is how record fields and variant
 --- constructors are annotated. That form is not read here, because the IR
 --- has no field for a record's members.
+---
+--- **Call scope.** A scope is a compilation unit (the file's capitalised stem) with its `.mli` as the published
+--- surface. A call is an application, or the function side of `|>` and `@@`. A bare name is the latest binding before
+--- the call: this file's top-level function, or an `open`ed module (`open`, `let open`, `M.(...)`). `M.f` looks in `M`
+--- (through a `module X = M` alias). A name bound inside the definition is that local. Nothing inside
+--- `module X = struct ... end` is a function of the map, and a longer path (`Lib.Mod.f`) is not placed.
 
 local M = {}
 
@@ -42,6 +48,16 @@ M.name = "ocaml"
 ---separate parser for `.mli`, and this backend uses it when reading one —
 ---see `parse_for`.
 M.grammar = "ocaml"
+
+M.emits_calls = true
+M.call_family = "ocaml"
+
+---A compilation unit is the file's capitalised stem, which `parse_header` stores as the module.
+---@param node Docmap.Node
+---@return string
+function M.call_package(node)
+  return node.module or node.path
+end
 
 ---@type string[]
 M.extensions = { "ml", "mli" }
@@ -379,6 +395,206 @@ function M.parse_header(path)
   return { module = module, summary = doc.summary, body = doc.body, tags = {} }
 end
 
+---The names bound inside one top-level definition: parameters, inner `let`s and patterns.
+---@param definition TSNode
+---@param src string
+---@return table<string, boolean>
+local function bound_names(definition, src)
+  local out = {}
+  local function visit(node, depth)
+    local kind = node:type()
+    if kind == "value_pattern" then
+      out[text_of(node, src)] = true
+    elseif kind == "let_binding" and depth > 1 then
+      local name = child_of(node, "value_name")
+      if name then
+        out[text_of(name, src)] = true
+      end
+    end
+    for child in node:iter_children() do
+      visit(child, depth + 1)
+    end
+  end
+  visit(definition, 0)
+  return out
+end
+
+---The one module name a `module_path` holds, or nil for a longer path (`Lib.Foo`), which nothing here can place.
+---@param node TSNode?
+---@param src string
+---@return string?
+local function single_module(node, src)
+  if not node then
+    return nil
+  end
+  local text = text_of(node, src):gsub("%s+", "")
+  return not text:find(".", 1, true) and text or nil
+end
+
+---Every call site of one compilation unit.
+---@param root TSNode
+---@param src string
+---@return Docmap.RawCall[]
+local function calls_of(root, src)
+  -- What the file declares at its top: the functions, the `open`s and the module names. A function inside
+  -- `module X = struct ... end` is no function of the map, so it is neither a caller nor a target here.
+  local own, opens, aliases, submodules = {}, {}, {}, {}
+  local definitions = {}
+  for child in root:iter_children() do
+    local kind = child:type()
+    if kind == "open_module" or kind == "include_module" then
+      local module = single_module(child_of(child, "module_path"), src)
+      if module then
+        opens[#opens + 1] = { module = module, line = child:start() + 1 }
+      end
+    elseif kind == "value_definition" then
+      definitions[#definitions + 1] = child
+      local recursive = text_of(child, src):match("^let%s+rec%f[%W]") ~= nil
+      for binding in child:iter_children() do
+        local name = binding:type() == "let_binding" and child_of(binding, "value_name")
+        if name and child_of(binding, "parameter") then
+          -- From which line on the name can be used; a later `let` of the same name shadows the earlier one.
+          local held = own[text_of(name, src)] or {}
+          own[text_of(name, src)] = held
+          held[#held + 1] = recursive and child:start() + 1 or child:end_() + 2
+        end
+      end
+    elseif kind == "module_definition" then
+      for binding in child:iter_children() do
+        local name = binding:type() == "module_binding" and child_of(binding, "module_name")
+        if name then
+          local target = single_module(child_of(binding, "module_path"), src)
+          if target then
+            aliases[text_of(name, src)] = target
+          else
+            submodules[text_of(name, src)] = true
+          end
+        end
+      end
+    end
+  end
+
+  ---The line from which this file's own `name` is usable, for the order against the `open`s.
+  ---@param name string
+  ---@param line integer
+  ---@return integer?
+  local function own_line(name, line)
+    local best
+    for _, from in ipairs(own[name] or {}) do
+      if from <= line and (not best or from > best) then
+        best = from
+      end
+    end
+    return best
+  end
+
+  local out = {}
+
+  ---@param path_node TSNode A `value_path`.
+  ---@param from string
+  ---@param ctx { bound: table<string, boolean>, local_opens: string[] }
+  local function record(path_node, from, ctx)
+    local value = child_of(path_node, "value_name")
+    if not value then
+      return
+    end
+    local name = text_of(value, src)
+    local line = path_node:start() + 1
+    local qualifier = child_of(path_node, "module_path")
+    local targets, external, callee = nil, nil, name
+    if qualifier then
+      local module = single_module(qualifier, src)
+      if not module then
+        return
+      end
+      callee = module .. "." .. name
+      -- A module of this file: its functions are not in the map.
+      if not submodules[module] then
+        module = aliases[module] or module
+        targets = { { { package = module, name = name } } }
+        external = { module = module, member = name }
+      end
+    elseif not ctx.bound[name] then
+      -- The latest binding wins: this file's own function, or an `open` written after it.
+      local candidates = {}
+      for _, module in ipairs(ctx.local_opens) do
+        candidates[#candidates + 1] = { at = math.huge, target = { package = module, name = name } }
+      end
+      local mine = own_line(name, line)
+      if mine then
+        candidates[#candidates + 1] = { at = mine, target = { name = name } }
+      end
+      for _, open in ipairs(opens) do
+        if open.line <= line then
+          candidates[#candidates + 1] = {
+            at = open.line,
+            target = { package = aliases[open.module] or open.module, name = name },
+          }
+        end
+      end
+      table.sort(candidates, function(a, b)
+        return a.at > b.at
+      end)
+      targets = {}
+      for _, candidate in ipairs(candidates) do
+        targets[#targets + 1] = { candidate.target }
+      end
+      if not targets[1] then
+        targets = nil
+      end
+    end
+    if targets then
+      out[#out + 1] =
+        { callee = callee, from_fn = from, line = line, targets = targets, external = external }
+    end
+  end
+
+  local function walk(node, from, ctx)
+    local kind = node:type()
+    local opened
+    if kind == "application_expression" then
+      local head = node:field("function")[1]
+      if head and head:type() == "value_path" then
+        record(head, from, ctx)
+      end
+    elseif kind == "infix_expression" then
+      local operator = node:field("operator")[1]
+      local written = operator and text_of(operator, src)
+      local head = written == "|>" and node:field("right")[1]
+        or written == "@@" and node:field("left")[1]
+      if head and head:type() == "value_path" then
+        record(head, from, ctx)
+      end
+    elseif kind == "local_open_expression" then
+      opened = single_module(child_of(node, "module_path"), src)
+    elseif kind == "let_expression" then
+      local open = child_of(node, "open_module")
+      opened = open and single_module(child_of(open, "module_path"), src)
+    end
+    if opened then
+      table.insert(ctx.local_opens, 1, aliases[opened] or opened)
+    end
+    for child in node:iter_children() do
+      walk(child, from, ctx)
+    end
+    if opened then
+      table.remove(ctx.local_opens, 1)
+    end
+  end
+
+  for _, definition in ipairs(definitions) do
+    local bound = bound_names(definition, src)
+    for binding in definition:iter_children() do
+      local name = binding:type() == "let_binding" and child_of(binding, "value_name")
+      -- A `let` without parameters is a value of the map, not a caller.
+      if name and child_of(binding, "parameter") then
+        walk(binding, text_of(name, src), { bound = bound, local_opens = {} })
+      end
+    end
+  end
+  return out
+end
+
 ---@param path string
 ---@return Docmap.FunctionInfo[], Docmap.RawCall[], Docmap.RawRequire[], Docmap.SymbolInfo[], table[], Docmap.EndpointSpec[], integer, Docmap.BindingSpec[]
 function M.scan_file(path)
@@ -477,6 +693,7 @@ function M.scan_file(path)
               end
               if #params > 0 then
                 fns[#fns + 1] = {
+                  file_private = is_internal(name),
                   name = name,
                   signature = name .. "(" .. table.concat(params, ", ") .. ")",
                   line = child:start() + 1,
@@ -522,6 +739,8 @@ function M.scan_file(path)
             params = doc.params,
             returns = doc.returns,
             internal = false,
+            -- A declaration: a call lands on the definition in the `.ml`, which shares the module name.
+            file_private = true,
             see = {},
             overload = {},
             todo = {},
@@ -567,7 +786,7 @@ function M.scan_file(path)
   end
   walk(root)
 
-  return fns, {}, requires, symbols, {}, {}, lines, {}
+  return fns, calls_of(root, src), requires, symbols, {}, {}, lines, {}
 end
 
 require("docmap.core.lang_registry").register(M.name, M)

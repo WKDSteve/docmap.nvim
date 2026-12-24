@@ -26,6 +26,11 @@
 --- a package and `@import("helper.zig")` names a file, and only the second
 --- can resolve to a node in this tree — the first is external, which is
 --- exactly the distinction `deps.lua` already draws.
+---
+--- **Call scope.** A scope is a container; every file is one. A bare name is a function of a container around the
+--- call. `self.f()`, `Self.f()`, `@This().f()` and `T.f()` for a type of this file name a method; `other.f()` with
+--- `other = @import("other.zig")` names a function of that file. A method on a value, a nested type of another file
+--- and `usingnamespace` are not followed; an import that is no `.zig` file is a call out of the tree.
 
 local M = {}
 
@@ -36,6 +41,16 @@ M.name = "zig"
 ---for the reason `lang/lua.lua` gives: deriving it works here and is wrong
 ---there.
 M.grammar = "zig"
+
+M.emits_calls = true
+M.call_family = "zig"
+
+---Each file is its own struct; without this every node shares the empty package, and `std` would count as inside it.
+---@param node Docmap.Node
+---@return string
+function M.call_package(node)
+  return node.path
+end
 
 ---Zig documents a declaration with a `///` block and has no per-parameter
 ---form — no `@param`, by design rather than by omission, the same way it has
@@ -217,6 +232,171 @@ local function is_pub(node, src)
   return src:sub(sbyte + 1, sbyte + 4) == "pub "
 end
 
+---@type table<string, boolean>
+local CONTAINERS = {
+  source_file = true,
+  struct_declaration = true,
+  enum_declaration = true,
+  union_declaration = true,
+  opaque_declaration = true,
+}
+
+---Every call site of one file.
+---@param root TSNode
+---@param src string
+---@return Docmap.RawCall[]
+local function calls_of(root, src)
+  local function text(node)
+    local _, _, sbyte = node:start()
+    local _, _, ebyte = node:end_()
+    return src:sub(sbyte + 1, ebyte)
+  end
+
+  local function named(node, kind)
+    for child in node:iter_children() do
+      if child:type() == kind then
+        return child
+      end
+    end
+    return nil
+  end
+
+  local function container_of(node)
+    local current = node:parent()
+    while current and not CONTAINERS[current:type()] do
+      current = current:parent()
+    end
+    return current
+  end
+
+  -- What each container declares, what a `const` imports, and which names stand for a container of this file.
+  local members, imports, types, self_names = {}, {}, {}, { self = true, Self = true }
+  local function declare(node)
+    local kind = node:type()
+    if kind == "function_declaration" then
+      local name = named(node, "identifier")
+      local container = container_of(node)
+      if name and container then
+        local held = members[container:id()] or {}
+        members[container:id()] = held
+        held[text(name)] = true
+      end
+    elseif kind == "variable_declaration" then
+      local name = named(node, "identifier")
+      local value = node:named_child(node:named_child_count() - 1)
+      if name and value then
+        local written = text(value)
+        local target, rest = written:match('^@import%(%s*"([^"]+)"%s*%)(.*)$')
+        if target then
+          imports[text(name)] = { module = target, member = rest ~= "" and rest or nil }
+        elseif written:match("^@This%(%s*%)$") then
+          self_names[text(name)] = true
+        elseif CONTAINERS[value:type()] then
+          types[text(name)] = value:id()
+        end
+      end
+    end
+    for child in node:iter_children() do
+      declare(child)
+    end
+  end
+  declare(root)
+
+  local out = {}
+
+  ---@param node TSNode A `call_expression`.
+  ---@param from string
+  local function record(node, from)
+    local head = node:field("function")[1]
+    if not head then
+      return
+    end
+
+    ---The nearest container around the call that declares `name`, as Zig looks a bare name up.
+    local function visible(name)
+      local container = container_of(node)
+      while container do
+        if members[container:id()] and members[container:id()][name] then
+          return true
+        end
+        container = container_of(container)
+      end
+      return false
+    end
+
+    local callee, targets, external = text(head), nil, nil
+    if head:type() == "identifier" then
+      if visible(callee) then
+        targets = { { { name = callee } } }
+      end
+    elseif head:type() == "field_expression" then
+      local object, member = head:field("object")[1], head:field("member")[1]
+      if not object or not member then
+        return
+      end
+      local name = text(member)
+      local of = text(object)
+      if self_names[of] or of:match("^@This%(%s*%)$") then
+        if visible(name) then
+          targets = { { { name = name } } }
+        end
+      elseif object:type() == "identifier" and types[of] then
+        if members[types[of]] and members[types[of]][name] then
+          targets = { { { name = name } } }
+        end
+      else
+        -- `other.f()` or `std.debug.print()`: the root of the chain decides.
+        local root_name = of:match("^([%a_][%w_]*)")
+        local import = root_name and imports[root_name]
+        if not import then
+          return
+        end
+        if import.module:match("%.zig$") then
+          -- `const T = @import("t.zig").T;` is a nested type, whose methods have bare names here.
+          if object:type() == "identifier" and not import.member then
+            local file = import.module
+            if file:sub(1, 3) ~= "../" then
+              file = "./" .. file
+            end
+            targets = { { { file = file, name = name } } }
+          end
+        else
+          local chain = (import.member or "") .. of:sub(#root_name + 1)
+          targets = {}
+          external = {
+            module = import.module,
+            member = (chain ~= "" and (chain:sub(2) .. ".") or "") .. name,
+          }
+        end
+      end
+    end
+    if targets then
+      out[#out + 1] = {
+        callee = (callee:gsub("%s+", "")),
+        from_fn = from,
+        line = node:start() + 1,
+        targets = targets,
+        external = external,
+      }
+    end
+  end
+
+  local function walk(node, from)
+    local kind = node:type()
+    if kind == "function_declaration" then
+      local name = named(node, "identifier")
+      from = name and text(name) or from
+    elseif kind == "call_expression" and from then
+      record(node, from)
+    end
+    for child in node:iter_children() do
+      walk(child, from)
+    end
+  end
+  walk(root, nil)
+  return out
+end
+
 ---@param path string
 ---@return Docmap.FunctionInfo[], Docmap.RawCall[], Docmap.RawRequire[], Docmap.SymbolInfo[], table[], Docmap.EndpointSpec[], integer, Docmap.BindingSpec[]
 function M.scan_file(path)
@@ -323,7 +503,7 @@ function M.scan_file(path)
   end
   walk(root)
 
-  return fns, {}, requires, symbols, {}, {}, lines, {}
+  return fns, calls_of(root, src), requires, symbols, {}, {}, lines, {}
 end
 
 require("docmap.core.lang_registry").register(M.name, M)

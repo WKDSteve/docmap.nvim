@@ -3933,3 +3933,15 @@ extended then, with a case in `markup_corpus.js`.
 - **Fixed on the way** — members of a Swift `extension` are recorded; a Dart function ends where its body does and a
   named constructor keeps its name.
 - Calls on values and inherited members are dropped. Limits per language: [`languages.md`](languages.md).
+
+## Call edges for Haskell, OCaml, Elixir, Erlang, Zig and assembly
+
+- **All twenty-three backends now return call sites.** Each of the six reads its own tree and lists where a callee can
+  be (`RawCall.targets`); `core/calls.lua` is unchanged.
+- **Scopes** — Haskell and OCaml: module imports and `open`s, limited by export list and `.mli`; Elixir: several
+  modules per file, `alias`/`import`; Erlang: `mod:f()`, `-import`, headers; Zig: containers and `@import`ed files;
+  assembly: call instructions to labels, no grammar, nothing from macros.
+- **CI** — the Haskell, OCaml and Zig grammars are built; Elixir's and Erlang's come from other organisations, so
+  their specs print `n/a` there. The assembly spec needs none.
+- Calls on values and functions passed as values are dropped. Limits per language: [`languages.md`](languages.md).
+
