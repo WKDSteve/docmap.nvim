@@ -68,7 +68,7 @@ end
 ---@return Docmap.IR|nil
 local function ir_at(opts, rev)
   local spec = require("docmap.core.history").map_spec(rev, opts.out_dir)
-  local out = opts.git(opts, { "show", spec })
+  local out = opts.git(opts, { "show", spec, "--" })
   if not out or out == "" then
     return nil
   end
@@ -469,7 +469,8 @@ function M.commits(opts, param)
   if not opts.git then
     return { available = false, reason = "no git access configured" }
   end
-  local n = tonumber(param) or 50
+  -- Digits only: `tonumber` also reads `0x10`, `1.5` and, in LuaJIT, `nan`, which no bound catches.
+  local n = tonumber(tostring(param or ""):match("^%d+$")) or 50
   n = math.max(1, math.min(n, 500))
 
   -- Unit/record separators rather than a printable delimiter: a commit
@@ -511,6 +512,7 @@ function M.commit(opts, sha)
     "--date=short",
     "--format=%H\31%h\31%an\31%ad\31%s\31%b",
     sha,
+    "--",
   })
   if not meta then
     return { available = false, reason = meta_err or "no such commit" }
@@ -724,13 +726,25 @@ local function source_files(ir)
   return set
 end
 
+---Whether `path` is a plain relative path: not absolute, no `..` segment, no control character.
+---@param path string
+---@return boolean
+local function inside_project(path)
+  local p = path:gsub("\\", "/")
+  return p:sub(1, 1) ~= "/"
+    and not p:match("^%a:")
+    and not p:find("%c")
+    and not ("/" .. p .. "/"):find("/../", 1, true)
+end
+
 ---`/api/blame/<line>?select=<path>` — the commit that last touched one line of a source file of the map: the
 ---answer behind a click on a line of a snippet.
 ---
 ---Nothing but a known source path and a number reaches git. The line is a whole number (the route name is matched
 ---against `^%d+$`, and the value is below `M.BLAME_MAX_LINE`); the path must be one of the files the map itself
 ---lists (`source_files`), so a request cannot ask about `.git/config`, a file outside the project or a path with
----`..` in it: none of them is in the map. The path goes after `--`, the range is built from the number.
+---`..` in it: none of them is in the map, and one a map lists all the same is refused. The path goes after `--` and
+---is taken literally (`--literal-pathspecs`), the range is built from the number.
 ---
 ---It blames the file as it is in the work tree, which is the file the line number was read from; the map may be
 ---older than the file, and the answer says what the line is now. A line that is not committed yet is no commit:
@@ -753,8 +767,13 @@ function M.blame(opts, line, path)
   if not source_files(ir)[path] then
     return { available = false, reason = "not a source file of this map" }
   end
+  -- The map is a file of the repository, so what it lists is checked as well.
+  if not inside_project(path) then
+    return { available = false, reason = "not a path inside this project" }
+  end
   local range = ("-L%d,%d"):format(line, line)
-  local out, gerr = opts.git(opts, { "blame", "--porcelain", range, "--", path })
+  local out, gerr =
+    opts.git(opts, { "--literal-pathspecs", "blame", "--porcelain", range, "--", path })
   if not out then
     return { available = false, reason = gerr or "git blame failed" }
   end

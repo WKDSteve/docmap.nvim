@@ -295,6 +295,11 @@ without `lib.nvim.git.safe`, git fetches a missing object of a partial clone the
 way that repository configures it. Calls lib.nvim makes itself (the list of refs
 for completion, the remote URL) are not docmap's and are not covered here.
 
+The routes of `:DocMap serve` pass on no free revision or option: a commit is 7
+to 40 hex digits, a count and a line are digits only, and the path `blame` asks
+about is a source file of the map, inside the project, given to git behind `--`
+and taken literally.
+
 `lua-language-server` runs under `:DocMap full`, and also whenever `opts.luals`
 is on in your own config (a repository's `.docmap.json` cannot set it), with a timeout
 (`opts.luals_timeout_ms`, default 60s), and its failure is downgraded to an

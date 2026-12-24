@@ -170,10 +170,14 @@ return function(H)
     -- the request git sees is the fixed shape
     ask("blame/3", "lua/proj/alpha/init.lua")
     ok(
-      vim.deep_equal(
-        calls[#calls],
-        { "blame", "--porcelain", "-L3,3", "--", "lua/proj/alpha/init.lua" }
-      ),
+      vim.deep_equal(calls[#calls], {
+        "--literal-pathspecs",
+        "blame",
+        "--porcelain",
+        "-L3,3",
+        "--",
+        "lua/proj/alpha/init.lua",
+      }),
       "git: the one command"
     )
   end)
