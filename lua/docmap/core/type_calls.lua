@@ -33,6 +33,7 @@ local M = {}
 ---@field scope fun(node: TSNode, src: string): Docmap.TypeCallsScope? A type declaration.
 ---@field is_function fun(node: TSNode): boolean A node with local names of its own.
 ---@field declared fun(node: TSNode, src: string): string[]? Names of variables and parameters this node declares.
+---@field suffixed boolean? A method name may end in `?` or `!` (Ruby).
 ---@field values_callable boolean A variable can be called like a function (`block()`).
 ---@field top_level boolean The language calls a top-level function by its bare name.
 ---@field ctor_name fun(type_name: string): string The declared name of a type's constructor.
@@ -71,8 +72,9 @@ end
 
 ---The callee as its dotted segments, or nil when it is not a plain chain of names.
 ---@param text string
+---@param suffixed boolean?
 ---@return string[]?
-local function segments(text)
+local function segments(text, suffixed)
   -- A receiver with a call, a block or a string in it is no chain of names; said here, before a long fluent chain is
   -- rewritten once per link.
   if #text > 300 or text:find("[%(%{\"']") then
@@ -80,7 +82,11 @@ local function segments(text)
   end
   text =
     text:gsub("%s+", ""):gsub("%b<>", ""):gsub("^global::", ""):gsub("%?%.", "."):gsub("!!", "")
-  if not text:match("^[%a_][%w_%.]*$") or text:find("..", 1, true) or text:sub(-1) == "." then
+  if
+    not text:match(suffixed and "^[%a_][%w_%.?!]*$" or "^[%a_][%w_%.]*$")
+    or text:find("..", 1, true)
+    or text:sub(-1) == "."
+  then
     return nil
   end
   local out = {}
@@ -365,7 +371,7 @@ function M.extract(lang, root, src, fns, file)
   ---@param callee string
   ---@param constructs boolean
   local function record(node, callee, constructs)
-    local parts = segments(callee)
+    local parts = segments(callee, lang.suffixed)
     if not parts then
       return
     end
