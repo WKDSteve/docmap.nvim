@@ -42,7 +42,7 @@ a boundary like that from quietly rotting.
 | Check | [`check.lua`](check.lua) → `Docmap.Finding[]` |
 | Analysis over an IR | [`diff.lua`](diff.lua), [`history.lua`](history.lua), [`churn.lua`](churn.lua) |
 | Render | [`render/`](render/) — html, markdown, mermaid, dot, badge |
-| Support | [`json.lua`](json.lua) (deterministic), [`find.lua`](find.lua), [`cli.lua`](cli.lua) |
+| Support | [`json.lua`](json.lua) (deterministic), [`find.lua`](find.lua), [`cli.lua`](cli.lua), [`git_read.lua`](git_read.lua) (the command of every git call) |
 | Types | [`@types/`](@types/init.lua) — the analysis result shapes; the IR itself is [one level up](../@types/init.lua) |
 
 ## Pure by default

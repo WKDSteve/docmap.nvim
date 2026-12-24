@@ -12,6 +12,7 @@
 
 local i18n = require("docmap.core.i18n")
 local git_async = require("docmap.bindings.usrcmds.git_async")
+local git_read = require("docmap.core.git_read")
 
 local M = {}
 
@@ -87,7 +88,7 @@ function M.run(ctx, arg)
 
   local token = git_async.take("diff")
   local spec = require("docmap.core.history").map_spec(ref, ctx.cfg.out_dir)
-  git_async.run({ "git", "show", spec }, ctx.cfg.root, function(proc)
+  git_async.run(git_read.cmd({ "show", spec }, ctx.cfg.root), ctx.cfg.root, function(proc)
     if not git_async.current("diff", token) then
       return
     end

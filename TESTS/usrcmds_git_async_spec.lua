@@ -32,6 +32,12 @@ return function(H)
       }
     end
 
+    ---The verb and the last argument of start `i`; what `core/git_read.lua` puts around them is its own spec's.
+    local function asked(i)
+      local args = vim.list_slice(starts[i].argv, 2)
+      return args[require("docmap.core.git_read").verb_index(args)] .. " " .. args[#args]
+    end
+
     ---End start `i` with `code`/`stdout`/`stderr`, the way vim.system's callback is called (off the main loop).
     local function finish(i, code, stdout, stderr)
       starts[i].on_exit({ code = code, stdout = stdout or "", stderr = stderr or "" })
@@ -75,11 +81,7 @@ return function(H)
         local ctx, calls = fake_ctx()
         diff_cmd.run(ctx, "v1")
         eq(#starts, 1, "diff: one git start")
-        eq(
-          table.concat(starts[1].argv, " "),
-          "git show v1:./docs/map/module_map.json",
-          "diff: the map at the ref"
-        )
+        eq(asked(1), "show v1:./docs/map/module_map.json", "diff: the map at the ref")
         eq(starts[1].cwd, "/fixture/root", "diff: in the root of the command")
         ok(not git_async.idle(), "diff: the request is in flight after the command returned")
         eq(#calls.info + #calls.warn, 0, "diff: nothing is said before git answers")
@@ -117,11 +119,7 @@ return function(H)
         impact_cmd.run(ctx, "HEAD")
         eq(#starts, 2, "impact: diff and show start together, before either answers")
         ok(vim.tbl_contains(starts[1].argv, "diff"), "impact: the changed lines")
-        eq(
-          table.concat(starts[2].argv, " "),
-          "git show HEAD:./docs/map/module_map.json",
-          "impact: the committed map"
-        )
+        eq(asked(2), "show HEAD:./docs/map/module_map.json", "impact: the committed map")
         eq(#calls.info + #calls.warn, 0, "impact: nothing is said before git answers")
 
         finish(1, 0, "")

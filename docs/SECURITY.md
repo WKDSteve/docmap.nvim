@@ -284,6 +284,17 @@ started, there and in `--breaking=<ref>` (`history.is_revision`). (The server ro
 arrives over a socket rather than being typed by the person running the
 editor.)
 
+Reading a repository with git starts no program its configuration names. Every
+git call takes its command from `core/git_read.lua`, which turns off hooks,
+`core.fsmonitor`, `log.showSignature`, external diffs, textconvs and the `ext::`
+transport: with a lib.nvim that has `lib.nvim.git.safe` where the repository
+itself names a program (your own configuration stays in force), with an older one
+and in the standalone build always. Two cases stay open. A clean or process
+filter (`filter.<name>`) still runs when git compares a changed file. And
+without `lib.nvim.git.safe`, git fetches a missing object of a partial clone the
+way that repository configures it. Calls lib.nvim makes itself (the list of refs
+for completion, the remote URL) are not docmap's and are not covered here.
+
 `lua-language-server` runs under `:DocMap full`, and also whenever `opts.luals`
 is on in your own config (a repository's `.docmap.json` cannot set it), with a timeout
 (`opts.luals_timeout_ms`, default 60s), and its failure is downgraded to an

@@ -212,7 +212,12 @@ return function(H)
           got = { code = c, body = b }
         end)
         eq(#started, 1, "serve: /api/commits starts one git")
-        eq(started[1].cmd[2], "log", "serve: ...git log")
+        local asked_git = vim.list_slice(started[1].cmd, 2)
+        eq(
+          asked_git[require("docmap.core.git_read").verb_index(asked_git)],
+          "log",
+          "serve: ...git log"
+        )
         ok(type(started[1].on_exit) == "function", "serve: ...with a callback, not a wait")
         eq(got, nil, "serve: ...and has not answered while git runs")
         finish(1, { code = 0, stdout = "aaaaaaa1\31aaaaaaa\31me\0312026-11-22\31second\30" })
