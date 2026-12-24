@@ -449,6 +449,7 @@
     "editor.qf.untested": "docmap untested: {namespace}",
     "editor.qf.why": "docmap why: {from} → {to}",
     "editor.qf.why-call": "calls:{mark}  {from} → {to}",
+    "editor.report-hidden": "The result is ready, but its window is closed or shows something else: :buffer {buffer}",
     "editor.serve.not-running": "No map server was running.",
     "editor.serve.start-failed": "Could not start the map server: {error}",
     "editor.serve.state.already-running": "Map server already running at {url} for {repo}  (:{command} serve stop to close)",

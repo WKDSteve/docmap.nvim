@@ -20,8 +20,9 @@ local M = {}
 ---@param ctx Docmap.Bindings.Ctx
 ---@param ref string
 ---@param rel string
+---@param asked { win: integer, buf: integer } Where the command was typed.
 ---@param proc Docmap.GitAsync.Result
-local function answer(ctx, ref, rel, proc)
+local function answer(ctx, ref, rel, asked, proc)
   if proc.code ~= 0 then
     ctx.notify.warn(
       i18n.t(
@@ -52,8 +53,18 @@ local function answer(ctx, ref, rel, proc)
     diff_mod.render_surface(diff_mod.surface(before, ctx.handle.ir()), before, ctx.handle.ir())
   )
 
-  vim.cmd("enew")
-  local buf = vim.api.nvim_get_current_buf()
+  -- The user may have gone on while git ran: the report goes to the window that was asked in, without taking the
+  -- focus there, and stays hidden when that one is closed or shows another buffer.
+  local buf
+  if vim.api.nvim_win_is_valid(asked.win) and vim.api.nvim_win_get_buf(asked.win) == asked.buf then
+    vim.api.nvim_win_call(asked.win, function()
+      vim.cmd("enew")
+      buf = vim.api.nvim_get_current_buf()
+    end)
+  else
+    buf = vim.api.nvim_create_buf(true, false)
+    ctx.notify.info(i18n.t("editor.report-hidden", { buffer = ("%d"):format(buf) }))
+  end
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   vim.bo[buf].filetype = "markdown"
   vim.bo[buf].buftype = "nofile"
@@ -86,6 +97,7 @@ function M.run(ctx, arg)
   end
   local rel = (ctx.cfg.out_dir or "docs/map") .. "/module_map.json"
 
+  local asked = { win = vim.api.nvim_get_current_win(), buf = vim.api.nvim_get_current_buf() }
   local token = git_async.take("diff")
   local spec = require("docmap.core.history").map_spec(ref, ctx.cfg.out_dir)
   git_async.run(git_read.cmd({ "show", spec }, ctx.cfg.root), ctx.cfg.root, function(proc)
@@ -93,7 +105,7 @@ function M.run(ctx, arg)
       return
     end
     git_async.release("diff", token)
-    answer(ctx, ref, rel, proc)
+    answer(ctx, ref, rel, asked, proc)
   end)
 end
 
