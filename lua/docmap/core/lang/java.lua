@@ -30,6 +30,15 @@
 --- `import a.b.C;` is the require edge. A static import (`import static
 --- a.b.C.m;`) names a member rather than a type, and is recorded by its
 --- owning type — the edge is between files, and a member is not one.
+---
+--- **Call scope** (`core/type_calls.lua` does the lookup). An unqualified
+--- `run()` is a method of the class it is written in, then of an outer class,
+--- then a static import; it is never a method of another file of the package.
+--- `Type.run()` and `new Type()` name the type in this file, else the imported
+--- one, else one of this package (the `package` declaration, not the
+--- directory), else one of a wildcard import. A call on a variable, a field or
+--- a result, a `super` call and anything inherited are not resolved, and a
+--- method reference (`Type::run`) is not a call.
 
 local M = {}
 
@@ -336,6 +345,159 @@ local function is_public(node, src)
   return false
 end
 
+M.emits_calls = true
+
+---Java, Kotlin and Scala share packages and can call each other.
+M.call_family = "jvm"
+
+---@type table<string, boolean>
+local TYPES = {
+  class_declaration = true,
+  interface_declaration = true,
+  enum_declaration = true,
+  record_declaration = true,
+}
+
+---@type table<string, boolean>
+local FUNCTIONS = {
+  method_declaration = true,
+  constructor_declaration = true,
+  compact_constructor_declaration = true,
+  lambda_expression = true,
+}
+
+---@type Docmap.TypeCallsLang
+local CALLS = {
+  values_callable = false,
+
+  ctor_name = function(type_name)
+    return type_name
+  end,
+
+  call = function(node, src)
+    local kind = node:type()
+    if kind == "method_invocation" then
+      local name = node:field("name")[1]
+      local object = node:field("object")[1]
+      if not name then
+        return nil
+      end
+      return (object and (text_of(object, src) .. ".") or "") .. text_of(name, src)
+    end
+    if kind == "object_creation_expression" then
+      local type_node = node:field("type")[1]
+      return type_node and text_of(type_node, src), true
+    end
+    return nil
+  end,
+
+  is_function = function(node)
+    return FUNCTIONS[node:type()] == true
+  end,
+
+  scope = function(node, src)
+    local kind = node:type()
+    local anonymous = false
+    local body, name
+    if TYPES[kind] then
+      local name_node = child_of(node, "identifier")
+      name = name_node and text_of(name_node, src)
+      body = node:field("body")[1]
+      if body and body:type() == "enum_body" then
+        body = child_of(body, "enum_body_declarations")
+      end
+    elseif kind == "class_body" then
+      local parent = node:parent()
+      if not parent or parent:type() ~= "object_creation_expression" then
+        return nil
+      end
+      anonymous, body = true, node
+    else
+      return nil
+    end
+
+    local members = {}
+    if body then
+      for member in body:iter_children() do
+        if member:type() == "method_declaration" then
+          local member_name = child_of(member, "identifier")
+          if member_name then
+            members[text_of(member_name, src)] = true
+          end
+        end
+      end
+    end
+    return {
+      name = name,
+      members = members,
+      supertypes = anonymous or child_of(node, "superclass") ~= nil or child_of(
+        node,
+        "super_interfaces"
+      ) ~= nil or child_of(node, "extends_interfaces") ~= nil,
+    }
+  end,
+
+  declared = function(node, src)
+    local kind = node:type()
+    if
+      kind == "formal_parameter"
+      or kind == "variable_declarator"
+      or kind == "enhanced_for_statement"
+      or kind == "resource"
+      or kind == "catch_formal_parameter"
+    then
+      local name = node:field("name")[1]
+      return name and { text_of(name, src) }
+    end
+    if kind == "inferred_parameters" or kind == "lambda_expression" then
+      local holder = kind == "lambda_expression" and node:field("parameters")[1] or node
+      if not holder then
+        return nil
+      end
+      if holder:type() == "identifier" then
+        return { text_of(holder, src) }
+      end
+      local names = {}
+      for child in holder:iter_children() do
+        if child:type() == "identifier" then
+          names[#names + 1] = text_of(child, src)
+        end
+      end
+      return names
+    end
+    return nil
+  end,
+}
+
+---What the calls of a file are looked up against: its package and its imports.
+---@param root TSNode
+---@param src string
+---@return Docmap.TypeCallsFile
+local function call_context(root, src)
+  local package = ""
+  local imports = { types = {}, members = {}, wildcards = {} }
+  for child in root:iter_children() do
+    local kind = child:type()
+    if kind == "package_declaration" then
+      package = text_of(child, src):match("^package%s+([%w_.]+)") or ""
+    elseif kind == "import_declaration" then
+      local raw = text_of(child, src)
+      local static = raw:match("^import%s+static%s") ~= nil
+      local path = raw:match("^import%s+static%s+([%w_.]+)") or raw:match("^import%s+([%w_.]+)")
+      if path then
+        path = path:gsub("%.$", "")
+        local name = path:match("([%w_]+)$")
+        if raw:match("%.%s*%*%s*;") then
+          imports.wildcards[#imports.wildcards + 1] = path
+        elseif name then
+          imports[static and "members" or "types"][name] = path
+        end
+      end
+    end
+  end
+  return { package = package, enclosing = {}, imports = imports }
+end
+
 ---@param path string
 ---@return Docmap.Header
 function M.parse_header(path)
@@ -553,7 +715,9 @@ function M.scan_file(path)
   end
   walk(root)
 
-  return fns, {}, requires, symbols, {}, {}, lines, {}
+  local calls =
+    require("docmap.core.type_calls").extract(CALLS, root, src, fns, call_context(root, src))
+  return fns, calls, requires, symbols, {}, {}, lines, {}
 end
 
 require("docmap.core.lang_registry").register(M.name, M)
