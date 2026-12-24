@@ -326,9 +326,10 @@ end
 ---@param ir Docmap.IR
 ---@return table<string, string> family_of Node id to family.
 ---@return table<string, table<string, table<string, { node: string, fn: string }|false>>> by_family
+---@return table<string, table<string, boolean>> methods By family, the bare names some type declares.
 local function family_index(ir)
   local registry = require("docmap.core.lang_registry")
-  local family_of, by_family = {}, {}
+  local family_of, by_family, methods = {}, {}, {}
   for _, id in ipairs(ir.order) do
     local node = ir.nodes[id]
     local backend = node.language and registry.get(node.language)
@@ -336,10 +337,14 @@ local function family_index(ir)
     if family then
       family_of[id] = family
       by_family[family] = by_family[family] or {}
+      methods[family] = methods[family] or {}
       local package = package_of(node)
       local bucket = by_family[family][package] or {}
       by_family[family][package] = bucket
       for _, fn in ipairs(node.functions) do
+        if fn.owner then
+          methods[family][fn.name:match("[^.]+$")] = true
+        end
         if not fn.file_private then
           local held = bucket[fn.name]
           if held == nil then
@@ -351,7 +356,7 @@ local function family_index(ir)
       end
     end
   end
-  return family_of, by_family
+  return family_of, by_family, methods
 end
 
 ---The first tier of `targets` that finds anything decides: one function is the edge, two are none.
@@ -359,15 +364,19 @@ end
 ---@param id string The calling node.
 ---@param own table<string, string> Its functions by name.
 ---@param packages table<string, table<string, { node: string, fn: string }|false>> Those of its family.
+---@param methods table<string, boolean> The method names of its family.
 ---@return string? to_id
 ---@return string? to_fn
 ---@return boolean found Whether any tier named something, ambiguous or not.
-local function resolve_targets(targets, id, own, packages)
+local function resolve_targets(targets, id, own, packages, methods)
   for _, tier in ipairs(targets) do
     local to_id, to_fn, found, ambiguous = nil, nil, false, false
     for _, target in ipairs(tier) do
       local node, fn
-      if not target.package then
+      if target.inherited and methods[target.inherited] then
+        -- A base class may declare that name, and its method would be the one meant.
+        node = nil
+      elseif not target.package then
         if own[target.name] == target.name then
           node, fn = id, target.name
         end
@@ -650,7 +659,7 @@ function M.build(ir, opts)
     return out
   end
 
-  local family_of, families = family_index(ir)
+  local family_of, families, methods = family_index(ir)
 
   local edges = {}
   local seen = {}
@@ -734,7 +743,13 @@ function M.build(ir, opts)
           -- Java, Kotlin, Scala, C#: the backend resolved the lexical scope and lists where the callee can be.
           local reachable = families[family_of[id]] or {}
           local found
-          to_id, to_fn, found = resolve_targets(call.targets, id, index[id].by_name, reachable)
+          to_id, to_fn, found = resolve_targets(
+            call.targets,
+            id,
+            index[id].by_name,
+            reachable,
+            methods[family_of[id]] or {}
+          )
           confidence = "exact"
           local external = call.external
           if not found and external and not by_module[external.module] then

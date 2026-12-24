@@ -528,6 +528,7 @@
 ---@class Docmap.CallTarget
 ---@field package string? Package or namespace to look in; `nil` for the calling file itself.
 ---@field name string The function's declared name there.
+---@field inherited string? The written name, where an inherited member could be meant instead of this target.
 
 ---@class Docmap.CallExternal
 ---@field module string

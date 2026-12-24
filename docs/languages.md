@@ -455,7 +455,12 @@ saying so is the point:
   share one), and Java, Kotlin and Scala share theirs
   (`LangBackend.call_family`). Nothing is typed, so a call on a variable, a
   field or a result is dropped, as are `super`/`base` and anything inherited,
-  and `calls_heuristic` guesses nothing for these four. Two limits can draw a
+  and `calls_heuristic` guesses nothing for these four. A bare call in a type
+  with a supertype (or in a Kotlin extension function) draws no edge to
+  anything outside the type when some type of the tree declares a method of
+  that name, since the inherited one would win; a base class from a library is
+  not known, so such a call can still reach a top-level function it does not
+  mean. Two limits can draw a
   wrong edge rather than none: a receiver the file does not declare (a field
   inherited from another file) is read as a type name, and a Kotlin lambda
   with a receiver (`apply { reset() }`) reads its bare calls in the
