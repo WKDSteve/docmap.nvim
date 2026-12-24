@@ -192,7 +192,10 @@ return function(H)
   end
 
   -- The handler's @return reaches the spec --------------------------------
-  do
+  local ok_js, has_js = pcall(vim.treesitter.language.add, "javascript")
+  if not (ok_js and has_js) then
+    H.no_parser("javascript", "endpoint shape")
+  else
     local js = require("docmap.core.lang.js")
     local file = H.tmpfile(".js")
     local f = assert(io.open(file, "w"))
