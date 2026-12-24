@@ -284,8 +284,11 @@ end
 -- Beside what is said above: `pageExtensions` and `basePath` from
 -- `next.config.*`, `kit.files.routes` and `kit.paths.base` from the config of
 -- SvelteKit, `middleware`, and whether an `app` and a `pages` root claim the
--- same URL. A segment called like a directory the scan leaves out (`vendor`,
--- `target`, `build`, `dist`, `out`) is missing with all below it.
+-- same URL. A segment called like a directory the scan leaves out: `vendor`,
+-- `target`, `build`, `dist` and `out` are read below a route directory
+-- (`below_routes`), but do not make a directory one, so `app/build/page.tsx`
+-- is missing where it is the only route; `node_modules`, `venv` and the like
+-- are always missing.
 --
 -- Checked against two real trees (an App Router project of Next 14 with eight
 -- routes, a Pages Router project of Next 13 with five): the routes found are
@@ -293,7 +296,8 @@ end
 -- The segment kinds were counted against the file names of public projects
 -- (empty files of the same names): the 770 test apps of Next.js itself with
 -- 229 slots and 59 intercepting segments, and one or two projects each for
--- SvelteKit, Nuxt and Remix. The one difference was the left-out names above.
+-- SvelteKit, Nuxt and Remix. The one difference was segments called `target` and
+-- `vendor`, which the scan left out then.
 
 local names = require("docmap.core.route_names")
 
@@ -795,6 +799,43 @@ function M.file_routes(ir)
   end
 
   return { roots = out, routes = total }
+end
+
+---Whether a path is below the route directory of a file-based router, asked while the scan is still at work: the
+---requires of the nodes are not resolved yet, their module names as written do for `file_routes`. Where the routes are
+---written in an `app/routes.ts` it is `app/routes` all the same, not the whole `app`.
+---@param nodes table<string, Docmap.Node>
+---@param order string[]
+---@param evidence Docmap.RouteEvidence
+---@return fun(path: string): boolean
+function M.below_routes(nodes, order, evidence)
+  local view = {}
+  for id, node in pairs(nodes) do
+    local requires = {}
+    for _, req in ipairs(node.requires_raw or {}) do
+      requires[#requires + 1] = req.module
+    end
+    view[id] =
+      { path = node.path, kind = node.kind, source = node.source, requires_external = requires }
+  end
+  ---@diagnostic disable-next-line: missing-fields
+  local found = M.file_routes({ nodes = view, order = order, route_evidence = evidence })
+  local dirs = {}
+  for _, root in ipairs(found and found.roots or {}) do
+    local remix = root.router == "remix" or root.router == "react-router"
+    dirs[#dirs + 1] = (
+      remix and not root.dir:find("/?routes$") and root.dir .. "/routes" or root.dir
+    ) .. "/"
+  end
+  return function(path)
+    path = path:gsub("^%./", "")
+    for _, dir in ipairs(dirs) do
+      if path:sub(1, #dir) == dir then
+        return true
+      end
+    end
+    return false
+  end
 end
 
 return M

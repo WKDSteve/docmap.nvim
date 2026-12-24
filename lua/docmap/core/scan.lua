@@ -83,6 +83,11 @@ M.VENDOR_DIRS = {
 ---`lua/` folder (`lua/<x>/build/`, `lua/<x>/out/`) such a directory is a
 ---module of the plugin, not output, and is read. Everything else in
 ---`M.VENDOR_DIRS` (`node_modules`, `.git`, `.deps`, …) is left out everywhere.
+---
+---They are ordinary segments of a URL as well: below the route directory of a
+---file-based router (`app/build/page.tsx` is `/build`) the walk reads them
+---too. Which directories are that is known when the walk is over, see
+---`set_aside` in `M.scan`.
 ---@type table<string, true>
 M.LUA_MODULE_NAMES = {
   ["vendor"] = true,
@@ -91,6 +96,21 @@ M.LUA_MODULE_NAMES = {
   ["build"] = true,
   ["out"] = true,
 }
+
+---The directories every route directory is, or is below of.
+local ROUTE_SEGMENTS = { app = true, pages = true, routes = true, server = true }
+
+---Could `rel` be below the route directory of a file-based router, by its name?
+---@param rel string
+---@return boolean
+local function maybe_route(rel)
+  for part in rel:gmatch("([^/]+)/") do
+    if ROUTE_SEGMENTS[part] then
+      return true
+    end
+  end
+  return false
+end
 
 ---Does the walk leave the directory `name` at `rel` out?
 ---@param name string The directory's own name.
@@ -639,6 +659,12 @@ function M.scan(opts)
   ---@type table<string, true>
   local active = {}
 
+  ---Directories called like build output that may be the segment of a route
+  ---(`app/build`), left out by the walk until it is known whether they are
+  ---below a route directory.
+  ---@type { abs: string, rel: string, parent: Docmap.Node, at: integer, depth: integer, via_link: boolean?, active: table<string, true> }[]
+  local set_aside = {}
+
   ---Directories already entered through a link, by where they really are,
   ---and never emptied. `active` only knows the way down to the current
   ---directory, so a folder that several links lead to would be walked once per
@@ -828,9 +854,20 @@ function M.scan(opts)
       local skip = excluded(child_rel)
 
       if e.type == "directory" then
-        if e.name ~= types_dir and not M.skips_dir(e.name, child_rel) and not skip then
+        if e.name == types_dir or skip then -- luacheck: ignore
+        elseif not M.skips_dir(e.name, child_rel) then
           node.children[#node.children + 1] =
             walk_dir(child_abs, child_rel, id, depth + 1, via_link or e.link)
+        elseif M.LUA_MODULE_NAMES[e.name] and maybe_route(child_rel) then
+          set_aside[#set_aside + 1] = {
+            abs = child_abs,
+            rel = child_rel,
+            parent = node,
+            at = #node.children + 1,
+            depth = depth + 1,
+            via_link = via_link or e.link,
+            active = vim.tbl_extend("force", {}, active),
+          }
         end
       elseif skip then -- luacheck: ignore
       elseif e.type ~= "directory" and not leaf_backend then
@@ -966,6 +1003,47 @@ function M.scan(opts)
     end
   end
   index[root_id].name = opts.title or index[root_id].name
+
+  ---@return Docmap.RouteEvidence
+  local function gather_evidence()
+    return route_evidence.gather(route_unread, index, function(dir)
+      return safe_fs.entries(root, dir == "" and root or root .. "/" .. dir)
+    end)
+  end
+
+  -- What was set aside is read now where it is below a route directory. That
+  -- is decided by what the walk has read, so a route directory is never itself
+  -- in one of them (`dist/app/` of a built project), and a project without
+  -- such a router has the map it had.
+  if #set_aside > 0 then
+    local below_routes =
+      require("docmap.core.endpoints").below_routes(index, order, gather_evidence())
+    local added = {} ---@type table<Docmap.Node, integer>
+    -- a walk below adds to the list what it finds in turn (`app/build/out`)
+    for _, dir in ipairs(set_aside) do
+      if below_routes(dir.rel) then
+        active = dir.active
+        local id = walk_dir(dir.abs, dir.rel, dir.parent.id, dir.depth, dir.via_link)
+        if id then
+          local before = added[dir.parent] or 0
+          table.insert(dir.parent.children, dir.at + before, id)
+          added[dir.parent] = before + 1
+        end
+      end
+    end
+    if next(added) then
+      -- `order` is the tree read from the top, a directory before what is in it
+      local n = 0
+      local function put(id)
+        n = n + 1
+        order[n] = id
+        for _, child in ipairs(index[id].children) do
+          put(child)
+        end
+      end
+      put(root_id)
+    end
+  end
 
   -- What a backend could have read but never got the chance to.
   --
@@ -1147,9 +1225,7 @@ function M.scan(opts)
     order = order,
     nodes = index,
     edges = {},
-    route_evidence = route_evidence.gather(route_unread, index, function(dir)
-      return safe_fs.entries(root, dir == "" and root or root .. "/" .. dir)
-    end),
+    route_evidence = gather_evidence(),
   }
 
   -- Both graph stages run here rather than in `scan_full`, unlike the LuaLS

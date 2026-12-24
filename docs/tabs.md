@@ -153,8 +153,9 @@ all handlers; `users.get.ts` and `users.post.ts` are one URL and the tooltip lis
 files are known by name only too, so the layout a page picks inside is not said, and what the config renames
 is not followed.
 
-In every framework a segment called like a directory the scan leaves out (`vendor`, `target`, `build`, `dist`,
-`out`) is missing from the tree with all below it.
+The scan leaves out directories called `vendor`, `target`, `build`, `dist` and `out`, but below a route
+directory they are segments like any other (`/build`) and are read. Only a route directory whose one route is in
+such a folder is not recognized. `node_modules`, `venv` and the like, and what `exclude` names, stay out there too.
 Routes registered by a call (`app.get("/path", handler)`) are rows in the
 Analysis tab's Endpoints panel, which says when a tree routes by file and
 links here. The exact rule is in `core/endpoints.lua`.
