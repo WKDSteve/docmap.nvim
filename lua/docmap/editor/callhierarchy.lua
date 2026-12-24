@@ -53,7 +53,7 @@ local SK_FUNCTION = 12
 ---
 ---`root` arrives already canonicalised by `config.normalise_root`
 ---(`lib.nvim.fs.normkey` -> `uv.fs_realpath`), but `abs_path` comes from
----`vim.uri_to_fname` on a URI built from a *buffer name* — whatever spelling
+---`lib.nvim.uri` on a URI built from a *buffer name* — whatever spelling
 ---the file was opened under. On Windows those can be the same file under
 ---two names (an 8.3 short path against its long form, or a differently-cased
 ---drive letter), and a raw prefix compare then rejects a file that is
@@ -117,7 +117,7 @@ local function make_item(root, node, fn)
     name = fn.name,
     kind = SK_FUNCTION,
     detail = fn.signature,
-    uri = vim.uri_from_fname(root .. "/" .. node.source),
+    uri = require("lib.nvim.uri").from_fname(root .. "/" .. node.source),
     -- Only line spans are tracked, not columns — both ranges below start
     -- and end at character 0/the line's own length rather than a real
     -- column, which is enough for "jump to this line" (what a call
@@ -307,7 +307,7 @@ local function make_client(handle, namespace, cfg)
       return vim.NIL
     elseif method == "textDocument/prepareCallHierarchy" or method == "textDocument/hover" then
       local uri = params.textDocument.uri
-      local rel = to_repo_relative(root, vim.uri_to_fname(uri))
+      local rel = to_repo_relative(root, require("lib.nvim.uri").to_fname(uri))
       if not rel then
         return vim.NIL
       end

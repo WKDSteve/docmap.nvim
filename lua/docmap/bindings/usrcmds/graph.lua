@@ -44,7 +44,7 @@ function M.run(ctx, arg)
 
   ctx.open_map(
     ("#tab=hierarchy&center=%s&view=%s&dir=out&depth=2"):format(
-      vim.uri_encode(center, "rfc2396"),
+      require("lib.nvim.uri").encode(center, "rfc2396"),
       kind
     )
   )

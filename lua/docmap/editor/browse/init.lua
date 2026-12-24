@@ -863,7 +863,7 @@ local function open_in_browser(st, made)
   -- The page has no Structure mode; its equivalent is the Modules hierarchy.
   local view_name = st.mode == "structure" and "modules" or st.mode
   local hash = ("#tab=hierarchy&center=%s&view=%s&dir=%s&depth=%d"):format(
-    vim.uri_encode(id, "rfc2396"),
+    require("lib.nvim.uri").encode(id, "rfc2396"),
     view_name,
     st.dir or "out",
     st.depth or 2
@@ -872,7 +872,7 @@ local function open_in_browser(st, made)
     -- the page takes a function of the module it is centered on, so a row brings its own
     local fn = entry and entry.id and entry.fn or (id == st.id and st.fn)
     if fn then
-      hash = hash .. "&fn=" .. vim.uri_encode(id .. "#" .. fn, "rfc2396")
+      hash = hash .. "&fn=" .. require("lib.nvim.uri").encode(id .. "#" .. fn, "rfc2396")
     end
   end
 

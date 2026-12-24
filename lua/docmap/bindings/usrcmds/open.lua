@@ -32,7 +32,9 @@ function M.show(root, target, hash)
   -- to (`explorer.exe`, `open`, `xdg-open`) then looks for a file called
   -- `index.html#tab=…` and fails silently. The plain no-fragment path stays
   -- a filesystem path, which is what it has always been.
-  require("lib.nvim.cross.open_default")(hash and (vim.uri_from_fname(target) .. hash) or target)
+  require("lib.nvim.cross.open_default")(
+    hash and (require("lib.nvim.uri").from_fname(target) .. hash) or target
+  )
 end
 
 ---Build the opener for `ctx`.
