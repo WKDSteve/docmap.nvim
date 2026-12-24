@@ -132,6 +132,37 @@ return function(H)
       return
     end
 
+    -- ================================================================ a value that is an option of git
+    do
+      local gr = H.tmpfile("_usrcmds_option")
+      vim.fn.mkdir(gr, "p")
+      ok(git(gr, { "init", "-q" }).code == 0, "option fixture: git init")
+      dwrite(gr, "lua/demo/a/init.lua", { "---@module 'demo.a'", "--- A.", "return {}" })
+      dwrite(gr, "keep.txt", { "kept" })
+      commit(gr, "2024-01-01T00:00:00")
+      local handle = docmap.install({ root = gr, source = "lua/demo", lua_root = "lua" })
+      -- `diff` appends the path of the map to its revision, so its file would be another one
+      if vim.fn.has("win32") == 0 then
+        vim.fn.mkdir(gr .. "/keep.txt:./docs/map", "p")
+      end
+      for _, name in ipairs({ "impact", "churn", "diff" }) do
+        local ctx, calls = fake_ctx(handle)
+        require("docmap.bindings.usrcmds." .. name).run(ctx, "--output=keep.txt")
+        ok(wait_for_notify(calls), name .. ": an option settles")
+        eq(
+          table.concat(calls.warn, "|"),
+          "Not a revision: --output=keep.txt",
+          name .. ": an option is refused"
+        )
+        eq(H.slurp(gr .. "/keep.txt"), "kept", name .. ": ...and no file is written")
+      end
+      eq(
+        vim.uv.fs_stat(gr .. "/keep.txt:./docs/map/module_map.json"),
+        nil,
+        "diff: ...nor the one its own path would name"
+      )
+    end
+
     -- ================================================================ churn
     do
       local churn = require("docmap.bindings.usrcmds.churn")

@@ -319,7 +319,7 @@ local function run_breaking(opts, root, ref)
   end
   -- `git show <ref>:<path>` is one argv element: a ref that starts with `-`
   -- would be read as an option (`--output=<file>` writes one), not a revision.
-  if ref == "" or ref:sub(1, 1) == "-" then
+  if not require("docmap.core.history").is_revision(ref) then
     io.stderr:write(i18n.t("cli.breaking.not-a-revision", { ref = ("%q"):format(ref) }) .. "\n")
     return REFUSED
   end

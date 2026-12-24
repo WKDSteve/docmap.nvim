@@ -79,6 +79,10 @@ function M.run(ctx, arg)
   if ref == "" then
     ref = "HEAD"
   end
+  if not require("docmap.core.history").is_revision(ref) then
+    ctx.notify.warn(i18n.t("editor.not-a-revision", { ref = ref }))
+    return
+  end
   local rel = (ctx.cfg.out_dir or "docs/map") .. "/module_map.json"
 
   local token = git_async.take("diff")

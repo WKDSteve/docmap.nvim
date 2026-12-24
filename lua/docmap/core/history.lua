@@ -67,6 +67,14 @@ function M.map_spec(rev, out_dir)
   return ("%s:./%s/module_map.json"):format(rev, out_dir or "docs/map")
 end
 
+---Whether git reads `rev` as a revision or a range: not empty, and not starting with `-`, which would make it an
+---option (one of them writes a file).
+---@param rev string
+---@return boolean
+function M.is_revision(rev)
+  return rev ~= "" and rev:sub(1, 1) ~= "-"
+end
+
 ---The arguments after `git` for a patch `parse_diff` can read, whatever the reader's git configuration says:
 ---`diff.noprefix` and `diff.mnemonicPrefix` change the `a/` `b/` of the header paths, `color.ui = always` colours
 ---the output, `diff.external` and textconv replace it, and `core.quotePath` quotes a name that is not ASCII.
