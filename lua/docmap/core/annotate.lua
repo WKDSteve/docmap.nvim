@@ -32,6 +32,9 @@
 
 local M = {}
 
+---The UTF-8 byte order mark. LuaJIT skips it at the start of a file and nowhere else.
+local BOM = "\239\187\191"
+
 ---Every node this file can generate a header for: no `---@module` yet, and a
 ---real Lua source file backing it (namespaces and non-Lua backends have
 ---nothing here to scaffold — a namespace node has no file of its own, and a
@@ -86,7 +89,7 @@ end
 local function table_anchor(lines, ident)
   local pattern = "^local%s+" .. ident:gsub("%W", "%%%1") .. "%s*=%s*%{%s*%}"
   for i, line in ipairs(lines) do
-    if line:match(pattern) then
+    if line:gsub("^" .. BOM, ""):match(pattern) then
       return i
     end
   end
@@ -309,10 +312,18 @@ function M.apply(plan, root, mode)
     return write(abs .. ".annot.lua", block)
   end
 
+  -- A byte order mark and a `#!` line are only valid as the very start of the file: the header goes after
+  -- them, never in front.
+  local lines = vim.list_extend({}, plan.lines)
+  local bom = lines[1]:sub(1, #BOM) == BOM and BOM or ""
+  lines[1] = lines[1]:sub(#bom + 1)
   local insert_at = plan.anchor or 1
+  if insert_at == 1 and lines[1]:sub(1, 2) == "#!" then
+    insert_at = 2
+  end
   local out = {}
   for i = 1, insert_at - 1 do
-    out[#out + 1] = plan.lines[i]
+    out[#out + 1] = lines[i]
   end
   vim.list_extend(out, plan.header)
   -- A `---@class`/`---@field` block must sit directly above the line it
@@ -322,10 +333,10 @@ function M.apply(plan, root, mode)
   if not plan.has_class then
     out[#out + 1] = ""
   end
-  for i = insert_at, #plan.lines do
-    out[#out + 1] = plan.lines[i]
+  for i = insert_at, #lines do
+    out[#out + 1] = lines[i]
   end
-  return write(abs, table.concat(out, "\n"))
+  return write(abs, bom .. table.concat(out, "\n"))
 end
 
 return M
