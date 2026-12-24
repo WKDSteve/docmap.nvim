@@ -449,6 +449,7 @@
     "editor.qf.untested": "docmap untested: {namespace}",
     "editor.qf.why": "docmap why: {from} → {to}",
     "editor.qf.why-call": "ruft:{mark}  {from} → {to}",
+    "editor.report-hidden": "Das Ergebnis ist fertig, aber sein Fenster ist zu oder zeigt etwas anderes: :buffer {buffer}",
     "editor.serve.not-running": "Es lief kein Kartenserver.",
     "editor.serve.start-failed": "Der Kartenserver konnte nicht gestartet werden: {error}",
     "editor.serve.state.already-running": "Kartenserver läuft bereits unter {url} für {repo}  (:{command} serve stop beendet ihn)",
