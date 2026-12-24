@@ -289,8 +289,8 @@ local function lazy(modname)
   })
 end
 
---- The editor-side map navigator (`:DocBrowse`). Lazily required: it pulls in
---- `ui.kit`, which nothing on the generate/check path needs.
+--- The editor-side map navigator (`:DocBrowse`). Lazily required: nothing
+--- on the generate/check path needs it. Opening it needs ui.nvim; without that `open()` says so and answers false.
 M.browse = lazy("docmap.editor.browse")
 
 --- Structural diff between two maps. Lazily required: pure, and nothing on

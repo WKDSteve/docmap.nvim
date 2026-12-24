@@ -7,9 +7,10 @@ dependency list.
 :checkhealth docmap
 ```
 
-Checks the dependencies and the treesitter Lua parser, and then the part worth
-running it for: the configuration a `:DocMap` issued right now would act on —
-the resolved root, the auto-detected `source`, how many `.lua` files are
+Checks the dependencies (a missing ui.nvim is a warning: only `:DocBrowse` and
+the fallback list of `:DocMap pick` need it) and the treesitter Lua parser, and
+then the part worth running it for: the configuration a `:DocMap` issued right
+now would act on — the resolved root, the auto-detected `source`, how many `.lua` files are
 actually under it, and whether the committed map has fallen behind the sources.
 
 It closes with the external tools declared in

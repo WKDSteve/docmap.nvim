@@ -34,7 +34,8 @@
 ---
 --- Neither is a hard dependency. `pickers.nvim` is probed through
 --- `soft_require`, the same way `pdfport.nvim` and `runtime-analysis.nvim`
---- are; `lib.nvim` is already required by `core/`.
+--- are; the kit comes with `ui.nvim`, and without both `run` says what is
+--- missing.
 ---
 --- ## Why the entry round-trips as a table
 ---
@@ -180,6 +181,12 @@ function M.run(ctx)
   -- snacks installed). `kit.select` takes plain strings, so the location
   -- comes back through `by_text` — which is why that table exists
   -- unconditionally rather than only on the fzf path.
+  local ui_nvim = require("docmap.editor.ui_nvim")
+  local problem = ui_nvim.problem({ "ui.kit" })
+  if problem then
+    ctx.notify.error(i18n.t("editor.pick.needs-ui-nvim", { problem = problem }))
+    return
+  end
   local labels = {}
   for i, item in ipairs(items) do
     labels[i] = item.text

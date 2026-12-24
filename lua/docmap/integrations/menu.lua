@@ -16,10 +16,18 @@
 --- shows. Self-gating via `opts.menu` (default true, mirrors
 --- `opts.which_key`'s opt-out shape).
 
-local contextmenu = require("ui.contextmenu")
 local i18n = require("docmap.core.i18n")
+local soft_require = require("docmap.core.soft_require")
 
 local M = {}
+
+---@internal
+--- `ui.contextmenu`, asked for when entries are built: a host may load this file without ui.nvim. The browser says
+--- what is missing (`browse.open`); a menu has nothing to add for a browser that cannot be open.
+---@return table?
+local function load_contextmenu()
+  return soft_require.probe("ui.contextmenu")
+end
 
 ---@internal
 --- Mirrors `docmap.editor.browse`'s private `applies_in` — duplicated
@@ -39,13 +47,17 @@ local function applies_in(spec, mode)
 end
 
 --- Build the DocBrowse context-menu entries for a browse session.
---- Returns an empty list when `st` is missing/malformed, so a trigger can
---- call this unconditionally.
+--- Returns an empty list when `st` is missing/malformed or ui.nvim is not there,
+--- so a trigger can call this unconditionally.
 ---@param st table browse session state, as bound in `browse/init.lua`'s `bind(st)` (`st.keys`, `st.mode`)
 ---@param on_row? boolean false: no row is meant, so what acts on the entry under the cursor is left out
 ---@return Ui.ContextMenu.Item[]
 function M.items(st, on_row)
   if type(st) ~= "table" or type(st.keys) ~= "table" then
+    return {}
+  end
+  local contextmenu = load_contextmenu()
+  if not contextmenu then
     return {}
   end
 
@@ -108,12 +120,13 @@ end
 
 --- Convenience: the entries wrapped as a single nested submenu entry, for
 --- hosts that prefer a "DocBrowse ▸" fly-out. Returns nil when there is
---- nothing to show.
+--- nothing to show, or no ui.nvim to show it with.
 ---@param label? string
 ---@param st table
 ---@return Ui.ContextMenu.Item|nil
 function M.submenu(label, st)
-  return contextmenu.submenu(label or "  DocBrowse", M.items(st))
+  local contextmenu = load_contextmenu()
+  return contextmenu and contextmenu.submenu(label or "  DocBrowse", M.items(st)) or nil
 end
 
 return M
