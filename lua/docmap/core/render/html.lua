@@ -65,6 +65,14 @@ local PAGE_NAMESPACES = { "page.", "finding.", "report.", "check." }
 ---@type table<string, true>
 local PAGE_OFFERED = { en = true }
 
+---JSON for the inside of a `<script>` element. The HTML parser reads that text for `</script` and for a comment that
+---opens one, so no `<` is left in it: in JSON it only stands in strings, where `\u003c` is the same character.
+---@param text string
+---@return string
+local function script_json(text)
+  return (text:gsub("<", "\\u003c"))
+end
+
 ---@param ir Docmap.IR
 ---@param findings Docmap.Finding[]
 ---@param opts Docmap.Opts
@@ -231,8 +239,7 @@ function M.render(ir, findings, opts)
     -- off the paths of the nodes above, nothing else; absent when the tree has none.
     routes = require("docmap.core.endpoints").file_routes(ir),
   })
-  -- `</script>` inside JSON would terminate the block early.
-  payload = payload:gsub("</", "<\\/")
+  payload = script_json(payload)
 
   -- **This page is an edge, so this is where a finding becomes a
   -- sentence**, and it becomes one twice. `message` is the English sentence:
@@ -256,10 +263,10 @@ function M.render(ir, findings, opts)
       params = known and f.params or nil,
     }
   end
-  local findings_json = json.encode(rendered):gsub("</", "<\\/")
+  local findings_json = script_json(json.encode(rendered))
 
   -- Every shipped catalog rides on the page (one artifact, every language), narrowed to what the page says.
-  local i18n_json = json.encode(i18n.for_page(PAGE_NAMESPACES, PAGE_OFFERED)):gsub("</", "<\\/")
+  local i18n_json = script_json(json.encode(i18n.for_page(PAGE_NAMESPACES, PAGE_OFFERED)))
 
   local c = ir.meta.counts
   local t = { error = 0, warn = 0, info = 0 }

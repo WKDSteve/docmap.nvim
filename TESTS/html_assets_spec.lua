@@ -62,6 +62,32 @@ return function(H)
   ok(html:find(js, 1, true) ~= nil, "html assets: the page carries the whole script")
   ok(html:find(css, 1, true) ~= nil, "html assets: the page carries the whole stylesheet")
 
+  -- ── The data blocks hold no markup ───────────────────────────────────────
+  -- The HTML parser looks for tags and comments in the text of a `<script>` whatever its type, so no text of the
+  -- scanned tree may bring one: each block has no `<` in it and still decodes to the text it was given.
+  do
+    local text = "a <!-- comment, a <script> and a </script>"
+    ir.meta.title = text
+    local marked = require("docmap.core.render.html").render(
+      ir,
+      { { severity = "info", check = "extra", message = text } },
+      {}
+    )
+    local blocks = {}
+    for id, body in
+      marked:gmatch('<script type="application/json" id="([%w-]+)">\n?(.-)\n?</script>')
+    do
+      blocks[id] = body
+      eq(body:find("<", 1, true), nil, "html data: #" .. id .. " has no markup")
+    end
+    for _, id in ipairs({ "ir", "findings-data", "i18n" }) do
+      local read = blocks[id] and pcall(vim.json.decode, blocks[id])
+      ok(read, "html data: #" .. id .. " is one block of JSON")
+    end
+    local fine, found = pcall(vim.json.decode, blocks["findings-data"] or "")
+    eq(fine and found[1].message, text, "html data: the text itself is unchanged")
+  end
+
   -- ── The whole is a program ───────────────────────────────────────────────
   if vim.fn.executable("node") == 0 then
     return
