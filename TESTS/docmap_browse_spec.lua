@@ -1425,8 +1425,8 @@ return function(H)
       ok(checked > 0, "browse: at least one row carried an impact figure to check")
       browse.close()
 
-      -- `gO` hands the current position to the page: the fragment must carry
-      -- the mode, the centered node and the direction that are on screen.
+      -- `gO` opens the page at the module of the cursor row, the target of `gI`: the fragment must carry
+      -- that module, the mode and the direction that are on screen.
       local handed = nil
       package.loaded["lib.nvim.cross.open_default"] = function(url)
         handed = url
@@ -1440,9 +1440,98 @@ return function(H)
       ok(handed ~= nil, "browse: gO handed a URL to the opener")
       ok((handed or ""):find("view=deps", 1, true) ~= nil, "browse: carrying the current mode")
       ok((handed or ""):find("dir=in", 1, true) ~= nil, "browse: and the current direction")
-      ok((handed or ""):find("docmap", 1, true) ~= nil, "browse: and the centered node")
+      ok((handed or ""):find("docmap", 1, true) ~= nil, "browse: and a module of the tree")
       ok((handed or ""):sub(1, 5) == "file:", "browse: as a file:// URL, so the fragment survives")
       browse.close()
+
+      ---The fragment `gO` hands over with the cursor on `row`, decoded.
+      ---@param row integer
+      ---@return string
+      local function page_at(row)
+        handed = nil
+        vim.api.nvim_win_set_cursor((slot("docmap-browse-list")), { row, 0 })
+        press("gO")
+        return vim.uri_decode(handed or "nothing")
+      end
+      ---The first row of the list that contains `text`.
+      ---@param text string
+      ---@return integer?
+      local function row_with(text)
+        local _, b = slot("docmap-browse-list")
+        for i, l in ipairs(vim.api.nvim_buf_get_lines(b, 0, -1, false)) do
+          if l:find(text, 1, true) then
+            return i
+          end
+        end
+      end
+
+      browse.open({ root = root, center = "docmap" })
+      vim.api.nvim_set_current_win((slot("docmap-browse-list")))
+      local core_row = row_with("docmap.core") or row_with("core")
+      ok(core_row ~= nil, "browse: the root lists core/")
+      ok(
+        page_at(core_row or 1):find("center=lua/docmap/core&view=modules", 1, true) ~= nil,
+        "browse: gO opens the module of the cursor row, not the centered one: " .. tostring(handed)
+      )
+      browse.close()
+
+      -- a row that names no module: the centered node, as gI has it
+      browse.open({ root = root, center = "docmap.core.deps", mode = "trail" })
+      vim.api.nvim_set_current_win((slot("docmap-browse-list")))
+      ok(
+        page_at(1):find("center=lua/docmap/core/deps.lua&", 1, true) ~= nil,
+        "browse: gO on a row without a module opens the centered node: " .. tostring(handed)
+      )
+      browse.close()
+
+      -- in Calls with a function pinned, the row brings its own function: the page takes one of its center only
+      browse.open({ root = root, center = "docmap.core.deps" })
+      vim.api.nvim_set_current_win((slot("docmap-browse-list")))
+      local fn_row = row_with("ƒ")
+      ok(fn_row ~= nil, "browse: core.deps lists its functions")
+      local pinned = vim.api.nvim_buf_get_lines(0, (fn_row or 1) - 1, fn_row or 1, false)[1]
+      pinned = pinned:match("ƒ%s*([%w_.]+)")
+      vim.api.nvim_win_set_cursor(0, { fn_row or 1, 0 })
+      press("<CR>")
+      local calls_checked = 0
+      for _, side in ipairs({ "l", "h" }) do
+        press(side)
+        local call_row = row_with("#")
+        if call_row then
+          local url = page_at(call_row)
+          local center, fn_node, fn_name = url:match("center=([^&]+)&view=calls.*&fn=([^#]+)#(.+)$")
+          eq(fn_node, center, "browse: gO in calls: the function belongs to the center: " .. url)
+          ok(
+            fn_name ~= nil and pinned ~= nil and fn_name:find(pinned, 1, true) == nil,
+            ("browse: gO in calls: the row's function, not the pinned %s: %s"):format(pinned, url)
+          )
+          calls_checked = calls_checked + 1
+        end
+      end
+      ok(calls_checked > 0, "browse: at least one call row was checked")
+      browse.close()
+
+      -- while the server runs, its address; a server of another project is not this page's
+      local serve = require("docmap.editor.serve")
+      local real_info = serve.info
+      for _, case in ipairs({
+        { root = root .. "/", want = "http://127.0.0.1:1/#tab=hierarchy", what = "the server" },
+        {
+          root = root .. "-other",
+          want = "file:",
+          what = "the file, not another project's server",
+        },
+      }) do
+        serve.info = function()
+          return { port = 1, url = "http://127.0.0.1:1/", root = case.root }
+        end
+        browse.open({ root = root, center = "docmap" })
+        vim.api.nvim_set_current_win((slot("docmap-browse-list")))
+        local url = page_at(1)
+        serve.info = real_info
+        browse.close()
+        eq(url:sub(1, #case.want), case.want, "browse: gO goes to " .. case.what)
+      end
       package.loaded["lib.nvim.cross.open_default"] = nil
 
       -- `gd` on a function entry lands in its file at its declaration line.

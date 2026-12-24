@@ -261,7 +261,7 @@
     "editor.browse.key.impact": "Wirkungsradius in die Quickfix-Liste (schließt)",
     "editor.browse.key.lookup": "Detailfenster: das `code`-Wort unter dem Cursor erklären",
     "editor.browse.key.move": "Bewegen; das Detailfenster folgt",
-    "editor.browse.key.open_page": "die erzeugte Seite hier öffnen",
+    "editor.browse.key.open_page": "die erzeugte Seite beim Modul unter dem Cursor öffnen",
     "editor.browse.key.pin": "Eintrag unter dem Cursor anheften / lösen",
     "editor.browse.key.quickfix": "aktuelle Liste in die Quickfix-Liste (schließt)",
     "editor.browse.key.search": "unscharfe Suche über Module und Funktionen",

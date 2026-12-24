@@ -50,6 +50,27 @@ return function(H)
     package.loaded["lib.nvim.cross.open_default"] = real_open_default
   end
 
+  -- a running server is used for its own project only
+  do
+    local serve = require("docmap.editor.serve")
+    local real_info = serve.info
+    answering(true)
+    local cfg, target = fresh()
+    make_map(target)()
+    local served = cfg.root
+    serve.info = function()
+      return { port = 1, url = "http://127.0.0.1:1/", root = served }
+    end
+    local opener = open.opener(cfg, notify, "DocMap")
+    opener("#tab=deps")
+    served = cfg.root .. "-other"
+    opener()
+    serve.info = real_info
+    eq(opened[1], "http://127.0.0.1:1/#tab=deps", "the server of this project")
+    eq(opened[2], target, "a server of another project shows another map: the file")
+    restore()
+  end
+
   -- Yes: the map is made, then opened
   do
     answering(true)

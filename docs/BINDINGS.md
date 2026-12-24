@@ -59,7 +59,7 @@ rebindable — see `Docmap.Browse.KeyAction`.
 | `gd` | `goto_source` | all | open the source at the line (closes) |
 | `gq` | `quickfix` | all | current list into the quickfix list (closes) |
 | `gI` | `impact` | all | blast radius into the quickfix list (closes) |
-| `gO` | `open_page` | all | open the generated page here |
+| `gO` | `open_page` | all | open the generated page at the module under the cursor |
 | `gs` | `send_request` | endpoints | send a request to this route (needs runtime-analysis.nvim) |
 | `gD` | `commit_diff` | history | the opened commit's diff |
 | `p` | `pin` | all | pin / unpin the entry under the cursor |

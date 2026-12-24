@@ -724,7 +724,7 @@ Keys, once open:
     gd            open the source at the line
     gq            send the current list to the |quickfix| list
     gI            impact: the transitive required_by closure
-    gO            open the HTML page at this position
+    gO            open the HTML page at the module under the cursor
     gD            the opened commit's diff
     gs            send a request to this route (Endpoints; needs
                   runtime-analysis.nvim)
