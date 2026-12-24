@@ -37,7 +37,7 @@ loaded, grammar wanted and missing (*module tree only*), and **needs no
 grammar** — which is full fidelity rather than a degradation. Assembly is the
 one. Treating the third as a failure is the misreading to avoid.
 
-**An empty Calls panel is its own question.** Five of the twenty-three backends
+**An empty Calls panel is its own question.** Thirteen of the twenty-three backends
 produce call edges; the capability handshake reports that per backend, so
 "this project has no calls" and "this build has no call extraction for this
 language" stay distinguishable. Before concluding a module calls nothing, check

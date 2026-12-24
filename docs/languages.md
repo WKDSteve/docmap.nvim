@@ -281,7 +281,7 @@ trusting a build, and it reports **three** states rather than two:
 | `nil` | This backend needs no parser. Full fidelity, not a degradation. |
 
 The same report also carries **`calls`** per backend — whether that backend
-produces call sites at all. Seven of the twenty-three do. It is there so a
+produces call sites at all. Thirteen of the twenty-three do. It is there so a
 host can say *why* a Calls panel is empty: "this project has no calls" and
 "this build has no call extraction for this language" look identical on
 screen and are not the same fact. Unlike `grammar_loaded` it is a plain
@@ -400,10 +400,11 @@ These are the failure the parity pass was looking for, and it found them.
 They are simply not built, they had no sentence anywhere before this pass, and
 saying so is the point:
 
-- **Call edges: nine backends of twenty-three**: `go` became the fifth on
+- **Call edges: thirteen backends of twenty-three**: `go` became the fifth on
   2026-08-20, `python` and `rust` the sixth and seventh on 2026-10-23, `c` and
-  `cpp` the eighth and ninth on 2026-11-12. The
-  other fourteen return `{}` from `scan_file`'s second slot,
+  `cpp` the eighth and ninth on 2026-11-12, `java`, `kotlin`, `scala` and
+  `csharp` the tenth to thirteenth on 2026-12-24. The
+  other ten return `{}` from `scan_file`'s second slot,
   so the Hierarchy tab's Calls and Module Calls views, `:DocMap why`, the
   call-hierarchy LSP integration and `dead-function`'s call-edge tier are
   still empty there. This remains the largest single gap in the tool; it was
@@ -443,6 +444,31 @@ saying so is the point:
   `parse_header` already takes that position for the require edge. The callee
   text is emitted regardless, so the day the module line is read, nothing in
   the backend changes.
+
+  **What Java, Kotlin, Scala and C# cost**: the callee depends on the lexical
+  scope (a class's own method before an outer one before an import) and on
+  imports, which only the file knows, while the type it names can sit in any
+  file. So the backends share `core/type_calls.lua`, which lists per call the
+  places the callee can be, and `calls.lua` takes the first that has it; two
+  functions in one place are no edge. A package is the `package` or
+  `namespace` **declaration**, not the directory (`src/test` and `src/main`
+  share one), and Java, Kotlin and Scala share theirs
+  (`LangBackend.call_family`). Nothing is typed, so a call on a variable, a
+  field or a result is dropped, as are `super`/`base` and anything inherited,
+  and `calls_heuristic` guesses nothing for these four. Two limits can draw a
+  wrong edge rather than none: a receiver the file does not declare (a field
+  inherited from another file) is read as a type name, and a Kotlin lambda
+  with a receiver (`apply { reset() }`) reads its bare calls in the
+  surrounding scope. Per language also unresolved: Java method references;
+  Kotlin and C# extension functions through their receiver; Scala calls
+  without parentheses, infix calls, `apply` behind `Type(...)`, imports inside
+  a definition, relative imports and chained package clauses; C# `global
+  using` of another file and a file's second namespace. Measured on real
+  trees: a C# program of 17 files gives 256 edges, and a hand count of
+  `Chooser.cs` and `Opener.cs` found 7 of 9 (the two missing are calls on a
+  variable) with no wrong edge; the Kotlin part of an Android plugin gives 27,
+  with 9 of 9 in a hand-counted sample. Java and Scala are measured against
+  their fixtures only.
 
   **What Python cost**: its module is the file, so there is no package scope,
   but two other resolver facts. **A method is reachable only through a
