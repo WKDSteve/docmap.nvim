@@ -406,15 +406,35 @@ lfs.chdir(stage_abs)
 -- being used as a bundler here, and its failure to find a compiler must not
 -- fail this build. The generated `.c` is what matters, so its absence
 -- afterwards is the real error.
-local ls_parts = { quoted(INTERP), quoted(os.getenv("LUASTATIC") or "luastatic"), quoted(main) }
+--
+-- Its arguments go in through a Lua file that sets `arg`, not on the command line: a line of cmd.exe holds 8191
+-- characters, and the names of the modules alone are longer than that.
+local bundler = os.getenv("LUASTATIC") or "luastatic"
+local ls_args = { main }
 for _, f in ipairs(staged) do
-  ls_parts[#ls_parts + 1] = quoted(f)
+  ls_args[#ls_args + 1] = f
 end
 for _, l in ipairs(libs) do
-  ls_parts[#ls_parts + 1] = quoted(l)
+  ls_args[#ls_args + 1] = l
 end
-ls_parts[#ls_parts + 1] = quoted("-Iluainc")
-local ls = cmdline(ls_parts)
+ls_args[#ls_args + 1] = "-Iluainc"
+local starter_lines = { ("arg = { [0] = %q,"):format(bundler) }
+for _, a in ipairs(ls_args) do
+  starter_lines[#starter_lines + 1] = ("  %q,"):format(a)
+end
+starter_lines[#starter_lines + 1] = "}"
+starter_lines[#starter_lines + 1] = ("assert(loadfile(%q))((table.unpack or unpack)(arg))"):format(
+  bundler
+)
+local starter = "run_luastatic.lua"
+local starter_file = io.open(starter, "wb")
+if not starter_file then
+  lfs.chdir(cwd)
+  die("cannot write " .. starter)
+end
+starter_file:write(table.concat(starter_lines, "\n"), "\n")
+starter_file:close()
+local ls = cmdline({ quoted(INTERP), quoted(starter) })
 os.execute(ls)
 
 local generated = "docmap.luastatic.c"
