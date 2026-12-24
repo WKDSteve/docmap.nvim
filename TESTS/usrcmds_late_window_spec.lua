@@ -57,6 +57,20 @@ return function(H)
           ok(vim.wait(2000, git_async.idle, 5), "diff: the answer settles")
         end,
       },
+      annotate = {
+        text = "-- lua/demo/m01.lua",
+        run = function()
+          require("docmap.bindings.usrcmds.annotate").run(ctx, "")
+        end,
+        answer = function()
+          ok(
+            vim.wait(5000, function()
+              return #infos > 0 and infos[#infos]:find("preview only", 1, true) ~= nil
+            end, 5),
+            "annotate: the plan settles"
+          )
+        end,
+      },
     }
 
     local home = api.nvim_get_current_win()
