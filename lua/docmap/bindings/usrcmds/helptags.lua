@@ -22,6 +22,28 @@ local i18n = require("docmap.core.i18n")
 
 local M = {}
 
+---Write the tags of `dir` from inside it. `:helptags` expands its argument itself, a `$NAME` or `[1]` in the name of a
+---folder too, and no escape keeps it from that: from inside there is no name to give.
+---@param dir string
+---@return boolean ok
+---@return string|nil err
+local function write_tags(dir)
+  local cwd, cwd_err = vim.uv.cwd()
+  if not cwd then
+    return false, cwd_err
+  end
+  local entered, enter_err = vim.uv.chdir(dir)
+  if not entered then
+    return false, enter_err
+  end
+  local ok, err = pcall(vim.cmd.helptags, ".")
+  local back, back_err = vim.uv.chdir(cwd)
+  if not back then
+    return false, back_err
+  end
+  return ok, not ok and tostring(err) or nil
+end
+
 ---@param ctx Docmap.Bindings.Ctx
 function M.run(ctx)
   local found = vim.api.nvim_get_runtime_file("doc/docmap.txt", false)
@@ -33,7 +55,7 @@ function M.run(ctx)
   end
 
   local doc_dir = vim.fs.dirname(found[1])
-  local ok, err = pcall(vim.cmd.helptags, doc_dir)
+  local ok, err = write_tags(doc_dir)
   if not ok then
     ctx.notify.warn(
       i18n.t("editor.helptags.write-failed", { dir = doc_dir, error = tostring(err) })
