@@ -373,7 +373,9 @@ end
 ---@param src string
 ---@return string?
 local function name_of(node, src)
-  local id = child_of(node, "identifier")
+  -- The `name` field: a method returning a type of its own has that type's
+  -- identifier first (`Config Load()`), which is not its name.
+  local id = node:field("name")[1] or child_of(node, "identifier")
   return id and text_of(id, src)
 end
 

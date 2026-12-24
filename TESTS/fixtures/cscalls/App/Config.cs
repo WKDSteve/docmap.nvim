@@ -6,9 +6,10 @@ namespace Acme.App
         {
         }
 
-        public static void Load()
+        public static Config Load()
         {
             Parse();
+            return null;
         }
 
         private static void Parse()
