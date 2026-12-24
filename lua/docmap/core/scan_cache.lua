@@ -565,7 +565,9 @@ function Cache:prune()
     if not name then
       break
     end
-    if kind == "directory" then
+    -- Only what `Cache:write` made: `<xx>/<key>.json` (or its `.tmp`), `xx` the first two digits of the key.
+    -- `DOCMAP_SCAN_CACHE` names any folder, and what else lies in it is never deleted.
+    if kind == "directory" and name:match("^%x%x$") then
       local sub = uv.fs_scandir(self.dir .. "/" .. name)
       while sub do
         local f = uv.fs_scandir_next(sub)
@@ -573,7 +575,12 @@ function Cache:prune()
           break
         end
         local p = self.dir .. "/" .. name .. "/" .. f
-        local st = uv.fs_stat(p)
+        local key, rest = f:match("^(%x+)(%..*)$")
+        local own = key
+          and #key == 64
+          and key:sub(1, 2) == name
+          and (rest == ".json" or rest:match("^%.json%.%d+%.tmp$"))
+        local st = own and uv.fs_stat(p)
         if st then
           local size = disk_size(st.size)
           total = total + size
