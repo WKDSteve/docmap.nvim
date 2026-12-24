@@ -76,6 +76,7 @@ local M = {}
 function M.parse_diff(text)
   local files = {}
   local current
+  local in_hunks = false
 
   ---@param s string
   ---@param count_text string
@@ -93,13 +94,17 @@ function M.parse_diff(text)
     if line:match("^diff %-%-git ") then
       current = { old_path = nil, new_path = nil, old = {}, new = {} }
       files[#files + 1] = current
-    elseif current and line:match("^%-%-%- ") then
+      in_hunks = false
+    elseif current and not in_hunks and line:match("^%-%-%- ") then
+      -- Only in the file header: below the first `@@` a `--- ` line is a removed
+      -- `-- ` comment, not a path.
       local p = line:match("^%-%-%- a/(.*)$")
       current.old_path = p -- nil for /dev/null (added file)
-    elseif current and line:match("^%+%+%+ ") then
+    elseif current and not in_hunks and line:match("^%+%+%+ ") then
       local p = line:match("^%+%+%+ b/(.*)$")
       current.new_path = p -- nil for /dev/null (deleted file)
     elseif current and line:match("^@@ ") then
+      in_hunks = true
       local os_, oc, ns, nc = line:match("^@@ %-(%d+),?(%d*) %+(%d+),?(%d*) @@")
       if os_ then
         local o = range(os_, oc)
