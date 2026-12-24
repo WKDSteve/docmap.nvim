@@ -20,6 +20,7 @@ were lifted out of it into the pages below rather than kept in two places.
 | [`i18n.md`](i18n.md) | **Interface languages**: how a language is chosen in the editor and the engine, where the catalogs live and what a catalog file looks like, what is never translated, and what a missing text renders as. The contract a host reads too. |
 | [`health.md`](health.md) | What `:checkhealth documentation` asks — and why the interesting half is the configuration a `:DocMap` would act on right now, not the dependency list. |
 | [`around-it.md`](around-it.md) | How this plugin's scope differs from its siblings in the collection. |
+| [`GLOSSARY.md`](GLOSSARY.md) | What the words used here mean, with references. |
 
 ## Using it
 
