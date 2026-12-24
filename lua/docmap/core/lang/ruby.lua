@@ -410,8 +410,35 @@ local PARAMETER_LISTS = {
   lambda_parameters = true,
   destructured_parameter = true,
   left_assignment_list = true,
+  -- `a, *rest = x` and `h, (i, j) = x`
+  rest_assignment = true,
+  destructured_left_assignment = true,
   exception_variable = true,
 }
+
+---The names a `case`/`in` or `=>` pattern binds. `^name` compares and binds nothing.
+---@param node TSNode
+---@param src string
+---@param out string[]
+local function pattern_names(node, src, out)
+  local kind = node:type()
+  if kind == "identifier" then
+    out[#out + 1] = text_of(node, src)
+  elseif kind == "keyword_pattern" and not node:field("value")[1] then
+    -- `{ key: }` binds the key's own name.
+    local key = node:field("key")[1]
+    if key then
+      out[#out + 1] = text_of(key, src)
+    end
+  elseif kind ~= "variable_reference_pattern" then
+    for child in node:iter_children() do
+      pattern_names(child, src, out)
+    end
+  end
+end
+
+---@type table<string, boolean>
+local ATTRIBUTES = { attr_reader = true, attr_accessor = true, attr = true }
 
 ---The full constant path of a `class`/`module` node, the way the recorded owners are written.
 ---@param node TSNode?
@@ -437,6 +464,7 @@ end
 ---@return string? owner
 ---@return boolean singleton
 ---@return boolean open Whether a superclass or a mixin can supply names too.
+---@return table<string, boolean> attributes The readers `attr_*` defines there.
 local function context_of(node, src)
   local current = node:parent()
   local singleton = false
@@ -446,19 +474,28 @@ local function context_of(node, src)
       singleton = true
     elseif SCOPES[kind] then
       local open = current:field("superclass")[1] ~= nil
+      local attributes = {}
       local body = child_of(current, "body_statement")
       if body then
         for child in body:iter_children() do
           local word = child:type() == "call" and child:field("method")[1]
           word = word and text_of(word, src)
           open = open or word == "include" or word == "extend" or word == "prepend"
+          local arguments = ATTRIBUTES[word] and child:field("arguments")[1]
+          if arguments then
+            for argument in arguments:iter_children() do
+              if argument:type() == "simple_symbol" then
+                attributes[text_of(argument, src):sub(2)] = true
+              end
+            end
+          end
         end
       end
-      return nesting_of(current, src), singleton, open
+      return nesting_of(current, src), singleton, open, attributes
     end
     current = current:parent()
   end
-  return nil, singleton, false
+  return nil, singleton, false, {}
 end
 
 ---Whether an `identifier` stands where a value does, so it may be a call without arguments or a receiver.
@@ -547,6 +584,14 @@ local function call_rules(src, requires)
         add(node:field("left")[1])
       elseif kind == "for" then
         add(node:field("pattern")[1])
+      elseif kind == "in_clause" or kind == "test_pattern" or kind == "match_pattern" then
+        local pattern = node:field("pattern")[1]
+        if pattern then
+          pattern_names(pattern, src, out)
+        end
+      elseif (kind == "block" or kind == "do_block") and not node:field("parameters")[1] then
+        -- The implicit block parameter.
+        out[#out + 1] = "it"
       end
       return out
     end,
@@ -593,7 +638,7 @@ local function call_rules(src, requires)
 
     targets = function(parts, _, env, node)
       local name = parts[#parts]
-      local owner, singleton, open = context_of(node, src)
+      local owner, singleton, open, attributes = context_of(node, src)
       local receiver = node:type() == "call" and node:field("receiver")[1] or nil
       local tiers = {} ---@type Docmap.CallTarget[][]
 
@@ -615,7 +660,8 @@ local function call_rules(src, requires)
             add_member(owner .. "#initialize", tiers)
           end
         end
-        if not (owner and open) then
+        -- A superclass, a mixin or a generated reader can answer the name before a top-level method does.
+        if not (owner and (open or (not singleton and attributes[name]))) then
           add_top(env, name, tiers)
         end
         return tiers[1] and tiers or nil
