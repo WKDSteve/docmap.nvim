@@ -64,6 +64,16 @@ return function(H)
 
   eq(find.at(ir, "lua/other.lua", 3), nil, "at: a file the map does not know is nil")
 
+  local whole = {
+    root = ".",
+    order = { "./src/a.zig" },
+    nodes = { ["./src/a.zig"] = { id = "./src/a.zig", source = "./src/a.zig", functions = {} } },
+  }
+  for _, spelling in ipairs({ "src/a.zig", "./src/a.zig" }) do
+    hit = assert(find.at(whole, spelling, 1), "at: a map of the whole root knows " .. spelling)
+    eq(hit.id, "./src/a.zig", "at: ...under the id of the map")
+  end
+
   hit = at("lua\\pkg\\a\\init.lua", 41)
   eq(hit.fn.name, "M.later", "at: backslashes are the same path")
   hit = at("E:/proj/lua/pkg/a/init.lua", 41, nil, "E:\\proj")

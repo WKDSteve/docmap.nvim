@@ -456,5 +456,41 @@ return function(H)
         error(err3, 0)
       end
     end
+
+    -- ------------------------------------------- a map of the whole root (`source = "."`)
+    do
+      local root4 = H.tmpfile("_callhierarchy_whole")
+      dwrite(root4, "lua/demo/e/init.lua", {
+        "---@module 'demo.e'",
+        "--- E.",
+        "local M = {}",
+        "function M.here()",
+        "  return 1",
+        "end",
+        "return M",
+      })
+      local handle4 =
+        docmap.install({ root = root4, source = ".", lua_root = "lua", callhierarchy = true })
+      vim.cmd.edit(vim.fn.fnameescape(root4 .. "/lua/demo/e/init.lua"))
+      local e_buf = vim.api.nvim_get_current_buf()
+      local ok_body4, err4 = pcall(function()
+        ok(
+          vim.wait(2000, function()
+            return #vim.lsp.get_clients({ bufnr = e_buf, name = "docmap-callhierarchy" }) > 0
+          end, 10),
+          "whole root: the client attaches"
+        )
+        local items = first_result(request(e_buf, "textDocument/prepareCallHierarchy", {
+          textDocument = { uri = vim.uri_from_bufnr(e_buf) },
+          position = { line = 4, character = 2 },
+        }))
+        eq(items and items[1] and items[1].name, "M.here", "whole root: the function is found")
+      end)
+      handle4.uninstall()
+      H.wipe_new(snap)
+      if not ok_body4 then
+        error(err4, 0)
+      end
+    end
   end)
 end

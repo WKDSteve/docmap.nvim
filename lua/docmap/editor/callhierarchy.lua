@@ -84,7 +84,8 @@ end
 ---@return Docmap.Node?
 local function node_for_source(ir, rel_path)
   for _, node in pairs(ir.nodes) do
-    if node.source == rel_path then
+    -- a map of the whole root (`source = "."`) writes its paths with a leading "./"
+    if node.source == rel_path or node.source == "./" .. rel_path then
       return node
     end
   end

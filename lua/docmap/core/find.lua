@@ -126,7 +126,8 @@ function M.at(ir, file, line, last, root)
   local found
   for _, id in ipairs(ir.order) do
     local node = ir.nodes[id]
-    if node.source and node.source:gsub("\\", "/") == want then
+    -- a map of the whole root (`source = "."`) writes its paths with a leading "./"
+    if node.source and relative(node.source) == want then
       found = node
       break
     end
