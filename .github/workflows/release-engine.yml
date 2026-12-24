@@ -108,7 +108,7 @@ jobs:
           ref: ci-verified
       # tree-sitter CLI, the same way ci.yml's own `tests` job already
       # gets it for JS/TS/TSX -- not preinstalled on this image.
-      - run: npm install -g tree-sitter-cli
+      - run: npm install -g tree-sitter-cli@0.27.1
       - run: bash scripts/build_engine_release.sh
         env:
           TRIPLE: x86_64-unknown-linux-gnu
@@ -196,7 +196,7 @@ jobs:
           install: mingw-w64-ucrt-x86_64-gcc make git curl tar
           path-type: inherit
       - shell: msys2 {0}
-        run: npm install -g tree-sitter-cli
+        run: npm install -g tree-sitter-cli@0.27.1
       - shell: msys2 {0}
         run: bash scripts/build_engine_release.sh
         env:
@@ -285,7 +285,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: lts/*
-      - run: npm install -g tree-sitter-cli
+      - run: npm install -g tree-sitter-cli@0.27.1
       - run: bash scripts/build_engine_release.sh
         env:
           TRIPLE: aarch64-apple-darwin

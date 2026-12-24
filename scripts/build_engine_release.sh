@@ -37,6 +37,8 @@ DKJSON_COMMIT=e72ba0c9f5d8b8746fc306f6189a819dbb5cd0be
 DKJSON_SHA256=9d3e5c82dcd572a6a4b764d705f72b948094124b0e338cec0d6dfefea59693b7
 LUASTATIC_COMMIT=c3e1b2ef8f998230fb4c47935e4bdcb1610abab5
 LUASTATIC_SHA256=6fbd8a529a3e5ec2c8609d09f02dcf12ce2f54bae179a673ff555217343f3388
+# the CLI that generates and compiles the grammars; the same version as ci.yml and release-engine.yml
+TREE_SITTER_CLI_VERSION=0.27.1
 
 # macOS ships `shasum`, not GNU `sha256sum`; HOST_OS also picks Lua's make target and how a dynamic module is linked.
 if command -v sha256sum >/dev/null 2>&1; then SHA256_CHECK=(sha256sum -c -); else SHA256_CHECK=(shasum -a 256 -c -); fi
@@ -49,6 +51,26 @@ fetch() {
     echo "error: $1 does not have the pinned sha256 $3" >&2
     exit 1
   }
+}
+
+# clone_pinned <url> <full commit sha> <dir> [--submodules]: exactly that commit, nothing of the history; the build
+# fails when what arrived is another one. Every repository this script compiles comes through here
+# (TESTS/release_pins_spec.lua). Where scripts/ci-setup.sh pins the same grammar, the commit is the same. Bump on
+# purpose.
+clone_pinned() {
+  git init -q "$3"
+  git -C "$3" remote add origin "$1"
+  git -C "$3" fetch -q --depth 1 origin "$2"
+  git -C "$3" checkout -q --detach FETCH_HEAD
+  local head
+  head="$(git -C "$3" rev-parse HEAD)"
+  if [ "$head" != "$2" ]; then
+    echo "error: $1 gave $head instead of the pinned $2" >&2
+    exit 1
+  fi
+  if [ "${4:-}" = "--submodules" ]; then
+    git -C "$3" submodule update --init --recursive --depth 1 --quiet
+  fi
 }
 
 echo "== PUC Lua 5.4 from source"
@@ -90,11 +112,11 @@ LUABIN="$LUAINC/lua"
 [ -n "$EXE_EXT" ] && LUABIN="$LUAINC/lua.exe"
 test -f "$LUALIBA" || { echo "liblua.a missing after build" >&2; exit 1; }
 
-echo "== lua-tree-sitter (--recurse-submodules pins the exact tree-sitter commit it was written against)"
-git clone --quiet --recurse-submodules https://github.com/xcb-xwii/lua-tree-sitter "$work/lua-tree-sitter"
+echo "== lua-tree-sitter (its submodule pins the exact tree-sitter commit it was written against)"
+clone_pinned https://github.com/xcb-xwii/lua-tree-sitter ac8c97ac542b7608f253b6ee9d4cff3cfad5a40f "$work/lua-tree-sitter" --submodules
 
 # The published rock's two packaging defects (PORTABILITY.md, "Step 2"):
-# vendored ICU headers only arrive via --recurse-submodules above, and the
+# vendored ICU headers only arrive with the submodules above, and the
 # rockspec's own `incdirs` omits `tree-sitter/lib/src` -- added here as an
 # extra -I rather than patching the rockspec, since this script never runs
 # `luarocks make` at all (see below).
@@ -117,7 +139,7 @@ mkdir -p "$work/objs"
 )
 ar rcs "$work/lua_tree_sitter.a" "$work"/objs/*.o
 
-git clone --quiet --depth 1 https://github.com/lunarmodules/luafilesystem.git "$work/luafilesystem"
+clone_pinned https://github.com/lunarmodules/luafilesystem.git 146ab458e821cd7617892099fe8e6e399b46185c "$work/luafilesystem"
 gcc -O2 -fPIC -c -I"$LUAINC" "$work/luafilesystem/src/lfs.c" -o "$work/lfs.o"
 ar rcs "$work/lfs.a" "$work/lfs.o"
 
@@ -184,7 +206,7 @@ if ! command -v tree-sitter >/dev/null 2>&1; then
   # construction: the destination is a path this script chose and already
   # knows, not one to rediscover afterward by asking npm, reading `PATH`,
   # or guessing a per-platform layout.
-  npm install --prefix "$work/npm-local" tree-sitter-cli
+  npm install --prefix "$work/npm-local" "tree-sitter-cli@$TREE_SITTER_CLI_VERSION"
   TSC="$work/npm-local/node_modules/.bin/tree-sitter"
   [ -n "$EXE_EXT" ] && TSC="$work/npm-local/node_modules/.bin/tree-sitter.cmd"
 fi
@@ -198,29 +220,31 @@ GSUF="so"
 if [ -n "$EXE_EXT" ]; then
   export _CL_="${_CL_:+$_CL_ }-MT"
 fi
-git clone --quiet --depth 1 https://github.com/tree-sitter-grammars/tree-sitter-lua.git "$work/tree-sitter-lua"
-git clone --quiet --depth 1 https://github.com/tree-sitter/tree-sitter-javascript.git "$work/tree-sitter-javascript"
-git clone --quiet --depth 1 https://github.com/tree-sitter/tree-sitter-typescript.git "$work/tree-sitter-typescript"
-git clone --quiet --depth 1 https://github.com/tree-sitter-grammars/tree-sitter-zig.git "$work/tree-sitter-zig"
-git clone --quiet --depth 1 https://github.com/tree-sitter/tree-sitter-java.git "$work/tree-sitter-java"
-git clone --quiet --depth 1 https://github.com/tree-sitter/tree-sitter-c.git "$work/tree-sitter-c"
-git clone --quiet --depth 1 https://github.com/tree-sitter/tree-sitter-cpp.git "$work/tree-sitter-cpp"
-git clone --quiet --depth 1 https://github.com/tree-sitter/tree-sitter-python.git "$work/tree-sitter-python"
-git clone --quiet --depth 1 https://github.com/tree-sitter/tree-sitter-c-sharp.git "$work/tree-sitter-c-sharp"
-git clone --quiet --depth 1 https://github.com/tree-sitter/tree-sitter-go.git "$work/tree-sitter-go"
-git clone --quiet --depth 1 https://github.com/tree-sitter/tree-sitter-rust.git "$work/tree-sitter-rust"
-git clone --quiet --depth 1 https://github.com/tree-sitter/tree-sitter-php.git "$work/tree-sitter-php"
-git clone --quiet --depth 1 https://github.com/tree-sitter/tree-sitter-ruby.git "$work/tree-sitter-ruby"
-git clone --quiet --depth 1 https://github.com/fwcd/tree-sitter-kotlin.git "$work/tree-sitter-kotlin"
-git clone --quiet --depth 1 https://github.com/UserNobody14/tree-sitter-dart.git "$work/tree-sitter-dart"
-git clone --quiet --depth 1 https://github.com/tree-sitter/tree-sitter-scala.git "$work/tree-sitter-scala"
-git clone --quiet --depth 1 https://github.com/tree-sitter/tree-sitter-haskell.git "$work/tree-sitter-haskell"
-git clone --quiet --depth 1 https://github.com/elixir-lang/tree-sitter-elixir.git "$work/tree-sitter-elixir"
-git clone --quiet --depth 1 https://github.com/WhatsApp/tree-sitter-erlang.git "$work/tree-sitter-erlang"
-git clone --quiet --depth 1 https://github.com/tree-sitter/tree-sitter-ocaml.git "$work/tree-sitter-ocaml"
-git clone --quiet --depth 1 https://github.com/alex-pinkus/tree-sitter-swift.git "$work/tree-sitter-swift"
+clone_pinned https://github.com/tree-sitter-grammars/tree-sitter-lua.git 10fe0054734eec83049514ea2e718b2a56acd0c9 "$work/tree-sitter-lua"
+clone_pinned https://github.com/tree-sitter/tree-sitter-javascript.git 58404d8cf191d69f2674a8fd507bd5776f46cb11 "$work/tree-sitter-javascript"
+clone_pinned https://github.com/tree-sitter/tree-sitter-typescript.git 75b3874edb2dc714fb1fd77a32013d0f8699989f "$work/tree-sitter-typescript"
+clone_pinned https://github.com/tree-sitter-grammars/tree-sitter-zig.git 6479aa13f32f701c383083d8b28360ebd682fb7d "$work/tree-sitter-zig"
+clone_pinned https://github.com/tree-sitter/tree-sitter-java.git e10607b45ff745f5f876bfa3e94fbcc6b44bdc11 "$work/tree-sitter-java"
+clone_pinned https://github.com/tree-sitter/tree-sitter-c.git d15369af3cb6031badc69eb02c809f5894bd6234 "$work/tree-sitter-c"
+clone_pinned https://github.com/tree-sitter/tree-sitter-cpp.git f41e1a044c8a84ea9fa8577fdd2eab92ec96de02 "$work/tree-sitter-cpp"
+clone_pinned https://github.com/tree-sitter/tree-sitter-python.git 26855eabccb19c6abf499fbc5b8dc7cc9ab8bc64 "$work/tree-sitter-python"
+clone_pinned https://github.com/tree-sitter/tree-sitter-c-sharp.git cac6d5fb595f5811a076336682d5d595ac1c9e85 "$work/tree-sitter-c-sharp"
+clone_pinned https://github.com/tree-sitter/tree-sitter-go.git 2346a3ab1bb3857b48b29d779a1ef9799a248cd7 "$work/tree-sitter-go"
+clone_pinned https://github.com/tree-sitter/tree-sitter-rust.git 77a3747266f4d621d0757825e6b11edcbf991ca5 "$work/tree-sitter-rust"
+clone_pinned https://github.com/tree-sitter/tree-sitter-php.git 58d5643086ae60e93a3746cca648363ee97c8761 "$work/tree-sitter-php"
+clone_pinned https://github.com/tree-sitter/tree-sitter-ruby.git ad907a69da0c8a4f7a943a7fe012712208da6dee "$work/tree-sitter-ruby"
+clone_pinned https://github.com/fwcd/tree-sitter-kotlin.git d6af96d2e23ef0a8ff5ab512864378cf08fba311 "$work/tree-sitter-kotlin"
+clone_pinned https://github.com/UserNobody14/tree-sitter-dart.git 0038280b774b65c1b89ba7fec50624d8baed9fe1 "$work/tree-sitter-dart"
+clone_pinned https://github.com/tree-sitter/tree-sitter-scala.git c1e2b1adf4fd4a2db26ffe6956548864d66a282b "$work/tree-sitter-scala"
+clone_pinned https://github.com/tree-sitter/tree-sitter-haskell.git 98aedbd2d6947a168ba3ba3755d70b0cb6b78395 "$work/tree-sitter-haskell"
+clone_pinned https://github.com/elixir-lang/tree-sitter-elixir.git 8361af680e6a25bd0cf2467f9134e452592fe841 "$work/tree-sitter-elixir"
+clone_pinned https://github.com/WhatsApp/tree-sitter-erlang.git 4719fbf419c55d2487899c4f44e50b61a1b3989d "$work/tree-sitter-erlang"
+clone_pinned https://github.com/tree-sitter/tree-sitter-ocaml.git a1c562e73ab787dcc69fdc2e5510c53bbce5364f "$work/tree-sitter-ocaml"
+clone_pinned https://github.com/alex-pinkus/tree-sitter-swift.git 722a65a4e1d504534a7dde2053cf6d98e746d9b3 "$work/tree-sitter-swift"
 # Swift ships no generated parser, unlike every other grammar here, so this
 # one grammar needs `generate` before `build`.
+#
+# `npm ci`: exactly what the lockfile of the pinned commit names.
 #
 # Three things about this line, each of which cost a failed Windows run:
 #
@@ -238,7 +262,7 @@ git clone --quiet --depth 1 https://github.com/alex-pinkus/tree-sitter-swift.git
 #     cost a round trip each time. A quiet success is not worth a silent
 #     failure.
 echo "== swift: generate (the one grammar shipping no parser)"
-(cd "$work/tree-sitter-swift"   && npm install --ignore-scripts --no-audit --no-fund   && "$TSC" generate)
+(cd "$work/tree-sitter-swift"   && npm ci --ignore-scripts --no-audit --no-fund   && "$TSC" generate)
 "$TSC" build --output "$work/grammars/lua.$GSUF" "$work/tree-sitter-lua"
 "$TSC" build --output "$work/grammars/javascript.$GSUF" "$work/tree-sitter-javascript"
 "$TSC" build --output "$work/grammars/typescript.$GSUF" "$work/tree-sitter-typescript/typescript"
