@@ -40,9 +40,7 @@
 
 require("docmap.editor.browse.@types")
 
-local contextmenu = require("ui.contextmenu")
 local filter = require("docmap.editor.browse.filter")
-local kit = require("ui.kit")
 local map = require("lib.nvim.bindings.keymap")
 -- Names the command, not the module path. `:DocBrowse` is what the reader
 -- typed; `docmap.editor.browse` is an implementation detail that grew
@@ -56,6 +54,11 @@ local trail_store = require("docmap.editor.browse.trail_store")
 local view = require("docmap.editor.browse.view")
 
 local list = require("lib.nvim.ui.list")
+local ui_nvim = require("docmap.editor.ui_nvim")
+
+-- ui.nvim, loaded by `open()` and not here: without it this file still loads (`keyspecs`, `close`, `is_open`), and
+-- `open()` says what is missing. Everything else that uses these runs in an open browser.
+local contextmenu, kit, history, CLEAR
 
 local exit_code = require("docmap.core.exit_code")
 local git_read = require("docmap.core.git_read")
@@ -376,9 +379,6 @@ end
 -- never mutated after `filter.parse`, so sharing the reference across
 -- snapshots is safe.
 local SNAP_KEYS = { "mode", "id", "fn", "dir", "depth", "cursor", "sha", "filter", "filter_raw" }
-
-local history = kit.history
-local CLEAR = history.CLEAR
 
 ---Keep the entry for the position being left in step with the window before
 ---moving off it, so coming back restores the row the user was actually on
@@ -1592,6 +1592,15 @@ function M.open(opts)
     type(opts.root) == "string" and opts.root ~= "",
     "docmap.browse.open: opts.root is required"
   )
+
+  local problem = ui_nvim.problem(ui_nvim.BROWSER)
+  if problem then
+    notify.error(i18n.t("editor.browse.needs-ui-nvim", { problem = problem }))
+    return false
+  end
+  contextmenu, kit = require("ui.contextmenu"), require("ui.kit")
+  history = kit.history
+  CLEAR = history.CLEAR
 
   M.close()
 

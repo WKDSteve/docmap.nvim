@@ -18,6 +18,7 @@ local M = {}
 
 local i18n = require("docmap.core.i18n")
 local soft_require = require("docmap.core.soft_require")
+local ui_nvim = require("docmap.editor.ui_nvim")
 
 -- vim.health shim (start/ok/warn/error/info exist on all supported versions).
 local H = vim.health or {}
@@ -124,7 +125,6 @@ local DEPS = {
   "lib.nvim.bindings.usercmd",
   "lib.nvim.bindings.autocmd",
   "lib.nvim.debounce",
-  "ui.kit",
   "lib.nvim.fs.read",
   "lib.nvim.fs.mkdirp",
   "lib.nvim.fs.is_subpath",
@@ -243,6 +243,17 @@ function M.check()
       i18n.t("health.lib.missing", { missing = #missing, count = #DEPS }),
       advice("health.lib.missing.advice", { modules = table.concat(missing, ", ") })
     )
+  end
+
+  -- A warning and not an error: the map is generated and checked without it.
+  local ui_problem = ui_nvim.problem(ui_nvim.BROWSER)
+  if ui_problem then
+    h_warn(
+      i18n.t("health.ui-nvim.missing", { problem = ui_problem }),
+      advice("health.ui-nvim.missing.advice")
+    )
+  else
+    h_ok(i18n.t("health.ui-nvim.ok"))
   end
 
   -- Optional tools ---------------------------------------------------------
