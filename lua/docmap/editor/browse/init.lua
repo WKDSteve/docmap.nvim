@@ -310,7 +310,9 @@ local function render(st)
   -- An empty result says so. A blank list column is the one outcome a reader
   -- cannot tell apart from a broken render, and one typo reaches it.
   if #kept == 0 and st.filter then
-    kept = { { kind = "message", label = ("(no row matches — %d hidden)"):format(hidden) } }
+    kept = {
+      { kind = "message", label = i18n.t("editor.browse.list.filtered-out", { count = hidden }) },
+    }
   end
   st.entries = kept
 
@@ -1438,9 +1440,9 @@ cheatsheet = function(st)
     -- the list looks like it was never there.
     local suffix = ""
     if spec.disabled then
-      suffix = "   (disabled)"
+      suffix = "   " .. i18n.t("editor.browse.help.disabled")
     elseif not applies_in(spec, st.mode) then
-      suffix = "   (not in this mode)"
+      suffix = "   " .. i18n.t("editor.browse.help.other-mode")
     end
     lines[#lines + 1] = ("  %-" .. pad .. "s%s%s"):format(lhs, i18n.t(spec.desc_key), suffix)
   end
@@ -1460,13 +1462,13 @@ cheatsheet = function(st)
   if st.opts.menu ~= false then
     lines[#lines + 1] = ("  %-" .. pad .. "s%s"):format(
       "<RightMouse>",
-      "context menu with the rows above"
+      i18n.t("editor.browse.help.menu")
     )
     lines[#lines + 1] = ""
   end
 
   kit.viewer({
-    title = (" DocBrowse keys — %s "):format(st.mode),
+    title = " " .. i18n.t("editor.browse.float.help", { mode = st.mode }) .. " ",
     lines = lines,
     theme = st.opts.theme,
     filetype = "docmap-browse-help",
