@@ -23,7 +23,7 @@ ROOT="$(pwd)"
 #   c: Neovim ships that parser. A grammar named here that is missing under CI is red where a spec asks
 #   `H.no_parser` (TESTS/harness.lua), not "n/a".
 #   java, scala, c_sharp (v0.23.5), php, ruby: the *_calls_spec.lua and *_bindings_spec.lua of these languages.
-#   haskell, ocaml (+ocaml_interface), zig: lang_*_spec.lua and *_calls_spec.lua; the revisions nvim-treesitter pins.
+#   haskell (v0.24.1), ocaml (+ocaml_interface), zig: lang_*_spec.lua and *_calls_spec.lua.
 # Only grammars of the GitHub organisations tree-sitter and tree-sitter-grammars are built here. Not here: swift,
 # kotlin, dart, elixir and erlang (the grammars used elsewhere are not from those two, and swift's ships no generated
 # parser.c), so their specs print "n/a" themselves instead of asking `H.no_parser`.
@@ -39,7 +39,7 @@ GRAMMARS=(
   "c_sharp cac6d5fb595f5811a076336682d5d595ac1c9e85"
   "php 58d5643086ae60e93a3746cca648363ee97c8761"
   "ruby ad907a69da0c8a4f7a943a7fe012712208da6dee"
-  "haskell 98aedbd2d6947a168ba3ba3755d70b0cb6b78395"
+  "haskell 97288e585b0bd44199720280d067fa35bacd81ff"
   "ocaml a1c562e73ab787dcc69fdc2e5510c53bbce5364f"
   "zig 6479aa13f32f701c383083d8b28360ebd682fb7d"
 )
