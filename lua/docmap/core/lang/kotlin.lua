@@ -375,6 +375,11 @@ local CALLS = {
       or kind == "anonymous_function"
   end,
 
+  -- An extension function sees the members of its receiver before any top-level one.
+  open = function(node)
+    return node:type() == "function_declaration" and child_of(node, "receiver_type") ~= nil
+  end,
+
   scope = function(node, src)
     local kind = node:type()
     if
@@ -423,7 +428,7 @@ local function call_context(root, src)
       else
         local alias = child_of(header, "import_alias")
         local alias_name = alias and child_of(alias, "type_identifier")
-        local name = alias_name and text_of(alias_name, src) or path:match("([%w_]+)$")
+        local name = alias_name and text_of(alias_name, src) or path:match("([%w_\128-\255]+)$")
         -- An import names a type or a function and does not say which.
         if name then
           imports.types[name] = path

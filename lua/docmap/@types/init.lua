@@ -531,6 +531,7 @@
 ---@field package string? Package or namespace to look in; `nil` for the calling file itself, `"@own"` for the calling file's own package (Swift: its target).
 ---@field file string? Look in the file this relative import specifier names (Ruby, Dart).
 ---@field name string The function's declared name there.
+---@field inherited string? The written name, where an inherited member could be meant instead of this target.
 
 ---@class Docmap.CallExternal
 ---@field module string
