@@ -525,6 +525,32 @@ local function call_rules(root, src)
         if name then
           out[#out + 1] = text_of(name, src)
         end
+      elseif kind == "for_loop_parts" then
+        local name = node:field("name")[1]
+        if name then
+          out[#out + 1] = text_of(name, src)
+        end
+      elseif
+        kind == "catch_parameters"
+        or kind == "variable_pattern"
+        or kind == "constant_pattern"
+      then
+        for child in node:iter_children() do
+          if child:type() == "identifier" then
+            out[#out + 1] = text_of(child, src)
+          end
+        end
+      end
+      -- A local function is a name of the body it is written in; the walk does not come here for it.
+      for child in node:iter_children() do
+        if child:type() == "local_function_declaration" then
+          local lambda = child_of(child, "lambda_expression")
+          local signature = lambda and child_of(lambda, "function_signature")
+          local name = signature and child_of(signature, "identifier")
+          if name then
+            out[#out + 1] = text_of(name, src)
+          end
+        end
       end
       return out
     end,
@@ -618,7 +644,8 @@ local function call_rules(root, src)
       local prefix
       if prefixes[head] and #parts > 1 then
         prefix = head
-        parts = { unpack(parts, 2) }
+        -- Not `unpack`, which the standalone build's PUC Lua does not have.
+        parts = vim.list_slice(parts, 2)
       end
       if #parts == 1 then
         -- A function, or a class's unnamed constructor.
