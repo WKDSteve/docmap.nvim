@@ -310,6 +310,10 @@ local function targets_of(lang, file, frames, types, top, parts, constructs)
     end
     for i = #frames, 1, -1 do
       local scope = frames[i].scope
+      -- In an extension function `this` is the receiver, not the type around it.
+      if frames[i].open then
+        return nil
+      end
       if scope then
         if not scope.name then
           return nil
