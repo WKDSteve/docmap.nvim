@@ -73,13 +73,13 @@ return function(H)
       },
     }
 
-    local home = api.nvim_get_current_win()
+    local home, home_buf = api.nvim_get_current_win(), api.nvim_get_current_buf()
     -- one window, the one of the harness, which no case closes
     local function alone()
       api.nvim_set_current_win(home)
       vim.cmd("silent! only")
+      api.nvim_win_set_buf(home, home_buf) -- deleting the preview would close a window that shows it
     end
-    local home_buf = api.nvim_get_current_buf()
     local function buffer(lines)
       local buf = api.nvim_create_buf(true, false)
       api.nvim_buf_set_lines(buf, 0, -1, false, lines)
@@ -96,7 +96,8 @@ return function(H)
         return { kill = function() end }
       end
 
-      for name, command in pairs(commands) do
+      for _, name in ipairs({ "annotate", "diff" }) do
+        local command = commands[name]
         local asked_win, other_win, other_buf
         local function ask_and_leave()
           alone()
