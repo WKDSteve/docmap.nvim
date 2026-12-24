@@ -72,6 +72,7 @@ the question you arrived with. The four to reach for first:
 - [Testing contract](docs/testing-contract.md) — which specs a change touches, from the require graph: freshness, explicit gaps, consumers in other repositories, and a "has specs" column in the map.
 - [Integrations](docs/integrations.md) — the context-menu entries.
 - [Health](docs/health.md) — what `:checkhealth docmap` reports, including the declared external tools.
+- [Glossary](docs/GLOSSARY.md) — the words this plugin uses, with references.
 - [Bindings cheatsheet](docs/BINDINGS.md) — every keymap, user command and autocommand.
 - [Workflow](docs/WORKFLOW.md) — which panel answers which question: Trail versus filter versus fuzzy jump.
 
