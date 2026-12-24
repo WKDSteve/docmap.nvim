@@ -69,6 +69,21 @@ return function(H)
     uv.fs_rename = rename
     eq(written, false)
     eq(table.concat(vim.fn.readfile(file), "\n"), before)
+
+    -- and nothing of it is lost: the next flush writes it, without a new change
+    ok(store.flush())
+    ok(store.save_named(root, "base"))
+    uv.fs_rename = function()
+      return nil, "crash"
+    end
+    trail.toggle(root, pin("b")) -- unpinned while the disk refuses
+    store.schedule(root)
+    local saved_ok = store.save_named(root, "kept")
+    uv.fs_rename = rename
+    eq(saved_ok, false)
+    ok(store.flush())
+    ok(read().saved.kept, "the named trail is in the file")
+    ok(not ids(read().current):find("b", 1, true), "the removed pin is not")
   end)
 
   store.reset()
