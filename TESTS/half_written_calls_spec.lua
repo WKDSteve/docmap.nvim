@@ -5,7 +5,8 @@
 return function(H)
   local eq = H.eq
 
-  if not pcall(vim.treesitter.language.add, "ruby") then
+  local ran_add, added = pcall(vim.treesitter.language.add, "ruby")
+  if not (ran_add and added) then
     H.no_parser("ruby", "half_written_calls")
     return
   end

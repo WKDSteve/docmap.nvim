@@ -5,7 +5,8 @@
 return function(H)
   local eq = H.eq
 
-  if not pcall(vim.treesitter.language.add, "scala") then
+  local ran_add, added = pcall(vim.treesitter.language.add, "scala")
+  if not (ran_add and added) then
     H.no_parser("scala", "scala_bindings")
     return
   end
