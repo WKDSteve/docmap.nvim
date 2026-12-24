@@ -363,6 +363,10 @@ end
 ---@return Docmap.Docs.InlineLink[]
 function M.reference_links(content)
   local out, pos, seen, open = {}, 1, {}, false
+  if not content:find("]:", 1, true) then
+    -- Most files define none, and following the paragraphs line by line is the expensive part.
+    return out
+  end
   for raw in (content .. "\n"):gmatch("([^\n]*)\n") do
     -- A CRLF file read in binary mode (as on POSIX) keeps its `\r`; it ends the line, not the destination,
     -- or the same README would be judged differently on Windows and on the CI runner.
