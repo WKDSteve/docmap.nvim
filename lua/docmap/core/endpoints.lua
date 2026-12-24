@@ -323,6 +323,63 @@ local function imports_next(requires)
   return false
 end
 
+---@param requires string[]?
+---@return boolean
+local function imports_remix(requires)
+  for _, mod in ipairs(requires or {}) do
+    if mod:sub(1, 11) == "@remix-run/" then
+      return true
+    end
+  end
+  return false
+end
+
+---The segments of a Remix flat route name: dots separate them, except inside `[...]`, which also escapes them.
+---@param name string
+---@return { raw: string, escaped: boolean }[]
+local function remix_segments(name)
+  local out, raw, escaped, bracket = {}, "", false, false
+  for c in name:gmatch(".") do
+    if c == "[" and not bracket then
+      bracket, escaped, raw = true, true, raw .. c
+    elseif c == "]" and bracket then
+      bracket, raw = false, raw .. c
+    elseif c == "." and not bracket then
+      out[#out + 1] = { raw = raw, escaped = escaped }
+      raw, escaped = "", false
+    else
+      raw = raw .. c
+    end
+  end
+  out[#out + 1] = { raw = raw, escaped = escaped }
+  return out
+end
+
+---What one Remix segment is and what it adds to the URL (nil: nothing).
+---@param seg { raw: string, escaped: boolean }
+---@return Docmap.RouteKind kind, string? part
+local function remix_kind(seg)
+  local name = seg.raw
+  if seg.escaped then
+    return "static", (name:gsub("[%[%]]", ""))
+  end
+  if name:sub(1, 1) == "_" then
+    return "group", nil
+  end
+  -- a trailing underscore only leaves the parent's layout, the URL is the same
+  local part = (name:gsub("_$", ""))
+  if part:match("^%(.+%)$") then
+    return "optional", part
+  end
+  if part == "$" then
+    return "catchall", part
+  end
+  if part:sub(1, 1) == "$" then
+    return "dynamic", part
+  end
+  return "static", part
+end
+
 ---One segment of a route tree.
 ---@alias Docmap.RouteKind "root"|"static"|"dynamic"|"catchall"|"optional"|"group"|"slot"|"intercept"
 
@@ -338,8 +395,8 @@ end
 
 ---One route tree: an `app` or a `pages` directory.
 ---@class Docmap.RouteRoot : Docmap.RouteNode
----@field router "app"|"pages"
----@field framework string? `"next"` with evidence, nil when only the shape matched.
+---@field router "app"|"pages"|"remix"
+---@field framework string? `"next"` or `"remix"` with evidence, nil when only the shape matched.
 ---@field routes integer How many routes the tree has.
 
 ---@class Docmap.Routes
@@ -380,6 +437,7 @@ function M.file_routes(ir)
         parts = split(source:match("^(.*)/[^/]+$") or ""),
         stem = stem,
         next = imports_next(node.requires_external),
+        remix = imports_remix(node.requires_external),
       }
     end
   end
@@ -389,10 +447,37 @@ function M.file_routes(ir)
 
   -- Which root a file belongs to: the first `app` or `pages` on its path.
   local candidates = {} -- root dir -> { router, files, evidence... }
+  -- An `app` directory with a `routes` directory and an import of Remix below it is a Remix app, not a Next.js one.
+  local remix = {} -- app dir -> true
+  local has_routes = {}
+  for _, file in ipairs(files) do
+    for i, part in ipairs(file.parts) do
+      if part == "app" and file.parts[i + 1] == "routes" then
+        has_routes[table.concat(file.parts, "/", 1, i)] = true
+      end
+    end
+  end
+  for _, file in ipairs(files) do
+    local path = table.concat(file.parts, "/") .. "/"
+    for app in pairs(has_routes) do
+      if file.remix and path:sub(1, #app + 1) == app .. "/" then
+        remix[app] = true
+      end
+    end
+  end
   for _, file in ipairs(files) do
     for i, part in ipairs(file.parts) do
       if part == "app" or part == "pages" then
         local dir = table.concat(file.parts, "/", 1, i)
+        if part == "app" and remix[dir] then
+          if file.parts[i + 1] == "routes" then
+            local rdir = dir .. "/routes"
+            candidates[rdir] = candidates[rdir]
+              or { dir = rdir, router = "remix", depth = i + 1, files = {} }
+            table.insert(candidates[rdir].files, file)
+          end
+          break
+        end
         local root = candidates[dir]
         if not root then
           root = { dir = dir, router = part, depth = i, files = {} }
@@ -416,7 +501,9 @@ function M.file_routes(ir)
         is_route_tree = true
       end
     end
-    if cand.router == "pages" then
+    if cand.router == "remix" then
+      cand.framework, is_route_tree = "remix", true
+    elseif cand.router == "pages" then
       cand.framework = (is_route_tree or uses_next) and "next" or nil
       is_route_tree = is_route_tree or uses_next
     else
@@ -480,7 +567,49 @@ function M.file_routes(ir)
       for i = cand.depth + 1, #file.parts do
         names[#names + 1] = file.parts[i]
       end
-      if cand.router == "app" then
+      if cand.router == "remix" then
+        -- a route is a file of `routes/`, or `route`/`index` in a folder of it; other files of a folder are helpers
+        local name
+        if #names == 0 then
+          name = file.stem
+        elseif #names == 1 and (file.stem == "route" or file.stem == "index") then
+          name = names[1]
+        end
+        if name then
+          local at, dir, index, last = root, cand.dir, false, "static"
+          local segments = remix_segments(name)
+          for i, seg in ipairs(segments) do
+            if i == #segments and seg.raw == "_index" then
+              index = true
+            else
+              local kind, part = remix_kind(seg)
+              dir = dir .. "/" .. seg.raw
+              local child = by_dir[dir]
+              if not child then
+                child = {
+                  segment = seg.raw,
+                  kind = kind,
+                  part = part,
+                  dir = dir,
+                  node = dir_node[dir],
+                  files = {},
+                  children = {},
+                }
+                by_dir[dir] = child
+                at.children[#at.children + 1] = child
+              end
+              at, last = child, kind
+            end
+          end
+          if index then
+            at.files.index = file.id
+          elseif last == "group" then
+            at.files.layout = file.id
+          else
+            at.files.page = file.id
+          end
+        end
+      elseif cand.router == "app" then
         local private = false
         for _, name in ipairs(names) do
           private = private or name:sub(1, 1) == "_"
@@ -506,8 +635,14 @@ function M.file_routes(ir)
       if node.kind == "intercept" or node.kind == "slot" then
         url = nil
       elseif url and node.kind ~= "root" and node.kind ~= "group" then
-        url = (url == "/" and "" or url) .. "/" .. node.segment
+        url = (url == "/" and "" or url) .. "/" .. (node.part or node.segment)
       end
+      -- Remix: beside an index the file of the same name is the layout around it
+      if node.files.index then
+        node.files.layout = node.files.page or node.files.layout
+        node.files.page, node.files.index = node.files.index, nil
+      end
+      node.part = nil
       api = api or (cand.router == "pages" and node.dir == cand.dir .. "/api")
       if node.files.page or node.files.route then
         node.url = url

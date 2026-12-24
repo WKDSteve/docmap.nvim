@@ -1240,7 +1240,7 @@ return [[
     intercept: "page.routes.kind.intercept"
   };
   // The names Next.js gives its two routers, not words of this page.
-  var ROUTERS = { app: "App Router", pages: "Pages Router" };
+  var ROUTERS = { app: "App Router", pages: "Pages Router", remix: "Remix" };
 
   // Every segment of every route tree by its key, built once: the trees do
   // not change while the page is open.
@@ -1298,7 +1298,7 @@ return [[
     if(n.kind !== "static" && n.kind !== "root") tip.push(t(ROUTE_KINDS[n.kind]));
     if(n.kind === "root") tip.push(top.framework === "next"
       ? "Next.js " + ROUTERS[top.router]
-      : t("page.routes.tip.no-next"));
+      : top.framework === "remix" ? ROUTERS.remix : t("page.routes.tip.no-next"));
     files.forEach(function(role){ tip.push(role + ": " + n.files[role]); });
     var open = n.files.page || n.files.route || n.files[files[0] ] || n.node || null;
     return {

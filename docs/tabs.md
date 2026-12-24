@@ -129,8 +129,11 @@ a dashed frame, and the tooltip lists the files of the segment. With the
 center outside every route tree all trees are drawn side by side; a click
 re-centers on a segment's directory (the link carries it as `center=`), and
 ▲ Up goes back. Zoom, Sideways, dimming, the right-click menu and the SVG
-export work as in Modules. SvelteKit, Nuxt and Remix are not read: their
-route files are `.svelte`/`.vue` files or need a naming table of their own.
+export work as in Modules. **Remix** is read too: an `app/routes` directory below an `app` in which a file imports
+`@remix-run/…`. A file there (or `route`/`index` in a folder of it) is a route, dots separate the segments, `$id` is
+dynamic, `$` a catch-all, `($lang)` optional, a leading `_` is no part of the URL, a trailing `_` only leaves the
+layout, `_index` is the page of its parent and `[.]` is a plain dot. SvelteKit and Nuxt are not read: their route
+files are `.svelte`/`.vue` files.
 Routes registered by a call (`app.get("/path", handler)`) are rows in the
 Analysis tab's Endpoints panel, which says when a tree routes by file and
 links here. The exact rule is in `core/endpoints.lua`.
