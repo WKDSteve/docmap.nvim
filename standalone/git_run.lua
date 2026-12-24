@@ -5,7 +5,9 @@
 ---
 --- Pulled out of `standalone/docmap.lua` so it can be tested without `lfs`,
 --- `dkjson` or the vim shim (`TESTS/git_run_spec.lua`): it needs only `io`,
---- `os` and `string` (and `core/git_read.lua`, which needs no `vim` either).
+--- `os` and `string`. `M.run` also needs `core/git_read.lua` (no `vim` either),
+--- and loads it itself: the shim takes `M.command_line` from here in programs
+--- that have only the repository root on `package.path`, not its `lua/`.
 ---
 --- ## A `%` in a git format, under cmd.exe
 ---
@@ -25,7 +27,6 @@
 local M = {}
 
 local shell_quote = require("standalone.shell_quote")
-local git_read = require("docmap.core.git_read")
 
 ---A byte of a format value that is spelled as git's own `%xNN` placeholder in
 ---the configuration file: control bytes (git's formats here use `\31` and
@@ -213,7 +214,7 @@ function M.run(o, args, windows)
     return nil, root_err
   end
 
-  local cmd = git_read.cmd(args, o.root)
+  local cmd = require("docmap.core.git_read").cmd(args, o.root)
   local line, cleanup = M.command_line(cmd, windows)
   if not line then
     return nil, cleanup --[[@as string]]

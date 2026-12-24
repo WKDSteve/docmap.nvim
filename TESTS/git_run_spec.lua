@@ -14,6 +14,32 @@ return function(H)
   local git_run = require("standalone.git_run")
   local windows = package.config:sub(1, 1) == "\\"
 
+  -- Its hosts ----------------------------------------------------------------
+
+  do
+    -- rules_results.lua, rules_agent_smoke.lua and selfcheck_behavior.lua have only the repository root on
+    -- `package.path`: the shim's `vim.fn.system` has to build its line there without a module of `lua/`.
+    local names = { "standalone.git_run", "docmap.core.git_read" }
+    local loaded, preload = {}, package.preload["docmap.core.git_read"]
+    for _, name in ipairs(names) do
+      loaded[name], package.loaded[name] = package.loaded[name], nil
+    end
+    package.preload["docmap.core.git_read"] = function()
+      error("not on the path of this host")
+    end
+    local built, line = pcall(function()
+      return (require("standalone.git_run").command_line({ "git", "--version" }, windows))
+    end)
+    package.preload["docmap.core.git_read"] = preload
+    for _, name in ipairs(names) do
+      package.loaded[name] = loaded[name]
+    end
+    ok(
+      built and type(line) == "string",
+      "git_run: a line needs no module of lua/ — " .. tostring(line)
+    )
+  end
+
   -- The rewrite --------------------------------------------------------------
 
   do
