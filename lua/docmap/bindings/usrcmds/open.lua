@@ -11,6 +11,30 @@ local i18n = require("docmap.core.i18n")
 
 local M = {}
 
+---Hand the generated page to the system's opener: the one place that decides under which address. `:DocMap open`,
+---`here`, `at`, `graph` and `gO` in `:DocBrowse` all come through here.
+---@param root string  the project the page belongs to
+---@param target string  absolute path of its `index.html`; the caller has checked that it exists
+---@param hash string? Fragment including the leading "#", or nil for the default view.
+function M.show(root, target, hash)
+  -- Prefer the server when one is running: same page, but over an origin
+  -- where `fetch` is allowed, which is the only way the History tab can
+  -- ask anything. Without a server this stays exactly what it always was.
+  -- Only the server of this very project: one started for another tree serves that tree's map.
+  local info = require("docmap.editor.serve").info()
+  if info and vim.fs.normalize(info.root) == vim.fs.normalize(root) then
+    require("lib.nvim.cross.open_default")(info.url .. (hash or ""))
+    return
+  end
+
+  -- A fragment is only meaningful on a URL. Appended to a bare filesystem
+  -- path it becomes part of the filename, and every opener this dispatches
+  -- to (`explorer.exe`, `open`, `xdg-open`) then looks for a file called
+  -- `index.html#tab=…` and fails silently. The plain no-fragment path stays
+  -- a filesystem path, which is what it has always been.
+  require("lib.nvim.cross.open_default")(hash and (vim.uri_from_fname(target) .. hash) or target)
+end
+
 ---Build the opener for `ctx`.
 ---
 ---A closure rather than a function taking the whole context, because it is
@@ -46,23 +70,7 @@ function M.opener(cfg, notify, command_name, generate)
       return false
     end
 
-    -- Prefer the server when one is running: same page, but over an origin
-    -- where `fetch` is allowed, which is the only way the History tab can
-    -- ask anything. Without a server this stays exactly what it always was.
-    local serve = require("docmap.editor.serve")
-    local info = serve.info()
-    if info then
-      require("lib.nvim.cross.open_default")(info.url .. (hash or ""))
-      return true
-    end
-
-    -- A fragment is only meaningful on a URL. Appended to a bare filesystem
-    -- path it becomes part of the filename, and every opener this dispatches
-    -- to (`explorer.exe`, `open`, `xdg-open`) then looks for a file called
-    -- `index.html#tab=…` and fails silently. The plain no-fragment path stays
-    -- a filesystem path, which is what it has always been.
-    local url = hash and (vim.uri_from_fname(target) .. hash) or target
-    require("lib.nvim.cross.open_default")(url)
+    M.show(cfg.root, target, hash)
     return true
   end
   return function(hash)

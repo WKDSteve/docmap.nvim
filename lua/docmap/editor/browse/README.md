@@ -90,7 +90,7 @@ place, keeping its subscribers.
 | `gd` | Open the source at the line, closing the browser |
 | `gq` | Current list into the quickfix list |
 | `gI` | Blast radius of the selected node into the quickfix list |
-| `gO` | Open the generated page at this exact position |
+| `gO` | Open the generated page at the module of the selected row |
 | `gD` | The opened commit's diff in a scratch buffer (History) |
 | `gs` | Send the selected route as a request via `runtime-analysis.nvim` (Endpoints) |
 | `p` | Pin / unpin the entry under the cursor |
@@ -190,11 +190,13 @@ with the one two panes over would be worse than no figure. On a *function*
 entry the answer is its module's radius, which is the only accurate one: the
 require graph has no finer grain than a module.
 
-`gO` hands the current position to the generated page. The navigator knows
-mode, center, direction, depth and function; the page's whole state lives in
-its URL fragment. So it is a `format()` and the existing opener, and it
-answers "actually, I want to see that as a picture" without having to find the
-place again.
+`gO` opens the generated page at the module of the row under the cursor, the
+same target as `gI`; on a row without a module that is the centered node. The
+navigator knows mode, direction, depth and function; the page's whole state
+lives in its URL fragment. So it is a `format()` and the opener of
+`:DocMap open`: the address of the server while `:DocMap serve` runs for this
+project, the file otherwise. It answers "actually, I want to see that as a
+picture" without having to find the place again.
 
 ## Loaded mode
 

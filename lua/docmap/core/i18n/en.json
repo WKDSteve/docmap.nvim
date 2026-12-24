@@ -261,7 +261,7 @@
     "editor.browse.key.impact": "blast radius into the quickfix list (closes)",
     "editor.browse.key.lookup": "detail pane: explain the `code` word under the cursor",
     "editor.browse.key.move": "move; the detail pane follows",
-    "editor.browse.key.open_page": "open the generated page here",
+    "editor.browse.key.open_page": "open the generated page at the module under the cursor",
     "editor.browse.key.pin": "pin / unpin the entry under the cursor",
     "editor.browse.key.quickfix": "current list into the quickfix list (closes)",
     "editor.browse.key.search": "fuzzy jump across modules and functions",

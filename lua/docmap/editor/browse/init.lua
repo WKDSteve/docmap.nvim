@@ -817,12 +817,14 @@ local function show_diff(st)
   pcall(vim.api.nvim_buf_set_name, buf, ("docmap://diff/%s"):format(sha:sub(1, 10)))
 end
 
----`gO` — hand the current position over to the generated HTML page.
+---`gO` — open the generated HTML page at the module of the row under the cursor.
 ---
----The navigator knows mode, center, direction, depth and function; the page's
----whole state lives in its URL fragment. So this is a `format()` and the
----existing opener — and it answers "actually, I want to see that as a
----picture" without hunting for the place again.
+---The same target as `gI`: what the detail pane describes, and on a row
+---without a module the centered node. The navigator knows mode, direction,
+---depth and function; the page's whole state lives in its URL fragment. So
+---this is a `format()` and the opener of `:DocMap open` — and it answers
+---"actually, I want to see that as a picture" without hunting for the place
+---again.
 ---@param st table
 ---@param made? boolean  the page was made for this call: do not offer it again
 local function open_in_browser(st, made)
@@ -856,19 +858,25 @@ local function open_in_browser(st, made)
     return
   end
 
+  local entry = selected(st)
+  local id = (entry and entry.id) or st.id
   -- The page has no Structure mode; its equivalent is the Modules hierarchy.
   local view_name = st.mode == "structure" and "modules" or st.mode
   local hash = ("#tab=hierarchy&center=%s&view=%s&dir=%s&depth=%d"):format(
-    vim.uri_encode(st.id, "rfc2396"),
+    vim.uri_encode(id, "rfc2396"),
     view_name,
     st.dir or "out",
     st.depth or 2
   )
   if st.mode == "calls" and st.fn then
-    hash = hash .. "&fn=" .. vim.uri_encode(st.id .. "#" .. st.fn, "rfc2396")
+    -- the page takes a function of the module it is centered on, so a row brings its own
+    local fn = entry and entry.id and entry.fn or (id == st.id and st.fn)
+    if fn then
+      hash = hash .. "&fn=" .. vim.uri_encode(id .. "#" .. fn, "rfc2396")
+    end
   end
 
-  require("lib.nvim.cross.open_default")(vim.uri_from_fname(target) .. hash)
+  require("docmap.bindings.usrcmds.open").show(source.norm_root(st.opts.root), target, hash)
 end
 
 ---`gs` — send the selected route as a request via `runtime-analysis.nvim`,

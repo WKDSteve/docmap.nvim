@@ -675,7 +675,7 @@ do at all: jump to the source at the line (`gd`), fill the quickfix list
 | `gd` | Jump to the source |
 | `gq` | Fill the quickfix list |
 | `gI` | Impact — the transitive `required_by` closure |
-| `gO` | Open the HTML page at this position |
+| `gO` | Open the HTML page at the module under the cursor (through the server while `:DocMap serve` runs) |
 | `gD` | The opened commit's diff |
 | `p` | Pin / unpin the entry under the cursor |
 | `d` | Unpin (Trail) |
