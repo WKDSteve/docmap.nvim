@@ -57,6 +57,30 @@
 
 local M = {}
 
+---The arguments after `git` for a patch `parse_diff` can read, whatever the reader's git configuration says:
+---`diff.noprefix` and `diff.mnemonicPrefix` change the `a/` `b/` of the header paths, `color.ui = always` colours
+---the output, `diff.external` and textconv replace it, and `core.quotePath` quotes a name that is not ASCII.
+---@param subcommand "diff"|"show"
+---@param tail string[] The revision, `--` and pathspecs.
+---@return string[]
+function M.patch_args(subcommand, tail)
+  local args = {
+    "-c",
+    "core.quotepath=off",
+    subcommand,
+    "--unified=0",
+    "--no-color",
+    "--no-ext-diff",
+    "--no-textconv",
+    "--src-prefix=a/",
+    "--dst-prefix=b/",
+  }
+  for _, a in ipairs(tail) do
+    args[#args + 1] = a
+  end
+  return args
+end
+
 ---Parse `git diff --unified=0` output into per-file changed line ranges.
 ---
 ---`--unified=0` is what makes this tractable: with no context lines, every

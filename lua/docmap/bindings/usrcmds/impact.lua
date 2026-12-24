@@ -163,7 +163,13 @@ function M.run(ctx, arg)
   local token = git_async.take("impact")
   git_async.all(
     {
-      { "git", "diff", "--unified=0", ref, "--", ".", (":(exclude)%s"):format(out_dir) },
+      vim.list_extend(
+        { "git" },
+        require("docmap.core.history").patch_args(
+          "diff",
+          { ref, "--", ".", (":(exclude)%s"):format(out_dir) }
+        )
+      ),
       { "git", "show", ("%s:%s"):format(ref, rel) },
     },
     ctx.cfg.root,

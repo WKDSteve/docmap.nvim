@@ -116,7 +116,7 @@ return function(H)
         local ctx, calls = fake_ctx()
         impact_cmd.run(ctx, "HEAD")
         eq(#starts, 2, "impact: diff and show start together, before either answers")
-        eq(starts[1].argv[2], "diff", "impact: the changed lines")
+        ok(vim.tbl_contains(starts[1].argv, "diff"), "impact: the changed lines")
         eq(
           table.concat(starts[2].argv, " "),
           "git show HEAD:docs/map/module_map.json",
