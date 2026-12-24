@@ -23,6 +23,8 @@ class App {
         Factory.build()
         shared()
         JUtil.ping()
+        // Private to Shared.kt: whatever this is, it is not that one.
+        hidden()
         // Not resolved: a value's type, a name nothing declares, a supertype.
         cfg.apply()
         unknown()

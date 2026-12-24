@@ -32,6 +32,7 @@ local M = {}
 ---@field is_function fun(node: TSNode): boolean A node with local names of its own.
 ---@field declared fun(node: TSNode, src: string): string[]? Names of variables and parameters this node declares.
 ---@field values_callable boolean A variable can be called like a function (`block()`).
+---@field top_level boolean The language calls a top-level function by its bare name.
 ---@field ctor_name fun(type_name: string): string The declared name of a type's constructor.
 
 ---@class Docmap.TypeCallsFile
@@ -64,6 +65,11 @@ end
 ---@param text string
 ---@return string[]?
 local function segments(text)
+  -- A receiver with a call, a block or a string in it is no chain of names; said here, before a long fluent chain is
+  -- rewritten once per link.
+  if #text > 300 or text:find("[%(%{\"']") then
+    return nil
+  end
   text =
     text:gsub("%s+", ""):gsub("%b<>", ""):gsub("^global::", ""):gsub("%?%.", "."):gsub("!!", "")
   if not text:match("^[%a_][%w_%.]*$") or text:find("..", 1, true) or text:sub(-1) == "." then
@@ -186,20 +192,24 @@ local function unqualified(lang, file, frames, top, name)
   end
 
   local tiers = parts
-  if top[name] then
-    tiers[#tiers + 1] = { { name = name } }
+  if lang.top_level then
+    if top[name] then
+      tiers[#tiers + 1] = { { name = name } }
+    end
+    tiers[#tiers + 1] = { { package = file.package, name = name } }
   end
-  tiers[#tiers + 1] = { { package = file.package, name = name } }
   local wildcard = {}
   for _, path in ipairs(file.imports.wildcards) do
-    wildcard[#wildcard + 1] = { package = path, name = name }
+    if lang.top_level then
+      wildcard[#wildcard + 1] = { package = path, name = name }
+    end
     local package, type_name = split(path)
     wildcard[#wildcard + 1] = { package = package, name = type_name .. "." .. name }
   end
   if #wildcard > 0 then
     tiers[#tiers + 1] = wildcard
   end
-  return tiers
+  return tiers[1] and tiers or nil
 end
 
 ---Where the type a simple name refers to can declare `declared`.

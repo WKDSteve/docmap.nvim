@@ -460,6 +460,7 @@ local NAMED = {
 ---@type Docmap.TypeCallsLang
 local CALLS = {
   values_callable = true,
+  top_level = false,
 
   ctor_name = function(type_name)
     return type_name .. "." .. type_name

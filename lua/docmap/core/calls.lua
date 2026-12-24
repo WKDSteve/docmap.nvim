@@ -340,11 +340,13 @@ local function family_index(ir)
       local bucket = by_family[family][package] or {}
       by_family[family][package] = bucket
       for _, fn in ipairs(node.functions) do
-        local held = bucket[fn.name]
-        if held == nil then
-          bucket[fn.name] = { node = id, fn = fn.name }
-        elseif held and held.node ~= id then
-          bucket[fn.name] = false
+        if not fn.file_private then
+          local held = bucket[fn.name]
+          if held == nil then
+            bucket[fn.name] = { node = id, fn = fn.name }
+          elseif held and held.node ~= id then
+            bucket[fn.name] = false
+          end
         end
       end
     end
