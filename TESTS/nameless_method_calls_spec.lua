@@ -5,7 +5,8 @@
 return function(H)
   local eq = H.eq
 
-  if not pcall(vim.treesitter.language.add, "java") then
+  local ran_add, added = pcall(vim.treesitter.language.add, "java")
+  if not (ran_add and added) then
     H.no_parser("java", "nameless_method_calls")
     return
   end
