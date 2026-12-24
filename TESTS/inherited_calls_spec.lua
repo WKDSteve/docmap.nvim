@@ -34,6 +34,13 @@ return function(H)
     "fun plain() {",
     '  log("x")',
     "}",
+    "",
+    "class Host {",
+    "  fun go() {}",
+    "  fun Base.member() {",
+    "    this.go()",
+    "  }",
+    "}",
   })
   write("Base.kt", {
     "package a",
