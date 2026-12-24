@@ -30,6 +30,18 @@
 --- package `a.b` really is where `a.b.Thing` lives in every project that
 --- follows the convention. Where a project does not, the edge does not
 --- resolve — which under-claims rather than pointing somewhere wrong.
+---
+--- **Call scope** (`core/type_calls.lua` does the lookup). An unqualified
+--- `run()` is a member of the class it is written in (its companion's members
+--- included), then of an outer class, then an imported name, then a top-level
+--- function of this file, then of the package, then of a wildcard import. A
+--- parameter or local of that name shadows them all. `Type.run()` names the
+--- object or companion of the type in this file, else the imported one, else
+--- one of this package (Java and Scala files included), else one of a wildcard
+--- import. Not resolved: a call on a value (so no extension function through
+--- its receiver), `super`, anything inherited, operator and infix calls. A
+--- lambda with a receiver (`apply { reset() }`) is not seen as one: its bare
+--- calls are read in the surrounding scope.
 
 local M = {}
 
@@ -309,6 +321,119 @@ local function package_of(root, src)
   return name and (text_of(name, src):gsub("%s+", "")) or nil
 end
 
+M.emits_calls = true
+
+---Java, Kotlin and Scala share packages and can call each other.
+M.call_family = "jvm"
+
+---The method names declared directly in a type's body, its companion's too.
+---@param body TSNode
+---@param src string
+---@param members table<string, boolean>
+local function collect_members(body, src, members)
+  for member in body:iter_children() do
+    local kind = member:type()
+    if kind == "function_declaration" then
+      local name = child_of(member, "simple_identifier")
+      if name then
+        members[text_of(name, src)] = true
+      end
+    elseif kind == "companion_object" then
+      local inner = child_of(member, "class_body")
+      if inner then
+        collect_members(inner, src, members)
+      end
+    end
+  end
+end
+
+---@type Docmap.TypeCallsLang
+local CALLS = {
+  values_callable = true,
+
+  ctor_name = function(type_name)
+    return type_name
+  end,
+
+  call = function(node, src)
+    if node:type() ~= "call_expression" then
+      return nil
+    end
+    local callee = node:named_child(0)
+    local kind = callee and callee:type()
+    if callee and (kind == "simple_identifier" or kind == "navigation_expression") then
+      return text_of(callee, src)
+    end
+    return nil
+  end,
+
+  is_function = function(node)
+    local kind = node:type()
+    return kind == "function_declaration"
+      or kind == "lambda_literal"
+      or kind == "anonymous_function"
+  end,
+
+  scope = function(node, src)
+    local kind = node:type()
+    if
+      kind ~= "class_declaration"
+      and kind ~= "object_declaration"
+      and kind ~= "object_literal"
+    then
+      return nil
+    end
+    local name = kind ~= "object_literal" and child_of(node, "type_identifier") or nil
+    local members = {}
+    local body = child_of(node, "class_body") or child_of(node, "enum_class_body")
+    if body then
+      collect_members(body, src, members)
+    end
+    return {
+      name = name and text_of(name, src) or nil,
+      members = members,
+      supertypes = child_of(node, "delegation_specifier") ~= nil,
+    }
+  end,
+
+  declared = function(node, src)
+    local kind = node:type()
+    if kind == "parameter" or kind == "class_parameter" or kind == "variable_declaration" then
+      local name = child_of(node, "simple_identifier")
+      return name and { text_of(name, src) }
+    end
+    return nil
+  end,
+}
+
+---What the calls of a file are looked up against: its package and its imports.
+---@param root TSNode
+---@param src string
+---@return Docmap.TypeCallsFile
+local function call_context(root, src)
+  local imports = { types = {}, members = {}, wildcards = {} }
+  local list = child_of(root, "import_list")
+  for header in (list or root):iter_children() do
+    local identifier = header:type() == "import_header" and child_of(header, "identifier")
+    if identifier then
+      local path = text_of(identifier, src):gsub("%s+", "")
+      if child_of(header, "wildcard_import") then
+        imports.wildcards[#imports.wildcards + 1] = path
+      else
+        local alias = child_of(header, "import_alias")
+        local alias_name = alias and child_of(alias, "type_identifier")
+        local name = alias_name and text_of(alias_name, src) or path:match("([%w_]+)$")
+        -- An import names a type or a function and does not say which.
+        if name then
+          imports.types[name] = path
+          imports.members[name] = path
+        end
+      end
+    end
+  end
+  return { package = package_of(root, src) or "", enclosing = {}, imports = imports }
+end
+
 ---@param path string
 ---@return Docmap.Header
 function M.parse_header(path)
@@ -569,7 +694,9 @@ function M.scan_file(path)
     end
   end
 
-  return fns, {}, requires, symbols, {}, {}, lines, {}
+  local calls =
+    require("docmap.core.type_calls").extract(CALLS, root, src, fns, call_context(root, src))
+  return fns, calls, requires, symbols, {}, {}, lines, {}
 end
 
 require("docmap.core.lang_registry").register(M.name, M)
