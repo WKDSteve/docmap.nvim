@@ -70,6 +70,10 @@ return {
     },
     { expect = POP .. ".textContent.indexOf('Ada') !== -1", note = "and its author" },
     {
+      expect = "/Ada · \\d{4}-\\d\\d-\\d\\d/.test(" .. POP .. ".textContent)",
+      note = "and the day it was written",
+    },
+    {
       expect = POP .. ".textContent.indexOf('lua/app/init.lua:') !== -1",
       note = "and the line it asked about",
     },
@@ -90,5 +94,16 @@ return {
     { press = "ArrowDown" },
     { press = "Enter", note = "the keyboard asks the same question of the line the arrows picked" },
     { wait = shown("first: the sources of the fixture"), note = "and gets the same card" },
+    { expect = shown("lua/app/init.lua:8"), note = "for the second line, where two arrows lead" },
+    { press = "ArrowDown", note = "the snippet still has the keyboard" },
+    { press = "Enter" },
+    { wait = shown("lua/app/init.lua:9"), note = "one line further" },
+    { press = "ArrowUp" },
+    { press = "ArrowUp" },
+    { press = "Enter" },
+    { wait = shown("lua/app/init.lua:7"), note = "and back up to the first line" },
+    { wait = shown("first: the sources of the fixture"), note = "with its commit" },
+    { press = "Escape", note = "Escape closes the card the keyboard opened" },
+    { wait = "!" .. POP .. ".classList.contains('on')" },
   },
 }
