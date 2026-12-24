@@ -65,6 +65,12 @@
 --- transcription this file declines), MASM's `name PROC`, and anything a
 --- macro generates. Each of those is a "found nothing" rather than a wrong
 --- answer, which is the direction to fail in.
+---
+--- **Call scope.** A call is an instruction that leaves a return address: `call`, `lcall`, `rcall`, `bl`, `blx`,
+--- `bsr`, `jsr`, `jal` with a label as its operand. A jump is not a call, so a tail call draws no edge; a register or
+--- an address names nothing. The label is looked up in the file, then in the files it includes, then among the labels
+--- that exactly one file of the tree publishes (`.globl`, `global`, `PUBLIC`). The caller is the routine above the
+--- line. **Calls a macro generates are not seen**, and nothing inside a macro body counts.
 
 local M = {}
 
@@ -75,6 +81,15 @@ M.name = "asm"
 ---does not have to conclude it was forgotten.
 ---@type string?
 M.grammar = nil
+
+M.emits_calls = true
+M.call_family = "asm"
+
+---Global labels share one namespace across the whole link.
+---@return string
+function M.call_package()
+  return ""
+end
 
 ---Bare extensions this backend claims.
 ---
@@ -584,6 +599,89 @@ function M.parse_header(path)
   }
 end
 
+---The instructions that call: they leave a return address behind. A jump is not one, so a tail call draws no edge.
+---@type table<string, boolean>
+local CALLS = {
+  call = true,
+  callq = true,
+  calll = true,
+  lcall = true,
+  rcall = true,
+  bl = true,
+  blx = true,
+  bsr = true,
+  jsr = true,
+  jal = true,
+}
+
+---The label a call instruction's operands name, or nil for a register or an address.
+---@param operands string
+---@return string?
+local function call_target(operands)
+  operands = operands:gsub("%s+$", "")
+  -- RISC-V and MIPS write the link register first: `jal ra, printf`.
+  operands = operands:match("^%$?[%w]+%s*,%s*(.+)$") or operands
+  local word, rest = operands:match("^([%a]+)%s+(.+)$")
+  if word and (word:lower() == "near" or word:lower() == "far") then
+    operands = rest
+  end
+  -- `call *%rax`, `call [rbx]`, `call *table(,%rax,8)`: an address, not a name.
+  if operands:find("^[%*%[%%]") or operands:find("[%[%(,]") then
+    return nil
+  end
+  local name = operands:match("^([%a_%.%$][%w_%.%$%?]*)")
+  return name
+end
+
+---Every call site of one file, read from the text: there is no grammar.
+---@param lines table[] From `read_lines`.
+---@param fns Docmap.FunctionInfo[]
+---@param requires Docmap.RawRequire[]
+---@return Docmap.RawCall[]
+local function calls_of(lines, fns, requires)
+  local starts = {}
+  for _, fn in ipairs(fns) do
+    starts[fn.line] = fn.name
+  end
+
+  local out, from, in_macro = {}, nil, false
+  for idx, entry in ipairs(lines) do
+    from = starts[idx] or from
+    local code = entry.code
+    -- A label and an instruction may share the line.
+    local _, rest, _ = label_on(code)
+    if label_on(code) then
+      code = rest
+    end
+    local mnemonic, operands = code:match("^%s*([%%%.]?[%a][%w%.]*)%s*(.*)$")
+    local word = mnemonic and mnemonic:lower()
+    if word == ".macro" or word == "%macro" or word == "macro" then
+      in_macro = true
+    elseif word == ".endm" or word == "%endmacro" or word == "endm" then
+      in_macro = false
+    elseif word and CALLS[word] and from and not in_macro then
+      local name = call_target(operands)
+      if name then
+        -- `call printf@PLT`
+        local tiers = { { { name = name } } }
+        local included = {}
+        for _, req in ipairs(requires) do
+          included[#included + 1] = { file = req.module, name = name }
+        end
+        if #included > 0 then
+          tiers[#tiers + 1] = included
+        end
+        -- The linker resolves the rest: any one file that publishes the label.
+        if name:sub(1, 1) ~= "." then
+          tiers[#tiers + 1] = { { package = "", name = name } }
+        end
+        out[#out + 1] = { callee = name, from_fn = from, line = idx, targets = tiers }
+      end
+    end
+  end
+  return out
+end
+
 ---@param path string
 ---@return Docmap.FunctionInfo[], Docmap.RawCall[], Docmap.RawRequire[], Docmap.SymbolInfo[], table[], Docmap.EndpointSpec[], integer, Docmap.BindingSpec[]
 function M.scan_file(path)
@@ -686,6 +784,7 @@ function M.scan_file(path)
             params = {},
             returns = {},
             internal = not exported[label],
+            file_private = not exported[label],
             see = {},
             overload = {},
             todo = {},
@@ -697,7 +796,7 @@ function M.scan_file(path)
     end
   end
 
-  return fns, {}, requires, symbols, {}, {}, count, {}
+  return fns, calls_of(lines, fns, requires), requires, symbols, {}, {}, count, {}
 end
 
 require("docmap.core.lang_registry").register(M.name, M)

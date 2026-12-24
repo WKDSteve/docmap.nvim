@@ -45,6 +45,7 @@ return function(H)
   end
   built.c = true -- Neovim ships it
   built.tsx = built.typescript -- the entry `typescript` builds both
+  built.ocaml_interface = built.ocaml -- as does `ocaml`
   local asked = 0
   for _, path in ipairs(vim.fn.glob("TESTS/*_spec.lua", true, true)) do
     if not path:find("ci_parsers_spec", 1, true) then

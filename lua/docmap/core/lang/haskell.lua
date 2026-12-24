@@ -36,12 +36,29 @@
 --- signature has no parameter names in it at all. Judging Haskell by
 --- per-parameter documentation would mark down every library in the
 --- ecosystem.
+---
+--- **Call scope.** A scope is a module. A call is a name applied to something (`f x`), a name in backticks between
+--- two operands, or the left side of `$`. A bare name is this module's own top-level function, else one that an
+--- unqualified `import` makes visible (an import list and `hiding` count, and only what the module exports). `Q.f`
+--- looks in the modules imported under `Q`. Two candidates are no edge. A name the definition binds anywhere
+--- (argument, `let`, `where`, lambda, pattern) is that local. A function passed as a value, a class method of an
+--- instance and a re-export are not followed.
 
 local M = {}
 
 M.name = "haskell"
 
 M.grammar = "haskell"
+
+M.emits_calls = true
+M.call_family = "haskell"
+
+---A module is the unit a call looks into: its declared name, or its path when the header names none.
+---@param node Docmap.Node
+---@return string
+function M.call_package(node)
+  return node.module or node.path
+end
 
 ---@type string[]
 M.extensions = { "hs", "lhs" }
@@ -336,6 +353,229 @@ function M.parse_header(path)
   }
 end
 
+---@param import TSNode
+---@param src string
+---@return { module: string, alias: string?, qualified: boolean, names: table<string, boolean>?, hiding: boolean }?
+local function import_of(import, src)
+  local out = { qualified = false, hiding = false }
+  local mod = import:field("module")[1]
+  if not mod then
+    return nil
+  end
+  out.module = (text_of(mod, src):gsub("%s+", ""))
+  local alias = import:field("alias")[1]
+  out.alias = alias and (text_of(alias, src):gsub("%s+", "")) or nil
+  local names = import:field("names")[1]
+  -- The keywords around the module name, without the list itself.
+  local words = text_of(import, src)
+  if names then
+    out.names = {}
+    for entry in names:iter_children() do
+      local name = entry:named() and entry:field("variable")[1] or nil
+      name = name or (entry:named() and child_of(entry, "variable"))
+      if name then
+        out.names[text_of(name, src)] = true
+      end
+    end
+    local _, _, sbyte = import:start()
+    local _, _, nbyte = names:start()
+    words = src:sub(sbyte + 1, nbyte)
+    out.hiding = words:match("%shiding%s*$") ~= nil
+  end
+  out.qualified = words:match("%f[%w]qualified%f[%W]") ~= nil
+  return out
+end
+
+---The names bound anywhere inside one top-level definition: arguments, patterns, `let` and `where` bindings. A call
+---to one of them names the local, not a function of the map.
+---@param node TSNode
+---@param src string
+---@return table<string, boolean>
+local function bound_names(node, src)
+  local out = {}
+  local function visit(current, binding)
+    if binding and current:type() == "variable" then
+      out[text_of(current, src)] = true
+      return
+    end
+    local kind = current:type()
+    for child, field in current:iter_children() do
+      if child:named() then
+        local binds = binding or field == "pattern" or field == "patterns"
+        if field == "name" and current ~= node and (kind == "function" or kind == "bind") then
+          binds = true
+        end
+        visit(child, binds)
+      end
+    end
+  end
+  visit(node, false)
+  return out
+end
+
+---Every call site of one module.
+---@param root TSNode
+---@param src string
+---@param fns Docmap.FunctionInfo[]
+---@return Docmap.RawCall[]
+local function calls_of(root, src, fns)
+  local declarations = child_of(root, "declarations")
+  if not declarations then
+    return {}
+  end
+
+  local top = {}
+  for _, fn in ipairs(fns) do
+    top[fn.name] = true
+  end
+
+  local imports = {}
+  local list = child_of(root, "imports")
+  for node in (list or root):iter_children() do
+    if node:type() == "import" then
+      imports[#imports + 1] = import_of(node, src)
+    end
+  end
+
+  ---@param name string
+  ---@return Docmap.CallTarget[][]? targets
+  ---@return Docmap.CallExternal? external
+  local function unqualified(name)
+    if top[name] then
+      return { { { name = name } } }
+    end
+    local tier, external = {}, nil
+    for _, import in ipairs(imports) do
+      local listed = import.names and import.names[name]
+      local visible
+      if import.names == nil then
+        visible = true
+      elseif import.hiding then
+        visible = not listed
+      else
+        visible = listed
+      end
+      if visible and not import.qualified then
+        tier[#tier + 1] = { package = import.module, name = name }
+        -- Only an import list says for certain where the name comes from.
+        if listed and not import.hiding then
+          external = { module = import.module, member = name }
+        end
+      end
+    end
+    return tier[1] and { tier } or nil, external
+  end
+
+  ---@param qualifier string
+  ---@param name string
+  ---@return Docmap.CallTarget[][]? targets
+  ---@return Docmap.CallExternal? external
+  local function qualified(qualifier, name)
+    local tier = {}
+    for _, import in ipairs(imports) do
+      if (import.alias or import.module) == qualifier then
+        tier[#tier + 1] = { package = import.module, name = name }
+      end
+    end
+    if not tier[1] then
+      return nil
+    end
+    local external = #tier == 1 and { module = tier[1].package, member = name } or nil
+    return { tier }, external
+  end
+
+  local out = {}
+
+  ---@param head TSNode What is applied.
+  ---@param from string
+  ---@param bound table<string, boolean>
+  local function record(head, from, bound)
+    local targets, external, callee
+    if head:type() == "variable" then
+      callee = text_of(head, src)
+      if not bound[callee] then
+        targets, external = unqualified(callee)
+      end
+    elseif head:type() == "qualified" then
+      local module, id = head:field("module")[1], head:field("id")[1]
+      if module and id and id:type() == "variable" then
+        local qualifier = text_of(module, src):gsub("%s+", ""):gsub("%.$", "")
+        local name = text_of(id, src)
+        callee = qualifier .. "." .. name
+        targets, external = qualified(qualifier, name)
+      end
+    end
+    if targets then
+      out[#out + 1] = {
+        callee = callee,
+        from_fn = from,
+        line = head:start() + 1,
+        targets = targets,
+        external = external,
+      }
+    end
+  end
+
+  ---@param node TSNode
+  ---@param from string
+  ---@param bound table<string, boolean>
+  local function walk(node, from, bound)
+    local kind = node:type()
+    if kind == "signature" then
+      return
+    end
+    if kind == "apply" then
+      local parent = node:parent()
+      local inner = parent
+        and parent:type() == "apply"
+        and parent:field("function")[1]
+        and parent:field("function")[1]:id() == node:id()
+      if not inner then
+        local head = node
+        while head and head:type() == "apply" do
+          head = head:field("function")[1]
+        end
+        if head then
+          record(head, from, bound)
+        end
+      end
+    elseif kind == "infix" then
+      local operator = node:field("operator")[1]
+      if operator and operator:type() == "infix_id" then
+        -- x `plus` y
+        local head = operator:named_child(0)
+        if head then
+          record(head, from, bound)
+        end
+      elseif operator then
+        local written = text_of(operator, src)
+        local left = node:field("left_operand")[1]
+        if (written == "$" or written == "$!") and left then
+          record(left, from, bound)
+        end
+      end
+    end
+    for child, field in node:iter_children() do
+      if child:named() and field ~= "pattern" and field ~= "patterns" and field ~= "type" then
+        walk(child, from, bound)
+      end
+    end
+  end
+
+  for child in declarations:iter_children() do
+    local kind = child:type()
+    if kind == "function" or kind == "bind" then
+      local var = child_of(child, "variable")
+      local name = var and text_of(var, src)
+      -- A constant is no function of the map, so its calls have no caller.
+      if name and top[name] then
+        walk(child, name, bound_names(child, src))
+      end
+    end
+  end
+  return out
+end
+
 ---@param path string
 ---@return Docmap.FunctionInfo[], Docmap.RawCall[], Docmap.RawRequire[], Docmap.SymbolInfo[], table[], Docmap.EndpointSpec[], integer, Docmap.BindingSpec[]
 function M.scan_file(path)
@@ -450,6 +690,7 @@ function M.scan_file(path)
               params = {},
               returns = {},
               internal = is_internal(name),
+              file_private = is_internal(name),
               see = {},
               overload = {},
               todo = {},
@@ -479,7 +720,7 @@ function M.scan_file(path)
     end
   end
 
-  return fns, {}, requires, symbols, {}, {}, lines, {}
+  return fns, calls_of(root, src, fns), requires, symbols, {}, {}, lines, {}
 end
 
 require("docmap.core.lang_registry").register(M.name, M)

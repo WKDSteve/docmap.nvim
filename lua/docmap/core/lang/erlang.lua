@@ -26,12 +26,27 @@
 --- integer()) -> integer().` is a `spec` and `add(X, Y) -> X + Y.` is a
 --- `fun_decl`, with the EDoc block above the spec when there is one and above
 --- the function when there is not. Both are looked at.
+---
+--- **Call scope.** A scope is a module (`-module`). `f()` is this module's own function, else an `-import`ed one,
+--- else one an included header defines. `mod:f()` and `?MODULE:f()` name the module; only an exported function is
+--- reached from outside. A variable as module or function (`M:f()`, `F()`), `fun f/1` and `apply/3` are not
+--- followed, and two arities of one name are one function of the map.
 
 local M = {}
 
 M.name = "erlang"
 
 M.grammar = "erlang"
+
+M.emits_calls = true
+M.call_family = "erlang"
+
+---A call names the module (`-module`), which `parse_header` stores; a header file has none.
+---@param node Docmap.Node
+---@return string
+function M.call_package(node)
+  return node.module or node.path
+end
 
 ---@type string[]
 M.extensions = { "erl", "hrl" }
@@ -260,6 +275,138 @@ function M.parse_header(path)
   }
 end
 
+---An atom as a name: `'Elixir.Foo'` without its quotes.
+---@param node TSNode?
+---@param src string
+---@return string?
+local function atom_of(node, src)
+  if not node or node:type() ~= "atom" then
+    return nil
+  end
+  return (text_of(node, src):gsub("^'(.*)'$", "%1"))
+end
+
+---Every call site of one module.
+---@param root TSNode
+---@param src string
+---@param fns Docmap.FunctionInfo[]
+---@param requires Docmap.RawRequire[]
+---@return Docmap.RawCall[]
+local function calls_of(root, src, fns, requires)
+  local own = {}
+  for _, fn in ipairs(fns) do
+    own[fn.name] = true
+  end
+
+  local module, imported = nil, {}
+  for child in root:iter_children() do
+    local kind = child:type()
+    if kind == "module_attribute" then
+      module = atom_of(child_of(child, "atom"), src)
+    elseif kind == "import_attribute" then
+      local from = atom_of(child:field("module")[1], src)
+      for _, entry in ipairs(child:field("funs")) do
+        local name = from and entry:type() == "fa" and atom_of(entry:field("fun")[1], src)
+        if name then
+          imported[name] = from
+        end
+      end
+    end
+  end
+
+  local out = {}
+
+  local function record(node, from, callee, targets, external)
+    out[#out + 1] = {
+      callee = callee,
+      from_fn = from,
+      line = node:start() + 1,
+      targets = targets,
+      external = external,
+    }
+  end
+
+  ---`name(...)`: this module's, an `-import`ed one, or one an included header defines.
+  local function local_call(node, from, name)
+    if own[name] then
+      record(node, from, name, { { { name = name } } })
+    elseif imported[name] then
+      local of = imported[name]
+      record(
+        node,
+        from,
+        name,
+        { { { package = of, name = name } } },
+        { module = of, member = name }
+      )
+    else
+      local tier = {}
+      for _, req in ipairs(requires) do
+        tier[#tier + 1] = { file = req.module, name = name }
+      end
+      if tier[1] then
+        record(node, from, name, { tier })
+      end
+    end
+  end
+
+  local function walk(node, from)
+    local kind = node:type()
+    if kind == "remote" then
+      local of = node:field("module")[1]
+      of = of and of:field("module")[1]
+      local call = node:field("fun")[1]
+      local name = call and call:type() == "call" and atom_of(call:field("expr")[1], src)
+      if of and name then
+        -- `?MODULE` is this module, whether or not its `-module` line is written yet.
+        local own_module = of:type() == "macro_call_expr"
+          and text_of(of, src):gsub("%s", "") == "?MODULE"
+        local target = atom_of(of, src)
+        if own_module then
+          target = module
+        end
+        if own[name] and (own_module or (target and target == module)) then
+          record(node, from, (target or "?MODULE") .. ":" .. name, { { { name = name } } })
+        elseif target then
+          record(
+            node,
+            from,
+            target .. ":" .. name,
+            { { { package = target, name = name } } },
+            { module = target, member = name }
+          )
+        end
+        -- The arguments may hold calls of their own; the call itself is done.
+        for part in call:iter_children() do
+          if part:type() == "expr_args" then
+            walk(part, from)
+          end
+        end
+        return
+      end
+    elseif kind == "call" then
+      local name = atom_of(node:field("expr")[1], src)
+      if name then
+        local_call(node, from, name)
+      end
+    end
+    for child in node:iter_children() do
+      walk(child, from)
+    end
+  end
+
+  for child in root:iter_children() do
+    if child:type() == "fun_decl" then
+      local clause = child_of(child, "function_clause")
+      local name = clause and child_of(clause, "atom")
+      if name then
+        walk(child, text_of(name, src))
+      end
+    end
+  end
+  return out
+end
+
 ---@param path string
 ---@return Docmap.FunctionInfo[], Docmap.RawCall[], Docmap.RawRequire[], Docmap.SymbolInfo[], table[], Docmap.EndpointSpec[], integer, Docmap.BindingSpec[]
 function M.scan_file(path)
@@ -373,6 +520,7 @@ function M.scan_file(path)
             params = {},
             returns = {},
             internal = not export_all and not exported[name .. "/" .. arity],
+            file_private = not export_all and not exported[name .. "/" .. arity],
             see = {},
             overload = {},
             todo = {},
@@ -385,7 +533,7 @@ function M.scan_file(path)
     end
   end
 
-  return fns, {}, requires, symbols, {}, {}, lines, {}
+  return fns, calls_of(root, src, fns, requires), requires, symbols, {}, {}, lines, {}
 end
 
 require("docmap.core.lang_registry").register(M.name, M)
