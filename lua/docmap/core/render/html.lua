@@ -113,9 +113,18 @@ function M.render(ir, findings, opts)
     )
   end
 
+  -- A copy of each node without the unresolved `requires_raw`/`calls_raw`, which `to_json` leaves out of
+  -- the artifact too: scratch input of the graph stages that no script of the page reads, and on a tree of
+  -- 5000 files 16 of 74 MB.
   local nodes = {}
   for _, id in ipairs(ir.order) do
-    nodes[#nodes + 1] = ir.nodes[id]
+    local node = {}
+    for field, value in pairs(ir.nodes[id]) do
+      if field ~= "requires_raw" and field ~= "calls_raw" then
+        node[field] = value
+      end
+    end
+    nodes[#nodes + 1] = node
   end
 
   local payload = json.encode({

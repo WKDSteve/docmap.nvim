@@ -95,6 +95,18 @@ return function(H)
     ok(ir[key] ~= nil, "payload contract: the fixture produced ir." .. key)
   end
 
+  -- Node tables reach the page whole, except the scan's unresolved scratch input: no script reads it,
+  -- and it was a fifth of the page of a large tree. The scanned IR itself keeps it.
+  local scratch, kept = {}, false
+  for _, node in ipairs(payload.nodes) do
+    if node.calls_raw ~= nil or node.requires_raw ~= nil then
+      scratch[#scratch + 1] = node.id
+    end
+    kept = kept or ir.nodes[node.id].calls_raw ~= nil
+  end
+  eq(table.concat(scratch, ", "), "", "payload contract: no node carries calls_raw or requires_raw")
+  ok(kept, "payload contract: rendering leaves the scanned IR its scratch fields")
+
   local missing = {}
   for key in pairs(ir) do
     if not in_payload[key] and not NOT_IN_PAYLOAD[key] then
