@@ -132,8 +132,12 @@ re-centers on a segment's directory (the link carries it as `center=`), and
 export work as in Modules. **Remix** is read too: an `app/routes` directory below an `app` in which a file imports
 `@remix-run/…`. A file there (or `route`/`index` in a folder of it) is a route, dots separate the segments, `$id` is
 dynamic, `$` a catch-all, `($lang)` optional, a leading `_` is no part of the URL, a trailing `_` only leaves the
-layout, `_index` is the page of its parent and `[.]` is a plain dot. SvelteKit and Nuxt are not read: their route
-files are `.svelte`/`.vue` files.
+layout, `_index` is the page of its parent and `[.]` is a plain dot. **SvelteKit**: a directory below `src/routes` is
+a route when it holds a `+page` file or a `+server` one (a handler; both together are "page and handler"); `[id]`,
+`[id=matcher]` and `v-[major]` are dynamic, `[[lang]]` is an optional segment, `[...rest]` a catch-all, `(group)` no
+part of the URL, `[x+3a]` the character it stands for. `+page@(app)` and `+layout@` say in the tooltip which layout
+they go back to. The `.svelte` files are no nodes of the map (docmap does not read them), so the tree knows them by
+name only and its root says so. Nuxt is not read.
 Routes registered by a call (`app.get("/path", handler)`) are rows in the
 Analysis tab's Endpoints panel, which says when a tree routes by file and
 links here. The exact rule is in `core/endpoints.lua`.

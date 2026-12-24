@@ -1,0 +1,343 @@
+-- TESTS/routes_frameworks_spec.lua — file-based routing beyond Next.js, as the Routes view draws it.
+--
+-- Next.js is TESTS/routes_view_spec.lua. Here, per framework: the recognition in Lua over hand-made trees (no parser
+-- needed), what must NOT be read as a route tree, the framework's fixture scanned for real (names are enough, so this
+-- needs no parser either), and the boxes of the page in `node` (skipped without `node`).
+-- What the names mean is in the frameworks' own documentation, named in `core/route_names.lua`.
+
+return function(H)
+  local ok = H.ok
+  ---Equal in value, tables included.
+  local function eq(actual, expected, msg)
+    ok(
+      vim.deep_equal(actual, expected),
+      ("%s: got %s, expected %s"):format(msg, vim.inspect(actual), vim.inspect(expected))
+    )
+  end
+  local endpoints = require("docmap.core.endpoints")
+  local evidence = require("docmap.core.route_evidence")
+  local cwd = (vim.fn.getcwd():gsub("\\", "/"))
+
+  ---A map as the scan leaves it: a node for every script, the names of the other files a router may mean beside it.
+  ---@param paths string[]
+  ---@param imports table<string, string[]>?
+  ---@return Docmap.IR
+  local function tree(paths, imports)
+    local ir = { nodes = {}, order = {}, edges = {}, root = "", meta = {} }
+    local unread = {}
+    local function add(id, node)
+      if not ir.nodes[id] then
+        node.id = id
+        ir.nodes[id] = node
+        ir.order[#ir.order + 1] = id
+      end
+    end
+    for _, path in ipairs(paths) do
+      local dir = ""
+      for part in path:gmatch("([^/]+)/") do
+        dir = dir == "" and part or dir .. "/" .. part
+        add(dir, { kind = "namespace", path = dir })
+      end
+      if path:match("%.[jt]sx?$") then
+        add(path, {
+          kind = "file",
+          path = path,
+          source = path,
+          requires_external = (imports or {})[path] or {},
+        })
+      elseif evidence.wants(path) then
+        unread[#unread + 1] = path
+      end
+    end
+    ir.route_evidence = { unread = unread }
+    ---@diagnostic disable-next-line: return-type-mismatch
+    return ir
+  end
+
+  ---The routes of a tree as lines, one per segment: indentation, segment, kind, URL, roles.
+  local function lines(routes)
+    if not routes then
+      return "none"
+    end
+    local out = {}
+    local function show(n, depth)
+      local roles = {}
+      for role in pairs(n.files) do
+        roles[#roles + 1] = role
+      end
+      table.sort(roles)
+      out[#out + 1] = ("%s%s %s %s%s {%s}"):format(
+        ("  "):rep(depth),
+        n.segment,
+        n.kind,
+        n.url or "-",
+        n.handler and " handler" or "",
+        table.concat(roles, ",")
+      )
+      for _, child in ipairs(n.children) do
+        show(child, depth + 1)
+      end
+    end
+    for _, root in ipairs(routes.roots) do
+      out[#out + 1] = ("== %s %s %s %d"):format(
+        root.dir,
+        root.router,
+        root.framework or "-",
+        root.routes
+      )
+      show(root, 0)
+    end
+    return table.concat(out, "\n")
+  end
+
+  ---The segment of a directory.
+  local function at(routes, dir)
+    local found
+    local function walk(n)
+      if n.dir == dir then
+        found = n
+      end
+      for _, child in ipairs(n.children) do
+        walk(child)
+      end
+    end
+    for _, root in ipairs(routes.roots) do
+      walk(root)
+    end
+    return assert(found, "no segment " .. dir)
+  end
+
+  ---@param name string A directory of TESTS/fixtures.
+  ---@param config table
+  local function scan(name, config)
+    local docmap = require("docmap")
+    local opts = require("docmap.config").build(cwd .. "/TESTS/fixtures/" .. name, config)
+    local ir, findings = docmap.scan_full(opts)
+    return ir, docmap.render.html(ir, findings, opts), docmap.to_json(ir)
+  end
+
+  -- ── SvelteKit ────────────────────────────────────────────────────────────
+  do
+    local r = "web/src/routes/"
+    local routes = endpoints.file_routes(tree({
+      r .. "+layout.svelte",
+      r .. "+layout.server.ts",
+      r .. "+page.svelte",
+      r .. "+error.svelte",
+      r .. "(app)/+layout.svelte",
+      r .. "(app)/item/+layout@.svelte",
+      r .. "(app)/item/[id]/+page@(app).svelte",
+      r .. "blog/+page.svelte",
+      r .. "blog/+page.ts",
+      r .. "blog/Card.svelte",
+      r .. "blog/pages/_app.tsx",
+      r .. "blog/app/page.tsx",
+      r .. "blog/[slug]/+page.svelte",
+      r .. "blog/[slug]/+page.server.js",
+      r .. "blog/[slug]/+page.test.ts",
+      r .. "fruit/[name=fruit]/+page.svelte",
+      r .. "files/[...rest]/+page.svelte",
+      r .. "[[lang]]/about/+page.svelte",
+      r .. "v-[major].[minor]/+page.svelte",
+      r .. "[x+2e]well-known/keys/+server.js",
+      r .. "feed/+page.svelte",
+      r .. "feed/+server.ts",
+      r .. "form/+page.server.ts",
+      r .. "only-layout/+layout.svelte",
+      r .. "typo/page.svelte",
+      r .. "typo/+Page.svelte",
+      "web/src/lib/util.ts",
+    }))
+    eq(
+      lines(routes),
+      table.concat({
+        "== web/src/routes sveltekit sveltekit 11",
+        "web/src/routes root / {error,layout,layout server,page}",
+        "  (app) group - {layout}",
+        "    item static - {layout}",
+        "      [id] dynamic /item/[id] {page}",
+        "  [x+2e]well-known static - {}",
+        "    keys static /.well-known/keys handler {route}",
+        "  blog static /blog {page,page load}",
+        "    [slug] dynamic /blog/[slug] {page,page server}",
+        "  feed static /feed {page,route}",
+        "  files static - {}",
+        "    [...rest] catchall /files/[...rest] {page}",
+        "  form static /form {page server}",
+        "  fruit static - {}",
+        "    [name=fruit] dynamic /fruit/[name=fruit] {page}",
+        "  only-layout static - {layout}",
+        "  v-[major].[minor] dynamic /v-[major].[minor] {page}",
+        "  [[lang]] option - {}",
+        "    about static /[[lang]]/about {page}",
+      }, "\n"),
+      "sveltekit: a `+page` or a `+server` makes a route, a group is not in the URL, an escape is the character it "
+        .. "stands for; a file without `+`, a test beside a page and a folder called `app` or `pages` below are no routes"
+    )
+    eq(
+      at(routes, r .. "(app)/item").resets,
+      { layout = "" },
+      "sveltekit: +layout@ resets to the root layout"
+    )
+    eq(
+      at(routes, r .. "(app)/item/[id]").resets,
+      { page = "(app)" },
+      "sveltekit: +page@(app) names the layout it goes back to"
+    )
+    eq(
+      routes.roots[1].unread,
+      { "svelte" },
+      "sveltekit: the root says which files are known by name only"
+    )
+    eq(
+      at(routes, r .. "blog").files.page,
+      r .. "blog/+page.svelte",
+      "sveltekit: a role names the file, node or not"
+    )
+
+    -- no false alarm: a `routes` folder is common, the `+` files are not
+    eq(
+      lines(endpoints.file_routes(tree({
+        "src/routes/index.ts",
+        "src/routes/users.ts",
+        "src/routes/page.svelte",
+        "src/lib/+page.svelte",
+      }))),
+      "none",
+      "sveltekit: a routes folder without `+` files, and a `+` file outside of one, are no route tree"
+    )
+    eq(
+      lines(endpoints.file_routes(tree({ "src/routes/+layout.svelte" }))),
+      "none",
+      "sveltekit: layouts alone route nothing"
+    )
+    eq(
+      endpoints.file_routes(tree({ "packages/routes/site/src/routes/+page.svelte" })).roots[1].dir,
+      "packages/routes/site/src/routes",
+      "sveltekit: `src/routes` is the root before a folder above it that is called routes too"
+    )
+    -- a map read back from its artifact has no names of unread files: nothing is drawn rather than half a tree
+    local read_back = tree({ "src/routes/+server.ts", "src/routes/+page.svelte" })
+    read_back.route_evidence = nil
+    eq(
+      lines(endpoints.file_routes(read_back)),
+      "none",
+      "sveltekit: no tree without the unread names"
+    )
+
+    -- a monorepo: each framework has a tree of its own
+    local mono = endpoints.file_routes(tree({
+      "apps/site/src/routes/+page.svelte",
+      "apps/admin/app/page.tsx",
+      "apps/docs/src/routes/+page.svelte",
+    }))
+    eq(
+      vim.tbl_map(function(root)
+        return root.dir .. " " .. root.router
+      end, mono.roots),
+      { "apps/admin/app app", "apps/docs/src/routes sveltekit", "apps/site/src/routes sveltekit" },
+      "sveltekit: beside Next.js in one repository"
+    )
+  end
+  do
+    local ir, html, artifact = scan("routes_sveltekit", { source = "src" })
+    eq(
+      lines(endpoints.file_routes(ir)),
+      table.concat({
+        "== src/routes sveltekit sveltekit 8",
+        "src/routes root / {error,layout,layout server,page}",
+        "  (shop) group - {layout}",
+        "    cart static /cart {page}",
+        "  api static - {}",
+        "    health static /api/health handler {route}",
+        "  blog static /blog {page}",
+        "    [slug] dynamic /blog/[slug] {page,page server}",
+        "  docs static - {}",
+        "    [...path] catchall /docs/[...path] {page}",
+        "  logout static /logout {page server}",
+        "  [[lang=locale]] option - {}",
+        "    about static /[[lang=locale]]/about {page}",
+      }, "\n"),
+      "sveltekit fixture: scanned for real, the pages in .svelte files are there"
+    )
+    ok(html:find('"router":"sveltekit"', 1, true), "sveltekit fixture: the page carries the tree")
+    ok(
+      not artifact:find("route_evidence", 1, true) and not artifact:find("+page.svelte", 1, true),
+      "sveltekit fixture: module_map.json does not carry the unread names"
+    )
+    eq(ir.meta.counts.file, 7, "sveltekit fixture: the unread files are no nodes")
+  end
+
+  -- ── The boxes, in node ───────────────────────────────────────────────────
+  if vim.fn.executable("node") == 0 then
+    return
+  end
+  ---Every box of a map's route trees as the page's own code says it: dir to { class, first line, second line, tooltip }.
+  ---@param routes Docmap.Routes
+  local function boxes(routes)
+    local program = table.concat({
+      "var PAD = 20, BOX_W = 168, BOX_H = 52, GAP_X = 16, MAX_HNODES = 90;",
+      "var IR = { nodes: [], edges: [], root: 'src', routes: "
+        .. require("docmap.core.json").encode(routes)
+        .. " }, byId = {}, depOut = {}, depIn = {}, findByNode = {};",
+      'var state = { tab: "hierarchy", view: "routes", hidden: [] };',
+      "var hstage = { classList: { toggle: function(){} } }, hboxes = {};",
+      "var haltBody = { addEventListener: function(){} }, haltBar = {};",
+      "var document = { getElementById: function(){ return { addEventListener: function(){} }; } };",
+      "function esc(s){ return String(s); } function navigate(){} function isHidden(){ return false; }",
+      H.page_i18n_js(),
+      require("docmap.core.render.html.js.10b_maps"),
+      "var out = { layers: layoutRoutes('nowhere').layers, boxes: {} };",
+      "Object.keys(routeNodes().byKey).forEach(function(key){ var s = routeBoxSpec(key);",
+      '  out.boxes[key.slice(6)] = [s.cls].concat(/hnm">(.*?)<.*hline">(.*?)</.exec(s.html).slice(1), s.title); });',
+      "console.log(JSON.stringify(out));",
+    }, "\n")
+    local tmp = vim.fn.tempname() .. ".js"
+    H.write(tmp, vim.split(program, "\n", { plain = true }))
+    local result = vim.system({ "node", tmp }, { text = true }):wait()
+    pcall(os.remove, tmp)
+    eq(result.code, 0, "boxes: the slice runs on its own — " .. vim.trim(result.stderr or ""))
+    return vim.json.decode(result.stdout)
+  end
+
+  do
+    local r = "src/routes"
+    local got = boxes(endpoints.file_routes(tree({
+      r .. "/+page.svelte",
+      r .. "/(app)/item/+page@(app).svelte",
+      r .. "/feed/+page.svelte",
+      r .. "/feed/+server.ts",
+      r .. "/[[lang]]/+layout@.svelte",
+      r .. "/[[lang]]/about/+page.svelte",
+    })))
+    eq(#got.layers, 3, "sveltekit boxes: a layer per depth")
+    eq(got.boxes[r], {
+      "hnode rt-root rt-route",
+      r,
+      "SvelteKit · 4 routes",
+      r
+        .. "\npage at /\nSvelteKit\nknown by name only, docmap does not read these files: .svelte\npage: "
+        .. r
+        .. "/+page.svelte",
+    }, "sveltekit boxes: the root names the framework, counts, and says what it knows by name only")
+    eq(got.boxes[r .. "/feed"][3], "/feed · page and handler", "sveltekit boxes: both at one URL")
+    ok(
+      got.boxes[r .. "/(app)/item"][4]:find(
+        "its page leaves the layouts in between; the next one around it: (app)",
+        1,
+        true
+      ),
+      "sveltekit boxes: a page that leaves its layouts says so"
+    )
+    local lang = got.boxes[r .. "/[[lang]]"]
+    eq(
+      { lang[1], lang[3] },
+      { "hnode rt-option", "optional segment" },
+      "sveltekit boxes: an optional segment"
+    )
+    ok(
+      lang[4]:find("the next one around it: the root layout", 1, true),
+      "sveltekit boxes: +layout@"
+    )
+  end
+end

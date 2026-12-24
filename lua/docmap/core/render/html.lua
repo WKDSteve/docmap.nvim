@@ -235,8 +235,8 @@ function M.render(ir, findings, opts)
     -- page like `glossaries` and is not in `module_map.json`. Absent when no rule is declared, which the
     -- view says in words.
     layers = require("docmap.core.layers").map(ir, opts.layers),
-    -- The file-based route trees (the Next.js `app` and `pages` conventions), for the Routes view. Read
-    -- off the paths of the nodes above, nothing else; absent when the tree has none.
+    -- The file-based route trees (Next.js, SvelteKit, Remix), for the Routes view. Read off the paths of the
+    -- nodes above and the names of the route files that are no nodes; absent when the tree has none.
     routes = require("docmap.core.endpoints").file_routes(ir),
   })
   payload = script_json(payload)

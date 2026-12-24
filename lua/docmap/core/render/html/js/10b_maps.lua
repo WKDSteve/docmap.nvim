@@ -1235,12 +1235,14 @@ return [[
     dynamic: "page.routes.kind.dynamic",
     catchall: "page.routes.kind.catchall",
     optional: "page.routes.kind.optional",
+    option: "page.routes.kind.option",
     group: "page.routes.kind.group",
     slot: "page.routes.kind.slot",
     intercept: "page.routes.kind.intercept"
   };
-  // The names Next.js gives its two routers, not words of this page.
-  var ROUTERS = { app: "App Router", pages: "Pages Router", remix: "Remix" };
+  var RESET_TIPS = { layout: "page.routes.tip.reset.layout", page: "page.routes.tip.reset.page" };
+  // The names Next.js gives its two routers and those of the other frameworks, not words of this page.
+  var ROUTERS = { app: "App Router", pages: "Pages Router", remix: "Remix", sveltekit: "SvelteKit" };
 
   // Every segment of every route tree by its key, built once: the trees do
   // not change while the page is open.
@@ -1286,7 +1288,8 @@ return [[
     if(n.kind === "root"){
       line = ROUTERS[top.router] + " · " + ringPlural(top.routes, "route");
     } else if(n.url){
-      line = n.url + (n.handler ? " · " + t("page.routes.handler") : "");
+      line = n.url + (n.handler ? " · " + t("page.routes.handler")
+        : n.files.route ? " · " + t("page.routes.both") : "");
     } else {
       line = t(ROUTE_KINDS[n.kind]) + (files.length && n.kind === "static" ? " · " + files.join(", ") : "");
     }
@@ -1298,7 +1301,14 @@ return [[
     if(n.kind !== "static" && n.kind !== "root") tip.push(t(ROUTE_KINDS[n.kind]));
     if(n.kind === "root") tip.push(top.framework === "next"
       ? "Next.js " + ROUTERS[top.router]
-      : top.framework === "remix" ? ROUTERS.remix : t("page.routes.tip.no-next"));
+      : top.router === "app" || top.router === "pages" ? t("page.routes.tip.no-next") : ROUTERS[top.router]);
+    if(n.kind === "root" && top.unread) tip.push(t("page.routes.tip.unread",
+      { files: top.unread.map(function(ext){ return "." + ext; }).join(", ") }));
+    // SvelteKit's `+page@name`: the layouts between that one and the page do not wrap it.
+    ["layout", "page"].forEach(function(role){
+      var reset = (n.resets || {})[role];
+      if(reset !== undefined) tip.push(t(RESET_TIPS[role], { layout: reset || t("page.routes.root-layout") }));
+    });
     files.forEach(function(role){ tip.push(role + ": " + n.files[role]); });
     var open = n.files.page || n.files.route || n.files[files[0] ] || n.node || null;
     return {

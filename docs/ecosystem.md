@@ -224,7 +224,8 @@ There is no parent-child structure to preserve, so flattening loses nothing.
 The split:
 
 - **File-based routing** (Next.js App/Pages Router, SvelteKit, Nuxt, Remix)
-  → a Hierarchy view, per the existing conclusion.
+  → a Hierarchy view, per the existing conclusion. Built as **Routes** for
+  Next.js, SvelteKit and Remix (`core/endpoints.lua`, `file_routes`).
 - **Call-based routing** (Express, Fastify, Flask/FastAPI decorators, axum,
   chi) → an Analysis panel, structurally identical to Plugins or Hooks.
 

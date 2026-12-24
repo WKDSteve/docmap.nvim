@@ -366,17 +366,21 @@ as having no order. The check and the view use one crossing test
 
 ## Routes view (file-based routing as a tree)
 
-File-based routing among the Hierarchy views: the Next.js `app` and `pages`
-directories as route trees, a box per segment, with the URL where a page or
-a handler makes it a route. Dynamic segments, catch-alls, route groups,
-slots and intercepting routes are recognized and named as written; private
-folders and colocated files are left out. It is the other half of the
-endpoint inventory: call-based routes are rows in the Endpoints panel,
-file-based ones are a tree because the nesting is the information. Read off
-the paths of the scanned nodes; no file is opened for it.
+File-based routing among the Hierarchy views: the route directories of
+Next.js (`app` and `pages`), SvelteKit (`src/routes`) and Remix
+(`app/routes`) as route trees, a box per segment, with the URL where a page
+or a handler makes it a route. Dynamic and optional segments, catch-alls,
+route groups, slots and intercepting routes are recognized and named as
+written; private folders and colocated files are left out. It is the other
+half of the endpoint inventory: call-based routes are rows in the Endpoints
+panel, file-based ones are a tree because the nesting is the information.
+Read off the names of the scanned files. `.svelte` files are no nodes of
+the map; the tree knows them by name only, and says so.
 
 - **Module:** `core/endpoints.lua` (`file_routes`, with the recognition
-  rule), `core/render/html/js/10b_maps.lua` (`layoutRoutes`, `routeBoxSpec`)
+  rule), `core/route_names.lua` (what a name means, per framework),
+  `core/route_evidence.lua` (the route files no backend reads),
+  `core/render/html/js/10b_maps.lua` (`layoutRoutes`, `routeBoxSpec`)
 - **Config:** none; `view=routes` and `center=<directory>` in the link. The
   page payload carries `routes`; `module_map.json` does not.
 - **Docs:** [`docs/tabs.md`](../tabs.md), the Hierarchy paragraphs.
