@@ -80,9 +80,7 @@ return function(H)
   ok(i ~= nil, "payload contract: the page carries an #ir payload at all")
   local from = html:find(">", i, true) + 1
   local to = html:find("</script>", from, true) - 1
-  -- `</` is escaped in the payload so it cannot terminate the script block.
-  local raw = html:sub(from, to):gsub("<" .. string.char(92) .. "/", "</")
-  local payload = vim.json.decode(raw, { luanil = { object = true, array = true } })
+  local payload = vim.json.decode(html:sub(from, to), { luanil = { object = true, array = true } })
 
   local in_payload = {}
   for key in pairs(payload) do
