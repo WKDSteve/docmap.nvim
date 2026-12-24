@@ -25,7 +25,7 @@ local tools = require("docmap.mcp.tools")
 
 local M = {}
 
-M.VERSION = "0.1.0"
+M.VERSION = "0.2.0"
 
 ---Spec revisions this server claims to speak, newest first (lib.nvim's list).
 ---@type string[]

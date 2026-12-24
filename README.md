@@ -27,8 +27,9 @@
 > **know your project**
 
 > **Renamed.** This plugin was `documentation.nvim` until 2026-10-24. The repository, the
-> Lua namespace (`require("docmap")`, no compatibility shim) and the types (`Docmap.*`) changed
-> with it; the commands (`:DocMap`, `:DocBrowse`), the standalone binary and `.docmap.json` did not.
+> Lua namespace (`require("docmap")`) and the types (`Docmap.*`) changed with it
+> (`require("documentation")` still works and warns once, its submodules do not); the
+> commands (`:DocMap`, `:DocBrowse`), the standalone binary and `.docmap.json` did not.
 > Existing plugin specs need the new repository name and `require("docmap").setup({})`.
 
 Point it at a repository and it produces a **module map**: an interactive HTML
@@ -70,7 +71,7 @@ the question you arrived with. The four to reach for first:
 - [MCP server](docs/mcp.md) — nine read-only tools over stdio, and why none of them writes.
 - [Testing contract](docs/testing-contract.md) — which specs a change touches, from the require graph: freshness, explicit gaps, consumers in other repositories, and a "has specs" column in the map.
 - [Integrations](docs/integrations.md) — the context-menu entries.
-- [Health](docs/health.md) — what `:checkhealth documentation` reports, including the declared external tools.
+- [Health](docs/health.md) — what `:checkhealth docmap` reports, including the declared external tools.
 - [Bindings cheatsheet](docs/BINDINGS.md) — every keymap, user command and autocommand.
 - [Workflow](docs/WORKFLOW.md) — which panel answers which question: Trail versus filter versus fuzzy jump.
 

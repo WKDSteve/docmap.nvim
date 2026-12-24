@@ -424,7 +424,7 @@ lua/docmap/
                     under it touching disk)
     registry.lua    install()/uninstall(), the watch
     serve.lua       the local map server
-    health.lua      :checkhealth documentation
+    health.lua      :checkhealth docmap
 
   bindings/         keymaps.lua, usrcmds/, autocmds.lua, diagnostics.lua
     autocmds.lua    a manifest, not a creation site -- checkhealth and

@@ -1,10 +1,10 @@
 # Health
 
-What `:checkhealth documentation` asks, and why the interesting half is not the
+What `:checkhealth docmap` asks, and why the interesting half is not the
 dependency list.
 
 ```vim
-:checkhealth documentation
+:checkhealth docmap
 ```
 
 Checks the dependencies and the treesitter Lua parser, and then the part worth
