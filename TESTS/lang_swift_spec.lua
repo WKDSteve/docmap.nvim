@@ -190,4 +190,15 @@ return function(H)
 
   local markers = require("docmap.core.markers")
   eq(#markers.scan_source("// TODO: finish this", sw), 1)
+
+  -- An `extension` names its type in a `user_type`, not directly: its members were not read at all.
+  local extension = H.tmpfile(".swift")
+  local out = assert(io.open(extension, "w"))
+  out:write("extension Widget {\n  func added() {}\n}\n")
+  out:close()
+  local added, _, _, added_symbols = sw.scan_file(extension)
+  eq(added[1] and added[1].name, "Widget.added", "an extension's method belongs to its type")
+  eq(added[1] and added[1].owner_kind, "extension")
+  eq(#added_symbols, 0, "an extension declares no symbol of its own")
+  os.remove(extension)
 end
