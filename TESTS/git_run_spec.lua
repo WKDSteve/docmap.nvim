@@ -148,6 +148,33 @@ return function(H)
     end
   end
 
+  -- Which program runs: the folders of PATH, never the current directory -----
+
+  do
+    local there = {
+      [".\\git.bat"] = true,
+      ["bin\\git.exe"] = true,
+      ["C:\\My Git\\cmd\\git.exe"] = true,
+      ["C:\\My Git\\cmd\\git.cmd"] = true,
+      ["\\\\srv\\tools\\hg.cmd"] = true,
+    }
+    local function find(name, path)
+      return git_run.find_program(name, path, function(file)
+        return there[file] == true
+      end)
+    end
+    local path = '.;bin;;C:\\none;"C:\\My Git\\cmd\\";\\\\srv\\tools'
+    eq(
+      find("git", path),
+      "C:\\My Git\\cmd\\git.exe",
+      "find_program: an absolute folder, .exe first"
+    )
+    eq(find("git.exe", path), "C:\\My Git\\cmd\\git.exe", "find_program: a name with its ending")
+    eq(find("hg", path), "\\\\srv\\tools\\hg.cmd", "find_program: a folder on a share")
+    eq(find("git", ".;bin;;"), nil, "find_program: a relative entry is no place to look")
+    eq(find("git", nil), nil, "find_program: no PATH")
+  end
+
   -- Real git, through this host's shell --------------------------------------
 
   if vim.fn.executable("git") ~= 1 then
@@ -223,6 +250,36 @@ return function(H)
         "command_line: and git expanded the format, as vim.fn.system runs it"
       )
     end
+  end
+
+  -- A program called git in the project itself is not the one that runs. The variable switches the look into the
+  -- current directory off for cmd.exe, so it must not be set here (some hosts of this suite set it).
+  if windows then
+    vim.fn.writefile({ "@echo from the project" }, repo .. "/git.bat")
+    local variable = "NoDefaultCurrentDirectoryInExePath"
+    local kept, cwd = vim.env[variable], vim.fn.getcwd()
+    vim.env[variable] = nil
+    vim.fn.chdir(repo)
+    local ran, failure = pcall(function()
+      local head = git_run.run({ root = repo }, { "log", "-1", "--format=%H" }, true)
+      eq(head, sha .. "\n", "git_run: the git of PATH runs, not one in the project")
+      local line, done = git_run.command_line({ "git", "-C", repo, "rev-parse", "HEAD" }, true)
+      local fh = assert(io.popen('"' .. assert(line, done) .. ' 2>&1"', "r"))
+      local got = fh:read("*a")
+      fh:close()
+      eq(got, sha .. "\n", "command_line: nor when the caller stands in the project")
+      local none, why = git_run.command_line({ "docmap-no-such-program" }, true)
+      eq(none, nil, "command_line: a program PATH does not have is no line")
+      ok(
+        tostring(why):find("not found in the folders of PATH", 1, true),
+        "command_line: and says so"
+      )
+    end)
+    vim.fn.chdir(cwd)
+    vim.env[variable] = kept
+    ok(ran, tostring(failure))
+  else
+    print("n/a  a program in the current directory: only cmd.exe looks there")
   end
 
   vim.fn.delete(repo, "rf")

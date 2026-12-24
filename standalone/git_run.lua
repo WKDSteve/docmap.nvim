@@ -24,9 +24,18 @@
 --- a temporary configuration file as `pretty.docmapN`, the argument becomes
 --- `--pretty=docmapN`, and the command line carries no `%` at all. Any other
 --- argument with a `%` is still refused, exactly as before.
+---
+--- ## Which program runs, under cmd.exe
+---
+--- cmd.exe looks for a program named without a folder in the current directory
+--- first, and that is the project being read as often as not. So on Windows the
+--- program is looked up here, in the folders of `PATH` that are absolute, and
+--- the line names it with its folder.
 local M = {}
 
 local shell_quote = require("standalone.shell_quote")
+
+local ON_WINDOWS = package.config:sub(1, 1) == "\\"
 
 ---A byte of a format value that is spelled as git's own `%xNN` placeholder in
 ---the configuration file: control bytes (git's formats here use `\31` and
@@ -136,7 +145,47 @@ function M.is_git(program)
   return name == "git" or name == "git.exe"
 end
 
+---What a program's file ends in, in the order Windows tries them.
+local PROGRAM_EXT = { ".com", ".exe", ".bat", ".cmd" }
+
+---The file cmd.exe would run for `name`, looked for in the absolute folders of
+---`path` only: never in the current directory, neither by itself nor by a
+---relative entry (`.`, `bin`, an empty one).
+---@param name string
+---@param path string? The value of `PATH`.
+---@param exists? fun(file: string): boolean Default: can it be opened.
+---@return string? file
+function M.find_program(name, path, exists)
+  exists = exists
+    or function(file)
+      local fh = io.open(file, "rb")
+      if fh then
+        fh:close()
+      end
+      return fh ~= nil
+    end
+  local has_ext = name:match("%.%w+$") ~= nil
+  for entry in ((path or "") .. ";"):gmatch("([^;]*);") do
+    local dir = entry:gsub('"', ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if dir:match("^%a:[/\\]") or dir:match("^[/\\][/\\]") then
+      local file = dir:gsub("[/\\]+$", "") .. "\\" .. name
+      if has_ext and exists(file) then
+        return file
+      end
+      for _, ext in ipairs(PROGRAM_EXT) do
+        if exists(file .. ext) then
+          return file .. ext
+        end
+      end
+    end
+  end
+  return nil
+end
+
 ---Quote an argument list `{ program, arg, ... }` into one shell command line.
+---
+---On a Windows host a program without a folder is named by the file
+---`M.find_program` finds; none found is an error.
 ---
 ---Every element goes through `shell_quote`, which refuses what it cannot
 ---quote safely. When the program is git and `windows` is set, the format
@@ -191,11 +240,27 @@ function M.command_line(cmd, windows)
     end
     parts[i] = quoted
   end
+
+  local program = tostring(cmd[1])
+  -- `windows` alone can be a question about the quoting, asked on another system
+  if windows and ON_WINDOWS and not program:find("[/\\:]") then
+    local file = M.find_program(program, os.getenv("PATH"))
+    local quoted, err
+    if file then
+      quoted, err = shell_quote.quote(file, true)
+    end
+    if not quoted then
+      cleanup()
+      return nil, err or (program .. " was not found in the folders of PATH")
+    end
+    parts[1] = quoted
+  end
   return table.concat(parts, " "), cleanup
 end
 
 ---Run git in `o.root` via `io.popen`, the standalone build's only subprocess
----capability (`vim.system` does not exist outside Neovim).
+---capability (`vim.system` does not exist outside Neovim). The directory is
+---given to git (`-C`), the shell stays where it is.
 ---
 ---**Failure is read from the output, not the exit code.** stderr is merged
 ---into the captured stream (`2>&1`), and output starting with
@@ -209,20 +274,23 @@ end
 ---@return string|nil stdout
 ---@return string|nil err
 function M.run(o, args, windows)
-  local quoted_root, root_err = shell_quote.quote(o.root, windows)
-  if not quoted_root then
-    return nil, root_err
+  local with_dir = { "-C", o.root }
+  for _, a in ipairs(args) do
+    with_dir[#with_dir + 1] = a
   end
-
-  local cmd = require("docmap.core.git_read").cmd(args, o.root)
+  local cmd = require("docmap.core.git_read").cmd(with_dir, o.root)
   local line, cleanup = M.command_line(cmd, windows)
   if not line then
     return nil, cleanup --[[@as string]]
   end
   ---@cast cleanup fun()
 
-  local cd = (windows and "cd /d " or "cd ") .. quoted_root .. " && "
-  local fh = io.popen(cd .. line .. " 2>&1", "r")
+  local full = line .. " 2>&1"
+  if windows then
+    -- `cmd /c` takes the first and the last quote off a line that starts with one
+    full = '"' .. full .. '"'
+  end
+  local fh = io.popen(full, "r")
   if not fh then
     cleanup()
     return nil, "could not start git"

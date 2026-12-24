@@ -1646,6 +1646,8 @@ function vim.fn.system(cmd, input)
     ---@cast done fun()
     line, cleanup = built, done
   else
+    -- As written: on Windows a program in it without a folder is looked for in
+    -- the current directory first. No caller hands over a string.
     line = tostring(cmd)
   end
 
@@ -1952,6 +1954,9 @@ end
 ---the path being put on the command line: nothing in a path can then be
 ---mistaken for `cmd.exe` syntax (`%`, `&`, `^`, a quote), and no path has to
 ---be quoted in a language with no reliable way to do it.
+---
+---For that reason `command` holds words of `cmd.exe` itself only (`dir`, `set`,
+---`echo`, `cd`, `pushd`, `popd`): a program would be looked for in `dir` first.
 ---@param dir string
 ---@param command string
 ---@return string? text
