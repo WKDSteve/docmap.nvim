@@ -111,6 +111,8 @@ Types and Inheritance views say so explicitly rather than rendering blank.
 
 If `lua-language-server` is not on `PATH`, this degrades to an `info`-severity
 `luals-unavailable` finding rather than failing the scan.
+The standalone engine has no LuaLS support: with `--full`, or `luals` in
+`.docmap.json`, it reports the same finding.
 
 ### `:DocMap open`
 

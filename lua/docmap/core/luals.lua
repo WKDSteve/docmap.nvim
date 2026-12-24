@@ -41,7 +41,7 @@ end
 function M.run(root, source, opts)
   opts = opts or {}
   if not M.available() then
-    return nil, "lua-language-server not found on PATH"
+    return nil, "lua-language-server not found on PATH; install it and run the scan again"
   end
 
   -- Same guard shape as `docs.lua`'s `context_max`/`refs_per_entity`: a

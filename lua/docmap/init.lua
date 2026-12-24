@@ -213,6 +213,10 @@ local function scan_full_body(opts)
     -- The standalone engine is packed without it (scripts/manifest_rules.lua).
     local found, luals = pcall(require, "docmap.core.luals")
     local doc_json, err = nil, tostring(luals):match("^[^\n]*")
+    if not found and err:find("module 'docmap.core.luals' not found", 1, true) then
+      err = "the standalone engine has no LuaLS support. For the type details run `:DocMap full` in Neovim; "
+        .. "without them, leave out `--full` and `luals` in .docmap.json"
+    end
     if found then
       -- LuaLS is given one directory, so a multi-root tree gets the
       -- repository root rather than an arbitrary third of itself.

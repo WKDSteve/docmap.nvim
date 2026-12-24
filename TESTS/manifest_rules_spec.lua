@@ -150,7 +150,9 @@ return function(H)
   for _, finding in ipairs(type(findings) == "table" and findings or {}) do
     said = said or (finding.check == "luals-unavailable" and finding.message or nil)
   end
-  ok(said and said:find("not found:", 1, true) and not said:find("\n"), "and says so in one line")
+  ok(said and not said:find("\n"), "and says so in one line")
+  ok(said and said:find(":DocMap full", 1, true), "with what gives the type details")
+  ok(said and said:find("`luals` in .docmap.json", 1, true), "and how to do without them")
 
   local script = read("scripts/bundle_manifest.lua")
   ok(script:find("manifest_rules.unpacked(sources)", 1, true), "the build reads the sources")
