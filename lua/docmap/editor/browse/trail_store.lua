@@ -211,6 +211,8 @@ local function normalize(raw)
   return out
 end
 
+local read_disk
+
 ---The whole store, read once per session.
 ---
 ---A decode failure on non-empty content is not the same situation as no file
@@ -221,8 +223,6 @@ end
 ---the write. The original bytes are backed up once, so "the file was briefly
 ---unreadable" never turns into "the file's contents are gone with no trace".
 ---@return table
-local read_disk
-
 local function load()
   if not db then
     db = read_disk()
@@ -267,16 +267,18 @@ local function keys_of(pins)
   return out
 end
 
----The store to write: the file as another instance may have left it, with this instance's changes on top.
----@return table
+---The store to write: the file as another instance may have left it, with this instance's changes on top. Changes
+---nothing in memory: a write that fails must leave all of it for the next one.
+---@return table store
+---@return table<string, table<string, true>> now   # `known` of the written roots, once the write succeeded
 local function merged()
-  local store = read_disk()
+  local store, now = read_disk(), {}
   for root in pairs(dirty) do
     local mine = entry(root)
     local theirs = store[root] or { current = {}, saved = {} }
     local current = trail.snapshot(root)
     local here, before = keys_of(current), known[root] or {}
-    known[root] = keys_of(current)
+    now[root] = keys_of(current)
     for _, pin in ipairs(theirs.current) do
       local key = trail.key(pin)
       if not here[key] and not before[key] and #current < MAX_PINS then
@@ -289,7 +291,7 @@ local function merged()
     end
     store[root] = { current = current, saved = saved }
   end
-  return store
+  return store, now
 end
 
 ---Write the store now.
@@ -307,8 +309,7 @@ function M.flush()
     return true
   end
 
-  db = merged()
-  dirty, touched = {}, {}
+  local store, now = merged()
 
   local path = M.path()
   local ok_dir, derr = mkdirp(vim.fs.dirname(path))
@@ -316,7 +317,7 @@ function M.flush()
     return false, derr
   end
 
-  local ok_enc, encoded = pcall(vim.json.encode, db)
+  local ok_enc, encoded = pcall(vim.json.encode, store)
   if not ok_enc then
     return false, tostring(encoded)
   end
@@ -324,6 +325,11 @@ function M.flush()
   local ok_write, werr = require("lib.nvim.fs.write.atomic")(path, encoded)
   if not ok_write then
     return false, werr
+  end
+  -- only now: until the file holds them, the changes stay marked as ours
+  db, dirty, touched = store, {}, {}
+  for root, keys in pairs(now) do
+    known[root] = keys
   end
   return true
 end
