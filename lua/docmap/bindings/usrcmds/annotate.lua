@@ -46,7 +46,9 @@ end
 
 ---Show every plan in a scratch buffer, none of it written anywhere.
 ---@param plans table[]
-local function preview(plans)
+---@param asked { win: integer, buf: integer } Where the command was typed.
+---@return integer|nil hidden The buffer, when that window is closed or shows another one by now.
+local function preview(plans, asked)
   local annotate = require("docmap.core.annotate")
   local lines = {}
   for _, p in ipairs(plans) do
@@ -66,6 +68,9 @@ local function preview(plans)
     end
   end
 
+  local there = vim.api.nvim_win_is_valid(asked.win)
+    and vim.api.nvim_win_get_buf(asked.win) == asked.buf
+
   -- Reuse in place rather than force-delete + enew: the previous buffer may
   -- still be visible in another window (e.g. the user split it to compare
   -- runs), and force-deleting a visible buffer swaps that window to an
@@ -74,18 +79,29 @@ local function preview(plans)
   if existing then
     vim.bo[existing].modifiable = true
     vim.api.nvim_buf_set_lines(existing, 0, -1, false, lines)
-    vim.api.nvim_win_set_buf(0, existing)
-    return
+    if there then
+      vim.api.nvim_win_set_buf(asked.win, existing)
+    end
+    return not there and existing or nil
   end
 
-  vim.cmd("enew")
-  local buf = vim.api.nvim_get_current_buf()
+  -- A wide plan takes several ticks, and the user may be in another window by now: the focus stays there.
+  local buf
+  if there then
+    vim.api.nvim_win_call(asked.win, function()
+      vim.cmd("enew")
+      buf = vim.api.nvim_get_current_buf()
+    end)
+  else
+    buf = vim.api.nvim_create_buf(true, false)
+  end
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   vim.bo[buf].filetype = "lua"
   vim.bo[buf].buftype = "nofile"
   vim.bo[buf].bufhidden = "hide"
   vim.bo[buf].swapfile = false
   pcall(vim.api.nvim_buf_set_name, buf, name)
+  return not there and buf or nil
 end
 
 ---@param ctx Docmap.Bindings.Ctx
@@ -105,6 +121,7 @@ function M.run(ctx, arg)
     return
   end
 
+  local asked = { win = vim.api.nvim_get_current_win(), buf = vim.api.nvim_get_current_buf() }
   local root = ctx.cfg.root
   local lua_root = ctx.cfg.lua_root or "lua"
 
@@ -196,7 +213,10 @@ function M.run(ctx, arg)
       if handle then
         handle:finish(i18n.t("editor.progress.missing-module", { count = #plans }))
       end
-      preview(plans)
+      local hidden = preview(plans, asked)
+      if hidden then
+        ctx.notify.info(i18n.t("editor.report-hidden", { buffer = ("%d"):format(hidden) }))
+      end
       ctx.notify.info(i18n.t("editor.annotate.preview", { count = #plans }))
       return
     end
