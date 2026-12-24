@@ -1,5 +1,6 @@
 ---@module 'docmap.core.type_calls'
---- Call sites of the class-based languages (Java, Kotlin, Scala, C#).
+--- Call sites of the class-based languages (Java, Kotlin, Scala, C#, Swift; PHP, Ruby and Dart with a lookup of
+--- their own, `Docmap.TypeCallsLang.targets`).
 ---
 --- What a name means in these languages depends on the lexical scope it is written in and on what the file imports,
 --- both of which only the file's own tree knows, while *where* the named type lives depends on the whole tree. So
@@ -27,13 +28,20 @@ local M = {}
 ---@field wildcards string[] Packages, namespaces or types whose names are all visible.
 
 ---@class Docmap.TypeCallsLang
----@field call fun(node: TSNode, src: string): string?, boolean? The callee text and whether it constructs.
+---@field call fun(node: TSNode, src: string): (string|string[])?, boolean? The callee text(s) of the call(s) this node is, and whether it constructs.
+---@field targets fun(parts: string[], constructs: boolean, env: Docmap.TypeCallsEnv, node: TSNode): Docmap.CallTarget[][]?, Docmap.CallExternal? Replaces the lookup below where the language's rules differ.
 ---@field scope fun(node: TSNode, src: string): Docmap.TypeCallsScope? A type declaration.
 ---@field is_function fun(node: TSNode): boolean A node with local names of its own.
 ---@field declared fun(node: TSNode, src: string): string[]? Names of variables and parameters this node declares.
 ---@field values_callable boolean A variable can be called like a function (`block()`).
 ---@field top_level boolean The language calls a top-level function by its bare name.
 ---@field ctor_name fun(type_name: string): string The declared name of a type's constructor.
+
+---@class Docmap.TypeCallsEnv
+---@field file Docmap.TypeCallsFile
+---@field frames Docmap.TypeCallsFrame[] The file's frame first, the innermost last.
+---@field types table<string, boolean> Types the file declares.
+---@field top table<string, boolean> Its top-level functions.
 
 ---@class Docmap.TypeCallsFile
 ---@field package string The file's package or namespace, `""` for none.
@@ -351,6 +359,38 @@ function M.extract(lang, root, src, fns, file)
   local out = {}
   local frames = { { names = frame_names(lang, root, src, false) } }
 
+  local env = { file = file, frames = frames, types = types, top = top }
+
+  ---@param node TSNode
+  ---@param callee string
+  ---@param constructs boolean
+  local function record(node, callee, constructs)
+    local parts = segments(callee)
+    if not parts then
+      return
+    end
+    local line = node:start() + 1
+    local from_fn = enclosing(line)
+    if not from_fn then
+      return
+    end
+    local targets, external
+    if lang.targets then
+      targets, external = lang.targets(parts, constructs, env, node)
+    else
+      targets, external = targets_of(lang, file, frames, types, top, parts, constructs)
+    end
+    if targets then
+      out[#out + 1] = {
+        callee = table.concat(parts, "."),
+        from_fn = from_fn,
+        line = line,
+        targets = targets,
+        external = external,
+      }
+    end
+  end
+
   local function walk(node)
     local scope = lang.scope(node, src)
     local pushed = false
@@ -363,23 +403,12 @@ function M.extract(lang, root, src, fns, file)
     end
 
     local callee, constructs = lang.call(node, src)
-    local parts = callee and segments(callee)
-    if parts then
-      local line = node:start() + 1
-      local from_fn = enclosing(line)
-      if from_fn then
-        local targets, external =
-          targets_of(lang, file, frames, types, top, parts, constructs == true)
-        if targets then
-          out[#out + 1] = {
-            callee = table.concat(parts, "."),
-            from_fn = from_fn,
-            line = line,
-            targets = targets,
-            external = external,
-          }
-        end
+    if type(callee) == "table" then
+      for _, one in ipairs(callee) do
+        record(node, one, constructs == true)
       end
+    elseif callee then
+      record(node, callee, constructs == true)
     end
 
     for child in node:iter_children() do

@@ -313,8 +313,13 @@ end
 ---@param node Docmap.Node
 ---@return string
 local function package_of(node)
+  local backend = require("docmap.core.lang_registry").get(node.language)
+  if backend and backend.call_package then
+    return backend.call_package(node)
+  end
   local stem = (node.path or ""):match("([^/]+)%.[^./]+$")
-  local module = node.module
+  -- PHP writes its namespaces with a backslash.
+  local module = node.module and node.module:gsub("\\", ".")
   if not (module and stem) or module:sub(-#stem - 1) ~= "." .. stem then
     return ""
   end
@@ -359,20 +364,26 @@ end
 ---@param id string The calling node.
 ---@param own table<string, string> Its functions by name.
 ---@param packages table<string, table<string, { node: string, fn: string }|false>> Those of its family.
+---@param own_package string The calling node's.
+---@param file_target fun(specifier: string, name: string): string? The node a relative import names, if it has `name`.
 ---@return string? to_id
 ---@return string? to_fn
 ---@return boolean found Whether any tier named something, ambiguous or not.
-local function resolve_targets(targets, id, own, packages)
+local function resolve_targets(targets, id, own, packages, own_package, file_target)
   for _, tier in ipairs(targets) do
     local to_id, to_fn, found, ambiguous = nil, nil, false, false
     for _, target in ipairs(tier) do
       local node, fn
-      if not target.package then
+      local package = target.package == "@own" and own_package or target.package
+      if target.file then
+        node = file_target(target.file, target.name)
+        fn = node and target.name
+      elseif not package then
         if own[target.name] == target.name then
           node, fn = id, target.name
         end
       else
-        local held = packages[target.package] and packages[target.package][target.name]
+        local held = packages[package] and packages[package][target.name]
         if held then
           node, fn = held.node, held.fn
         elseif held == false then
@@ -734,7 +745,22 @@ function M.build(ir, opts)
           -- Java, Kotlin, Scala, C#: the backend resolved the lexical scope and lists where the callee can be.
           local reachable = families[family_of[id]] or {}
           local found
-          to_id, to_fn, found = resolve_targets(call.targets, id, index[id].by_name, reachable)
+          to_id, to_fn, found = resolve_targets(
+            call.targets,
+            id,
+            index[id].by_name,
+            reachable,
+            family_of[id] and package_of(node) or "",
+            function(specifier, name)
+              local target = require("docmap.core.deps").resolve_require(
+                by_module,
+                by_path,
+                node.source or node.path,
+                { module = specifier, line = call.line }
+              )
+              return target and index[target].by_name[name] == name and target or nil
+            end
+          )
           confidence = "exact"
           local external = call.external
           if not found and external and not by_module[external.module] then

@@ -191,6 +191,7 @@
 ---@field call_via_includes boolean? Whether a bare call that this file does not declare resolves through the files it includes (C and C++): `core/calls.lua`'s `build` looks the name up in the included headers' function lists, in include order, and — when that header has a source file of the same stem beside it that defines the name — draws the edge to the definition instead of the prototype. Same-file names win first; the `calls_heuristic` guess remains the last resort. Absent: no include step.
 ---@field emits_calls boolean? Whether this backend's `scan_file` returns call sites — the second slot of its eight-value tuple. `true` for `lua`, `js`, `ts`, `tsx`, `go`, `python`, `rust`, `c`, `cpp`, `java`, `kotlin`, `scala` and `csharp`; absent (and therefore false) for the other ten, which return `{}` there. **Declared so a host can say why a panel is empty**, which is the whole reason it exists: the Calls and Module Calls views, `:DocMap why`, the call-hierarchy integration and `dead-function`'s call tier all render empty for a Ruby or Swift project, and "this project has no calls" and "this build has no call extraction for this language" are different facts that look identical on screen. Nothing in those languages makes calls impossible; this field describes what is built, not what is possible, and it goes away as backends gain the capability. Verified rather than trusted: `backend_contract_spec.lua` runs each backend over its own parity fixture and fails a backend whose flag disagrees with what it actually returned.
 ---@field call_family string? Languages whose `RawCall.targets` can name each other's functions (`"jvm"`, `"dotnet"`).
+---@field call_package (fun(node: Docmap.Node): string)? The package of a node where its module name does not say it (Swift).
 ---@field parse_header fun(path: string): Docmap.Header
 ---@field scan_file fun(path: string): Docmap.FunctionInfo[], Docmap.RawCall[], Docmap.RawRequire[], Docmap.SymbolInfo[], table[], Docmap.EndpointSpec[], integer, Docmap.BindingSpec[] Same eight-value shape `functions.lua`'s `scan_file` already returns. The fifth (`plugins`), sixth (`endpoints`) and eighth (`bindings`) are ecosystem-specific — see `docs/framework_conventions.md`/`docs/ecosystem.md` on why each is a layer *above* language support, not part of this contract — and a backend with no equivalent convention returns `{}` there, not `nil`. `bindings` sits after `lines` rather than beside its two siblings on purpose: this tuple is destructured positionally by every caller, so appending is additive where inserting would silently shift `lines`.
 
@@ -526,7 +527,8 @@
 ---@field external Docmap.CallExternal? The imported member a call with `targets` names, counted when it is not in the tree.
 
 ---@class Docmap.CallTarget
----@field package string? Package or namespace to look in; `nil` for the calling file itself.
+---@field package string? Package or namespace to look in; `nil` for the calling file itself, `"@own"` for the calling file's own package (Swift: its target).
+---@field file string? Look in the file this relative import specifier names (Ruby, Dart).
 ---@field name string The function's declared name there.
 
 ---@class Docmap.CallExternal
