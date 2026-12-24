@@ -330,6 +330,51 @@ return function(H)
     H.no_parser("typescript", "routes fixture")
   end
   -- a page of a tree without routes carries none (maps_page is Lua, so this needs no parser)
+  do -- Remix: flat names with dots in app/routes
+    local r = "app/routes/"
+    local paths = {
+      "app/root.tsx",
+      r .. "_index.tsx",
+      r .. "blog.tsx",
+      r .. "blog._index.tsx",
+      r .. "blog.$slug.tsx",
+      r .. "blog_.new.tsx",
+      r .. "_auth.tsx",
+      r .. "_auth.login.tsx",
+      r .. "($lang).about.tsx",
+      r .. "files.$.tsx",
+      r .. "sitemap[.]xml.tsx",
+      r .. "shop/route.tsx",
+      r .. "shop/cart.tsx",
+    }
+    local routes = endpoints.file_routes(tree(paths, { ["app/root.tsx"] = { "@remix-run/react" } }))
+    eq(#routes.roots, 1)
+    eq(routes.roots[1].router, "remix")
+    eq(routes.roots[1].framework, "remix")
+    local urls = {}
+    local function collect(n)
+      if n.url then
+        urls[#urls + 1] = n.url
+      end
+      for _, child in ipairs(n.children) do
+        collect(child)
+      end
+    end
+    collect(routes.roots[1])
+    table.sort(urls)
+    eq(
+      table.concat(urls, " "),
+      "/ /($lang)/about /blog /blog/$slug /blog/new /files/$ /login /shop /sitemap.xml"
+    )
+    local got = lines(routes)
+    ok(got:find("blog static /blog {layout,page}", 1, true), got)
+    ok(got:find("_auth group - {layout}", 1, true), got)
+    -- without the import it is no Remix app, and a routes folder of Next stays Next's
+    local plain = endpoints.file_routes(tree({ "app/routes/page.tsx", "app/routes/_index.tsx" }))
+    eq(plain.roots[1].router, "app")
+    eq(endpoints.file_routes(tree({ r .. "blog.tsx" })), nil)
+  end
+
   do
     local docmap = require("docmap")
     local opts =
