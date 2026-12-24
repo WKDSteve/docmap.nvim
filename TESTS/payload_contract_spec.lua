@@ -109,12 +109,12 @@ return function(H)
   -- them off. A script that starts to read one has to put it back on the page.
   local carried, scanned = {}, {}
   for _, node in ipairs(payload.nodes) do
-    for i, fn in ipairs(node.functions or {}) do
+    for k, fn in ipairs(node.functions or {}) do
       for _, key in ipairs({ "shape", "shape_size", "local_refs" }) do
         if fn[key] ~= nil then
           carried[#carried + 1] = node.id .. "#" .. fn.name .. "." .. key
         end
-        scanned[key] = scanned[key] or ir.nodes[node.id].functions[i][key] ~= nil
+        scanned[key] = scanned[key] or ir.nodes[node.id].functions[k][key] ~= nil
       end
     end
   end
