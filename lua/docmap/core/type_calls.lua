@@ -12,7 +12,8 @@
 --- package or namespace). A bare `name` with a package is a top-level function or a constructor.
 ---
 --- No types are inferred. A call on a variable, a field, a parameter or the result of another call has no targets and
---- is dropped, as are `super`/`base` calls and everything a supertype declares.
+--- is dropped, as are `super`/`base` calls and everything a supertype declares. Where a supertype could declare the
+--- name of a bare call, the targets outside the type say so (`CallTarget.inherited`).
 
 local M = {}
 
@@ -32,6 +33,7 @@ local M = {}
 ---@field targets fun(parts: string[], constructs: boolean, env: Docmap.TypeCallsEnv, node: TSNode): Docmap.CallTarget[][]?, Docmap.CallExternal? Replaces the lookup below where the language's rules differ.
 ---@field scope fun(node: TSNode, src: string): Docmap.TypeCallsScope? A type declaration.
 ---@field is_function fun(node: TSNode): boolean A node with local names of its own.
+---@field open (fun(node: TSNode): boolean)? Whether a function has an implicit receiver of its own.
 ---@field declared fun(node: TSNode, src: string): string[]? Names of variables and parameters this node declares.
 ---@field suffixed boolean? A method name may end in `?` or `!` (Ruby).
 ---@field values_callable boolean A variable can be called like a function (`block()`).
@@ -157,6 +159,20 @@ end
 ---@class Docmap.TypeCallsFrame
 ---@field names table<string, boolean>
 ---@field scope Docmap.TypeCallsScope? Set for a type, nil for a function or the file.
+---@field open boolean? A function with an implicit receiver (`fun T.f()`), whose members are not visible here.
+
+---An inherited member (or one of a receiver) would win over everything outside the type: note the name, and
+---`core/calls.lua` draws nothing to these when some type declares a method of it.
+---@param tiers Docmap.CallTarget[][]
+---@param from integer The first tier that is outside the type.
+---@param name string
+local function mark_inherited(tiers, from, name)
+  for i = from, #tiers do
+    for _, target in ipairs(tiers[i]) do
+      target.inherited = name
+    end
+  end
+end
 
 ---Where an unqualified `name(...)` can be.
 ---@param lang Docmap.TypeCallsLang
@@ -168,6 +184,7 @@ end
 ---@return Docmap.CallExternal? external
 local function unqualified(lang, file, frames, top, name)
   local types_closed = false
+  local open = false
   local parts = {} ---@type Docmap.CallTarget[][]
   for i = #frames, 1, -1 do
     local frame = frames[i]
@@ -188,8 +205,12 @@ local function unqualified(lang, file, frames, top, name)
       end
       -- An inherited member wins over an outer type's, and it cannot be seen from here.
       types_closed = types_closed or scope.supertypes
-    elseif i > 1 and lang.values_callable and frame.names[name] then
-      return nil
+      open = open or scope.supertypes
+    else
+      if i > 1 and lang.values_callable and frame.names[name] then
+        return nil
+      end
+      open = open or frame.open == true
     end
   end
 
@@ -197,15 +218,20 @@ local function unqualified(lang, file, frames, top, name)
   if member then
     local owner, declared = split(member)
     local package, type_name = split(owner)
-    return {
+    local tiers = {
       {
         { package = owner, name = declared },
         { package = package, name = type_name .. "." .. declared },
       },
-    }, { module = owner, member = declared }
+    }
+    if open then
+      mark_inherited(tiers, 1, name)
+    end
+    return tiers, { module = owner, member = declared }
   end
 
   local tiers = parts
+  local outside = #parts + 1
   if lang.top_level then
     if top[name] then
       tiers[#tiers + 1] = { { name = name } }
@@ -222,6 +248,9 @@ local function unqualified(lang, file, frames, top, name)
   end
   if #wildcard > 0 then
     tiers[#tiers + 1] = wildcard
+  end
+  if open then
+    mark_inherited(tiers, outside, name)
   end
   return tiers[1] and tiers or nil
 end
@@ -404,7 +433,10 @@ function M.extract(lang, root, src, fns, file)
       frames[#frames + 1] = { names = frame_names(lang, node, src, false), scope = scope }
       pushed = true
     elseif lang.is_function(node) then
-      frames[#frames + 1] = { names = frame_names(lang, node, src, true) }
+      frames[#frames + 1] = {
+        names = frame_names(lang, node, src, true),
+        open = lang.open and lang.open(node) or nil,
+      }
       pushed = true
     end
 

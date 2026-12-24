@@ -375,6 +375,11 @@ local CALLS = {
       or kind == "anonymous_function"
   end,
 
+  -- An extension function sees the members of its receiver before any top-level one.
+  open = function(node)
+    return node:type() == "function_declaration" and child_of(node, "receiver_type") ~= nil
+  end,
+
   scope = function(node, src)
     local kind = node:type()
     if
