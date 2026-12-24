@@ -308,6 +308,84 @@ local function package_index(ir, receiver_only)
   return out
 end
 
+---The package of a node of a `call_family` language: its module name without the last segment, `""` without one.
+---@param node Docmap.Node
+---@return string
+local function package_of(node)
+  return node.module and node.module:match("^(.*)%.[^.]*$") or ""
+end
+
+---Every function of a `call_family` language under its family, package and declared name, for the targets
+---`core/type_calls.lua` writes down. A name two files of one package declare is `false`: no edge is drawn to it.
+---@param ir Docmap.IR
+---@return table<string, string> family_of Node id to family.
+---@return table<string, table<string, table<string, { node: string, fn: string }|false>>> by_family
+local function family_index(ir)
+  local registry = require("docmap.core.lang_registry")
+  local family_of, by_family = {}, {}
+  for _, id in ipairs(ir.order) do
+    local node = ir.nodes[id]
+    local backend = node.language and registry.get(node.language)
+    local family = backend and backend.call_family
+    if family then
+      family_of[id] = family
+      by_family[family] = by_family[family] or {}
+      local package = package_of(node)
+      local bucket = by_family[family][package] or {}
+      by_family[family][package] = bucket
+      for _, fn in ipairs(node.functions) do
+        local held = bucket[fn.name]
+        if held == nil then
+          bucket[fn.name] = { node = id, fn = fn.name }
+        elseif held and held.node ~= id then
+          bucket[fn.name] = false
+        end
+      end
+    end
+  end
+  return family_of, by_family
+end
+
+---The first tier of `targets` that finds anything decides: one function is the edge, two are none.
+---@param targets Docmap.CallTarget[][]
+---@param id string The calling node.
+---@param own table<string, string> Its functions by name.
+---@param packages table<string, table<string, { node: string, fn: string }|false>> Those of its family.
+---@return string? to_id
+---@return string? to_fn
+---@return boolean found Whether any tier named something, ambiguous or not.
+local function resolve_targets(targets, id, own, packages)
+  for _, tier in ipairs(targets) do
+    local to_id, to_fn, found, ambiguous = nil, nil, false, false
+    for _, target in ipairs(tier) do
+      local node, fn
+      if not target.package then
+        if own[target.name] == target.name then
+          node, fn = id, target.name
+        end
+      else
+        local held = packages[target.package] and packages[target.package][target.name]
+        if held then
+          node, fn = held.node, held.fn
+        elseif held == false then
+          found, ambiguous = true, true
+        end
+      end
+      if node then
+        ambiguous = ambiguous or (found and (node ~= to_id or fn ~= to_fn))
+        to_id, to_fn, found = node, fn, true
+      end
+    end
+    if found then
+      if ambiguous then
+        return nil, nil, true
+      end
+      return to_id, to_fn, true
+    end
+  end
+  return nil, nil, false
+end
+
 ---Resolve every node's `calls_raw` into `kind="call"` edges appended to
 ---`ir.edges`. Mutates `ir` in place; `deps.build` must have run first, since
 ---resolution reads the require aliases it collected.
@@ -564,6 +642,8 @@ function M.build(ir, opts)
     return out
   end
 
+  local family_of, families = family_index(ir)
+
   local edges = {}
   local seen = {}
 
@@ -642,7 +722,20 @@ function M.build(ir, opts)
           call.callee:match("^require%s*%(?%s*['\"]([%w%._%-]+)['\"]%s*%)?%s*%.([%w_%.]+)$")
 
         local head, rest = call.callee:match("^([%w_]+)%.([%w_%.]+)$")
-        if inline_mod and by_module[inline_mod] then
+        if call.targets then
+          -- Java, Kotlin, Scala, C#: the backend resolved the lexical scope and lists where the callee can be.
+          local reachable = families[family_of[id]] or {}
+          local found
+          to_id, to_fn, found = resolve_targets(call.targets, id, index[id].by_name, reachable)
+          confidence = "exact"
+          local external = call.external
+          if not found and external and not by_module[external.module] then
+            local package = external.module:match("^(.*)%.[^.]*$") or ""
+            if not reachable[package] and not reachable[external.module] then
+              record_external_call(calls_external_acc, external.module, external.member)
+            end
+          end
+        elseif inline_mod and by_module[inline_mod] then
           local target = by_module[inline_mod]
           to_fn = index[target].by_name[inline_fn] or index[target].by_name[bare(inline_fn)]
           to_id = to_fn and target or nil

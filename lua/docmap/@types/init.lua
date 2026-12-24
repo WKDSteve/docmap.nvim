@@ -190,6 +190,7 @@
 ---@field methods_need_receiver boolean? Whether a method can only be reached through a receiver or its class (`self.go()`, `Thing.go()`), never by its bare name. `true` for `python`: inside a method a bare `go()` looks in the function, the module and the builtins, never in the class body, so the method `Thing.go` is not a candidate for it. `true` for `rust` too, which needs `self.`, `Self::` or the type, and for `go`, where a method needs its receiver (`w.Go()`) and a bare `Go()` names a package-level function — so `package_index` leaves such methods out as well. Read by `core/calls.lua`'s `build`, which then indexes a function that has an `owner` under its declared name only, not under its bare one — without that, every bare call named like some method of the file became an edge to that method — and gives such a language no bare-name fallback for `Thing.x` either; the `calls_heuristic` guess does not count such methods' bare names. Absent keeps the old indexing, which is what a language where a bare call does reach the enclosing class's methods (Java, C++, C#) needs.
 ---@field call_via_includes boolean? Whether a bare call that this file does not declare resolves through the files it includes (C and C++): `core/calls.lua`'s `build` looks the name up in the included headers' function lists, in include order, and — when that header has a source file of the same stem beside it that defines the name — draws the edge to the definition instead of the prototype. Same-file names win first; the `calls_heuristic` guess remains the last resort. Absent: no include step.
 ---@field emits_calls boolean? Whether this backend's `scan_file` returns call sites — the second slot of its eight-value tuple. `true` for `lua`, `js`, `ts`, `tsx`, `go`, `python` and `rust`; absent (and therefore false) for the other sixteen, which return `{}` there. **Declared so a host can say why a panel is empty**, which is the whole reason it exists: the Calls and Module Calls views, `:DocMap why`, the call-hierarchy integration and `dead-function`'s call tier all render empty for a Rust or Java project, and "this project has no calls" and "this build has no call extraction for this language" are different facts that look identical on screen. Nothing in those languages makes calls impossible; this field describes what is built, not what is possible, and it goes away as backends gain the capability. Verified rather than trusted: `backend_contract_spec.lua` runs each backend over its own parity fixture and fails a backend whose flag disagrees with what it actually returned.
+---@field call_family string? Languages whose `RawCall.targets` can name each other's functions (`"jvm"`, `"dotnet"`).
 ---@field parse_header fun(path: string): Docmap.Header
 ---@field scan_file fun(path: string): Docmap.FunctionInfo[], Docmap.RawCall[], Docmap.RawRequire[], Docmap.SymbolInfo[], table[], Docmap.EndpointSpec[], integer, Docmap.BindingSpec[] Same eight-value shape `functions.lua`'s `scan_file` already returns. The fifth (`plugins`), sixth (`endpoints`) and eighth (`bindings`) are ecosystem-specific — see `docs/framework_conventions.md`/`docs/ecosystem.md` on why each is a layer *above* language support, not part of this contract — and a backend with no equivalent convention returns `{}` there, not `nil`. `bindings` sits after `lines` rather than beside its two siblings on purpose: this tuple is destructured positionally by every caller, so appending is additive where inserting would silently shift `lines`.
 
@@ -520,6 +521,16 @@
 ---@field from_fn string?
 ---@field line integer
 ---@field namespace string? C++: the caller's namespace, so `b::f()` inside `namespace a` can mean `a::b::f`.
+---@field targets Docmap.CallTarget[][]? Java, Kotlin, Scala, C#: where the callee can be, in tiers (`core/type_calls.lua`).
+---@field external Docmap.CallExternal? The imported member a call with `targets` names, counted when it is not in the tree.
+
+---@class Docmap.CallTarget
+---@field package string? Package or namespace to look in; `nil` for the calling file itself.
+---@field name string The function's declared name there.
+
+---@class Docmap.CallExternal
+---@field module string
+---@field member string
 
 ---One resolved call into a module outside the scanned tree — the same
 ---question `requires_external` answers about *requiring* a module, asked
