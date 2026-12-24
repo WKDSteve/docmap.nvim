@@ -42,15 +42,22 @@ end
 --- Returns an empty list when `st` is missing/malformed, so a trigger can
 --- call this unconditionally.
 ---@param st table browse session state, as bound in `browse/init.lua`'s `bind(st)` (`st.keys`, `st.mode`)
+---@param on_row? boolean false: no row is meant, so what acts on the entry under the cursor is left out
 ---@return Ui.ContextMenu.Item[]
-function M.items(st)
+function M.items(st, on_row)
   if type(st) ~= "table" or type(st.keys) ~= "table" then
     return {}
   end
 
   local out = {}
   for _, spec in ipairs(st.keys) do
-    if spec.run and not spec.disabled and spec.where ~= "detail" and applies_in(spec, st.mode) then
+    if
+      spec.run
+      and not spec.disabled
+      and spec.where ~= "detail"
+      and applies_in(spec, st.mode)
+      and not (spec.row and on_row == false)
+    then
       local label = (i18n.t(spec.desc_key):gsub("^%l", string.upper))
       local rtxt = spec.keys and spec.keys[1]
       local e = contextmenu.entry(true, "  " .. label, function()
@@ -62,6 +69,41 @@ function M.items(st)
     end
   end
   return out
+end
+
+---@internal
+--- Put the cursor on the row under the mouse pointer. A mapped `<RightMouse>` replaces Neovim's own handling of the
+--- click, and a lib.nvim older than the one whose `bind_buffer` does it leaves the cursor where it was: the menu would
+--- pin, open or send another entry than the one clicked.
+---@return "row"|"below"|nil # "below": under the last row; nil: not on the text area of the current window
+local function cursor_to_click()
+  local pos = vim.fn.getmousepos()
+  local win = vim.api.nvim_get_current_win()
+  if pos.winid ~= win or pos.line < 1 then
+    return nil
+  end
+  -- Below the last row `line` is still the last one; only the screen row tells. The rows are counted from the top of
+  -- the text, which the cursor's row gives: it is on screen however the window is scrolled.
+  local view = vim.fn.winsaveview()
+  local cursor_row = vim.fn.screenpos(win, view.lnum, view.col + 1).row
+  local height = vim.api.nvim_win_text_height(win, {
+    start_row = view.topline - 1,
+    start_vcol = view.skipcol,
+  }).all
+  if pos.screenrow > cursor_row - vim.fn.winline() + height then
+    return "below"
+  end
+  vim.api.nvim_win_set_cursor(win, { pos.line, math.max(0, pos.column - 1) })
+  return "row"
+end
+
+--- The entries for a right click on the list (`contextmenu.bind_buffer`): for the row under the pointer, below the
+--- last row only what is about the whole browser, elsewhere none.
+---@param st table
+---@return Ui.ContextMenu.Item[]
+function M.at_click(st)
+  local where = cursor_to_click()
+  return where and M.items(st, where == "row") or {}
 end
 
 --- Convenience: the entries wrapped as a single nested submenu entry, for

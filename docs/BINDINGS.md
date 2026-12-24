@@ -87,7 +87,8 @@ cheatsheet, marked `(disabled)`.
 every row above except the two "detail pane" ones (`detail_back`, `lookup`
 — the trigger lives on the list buffer, not the detail pane) and only
 showing rows whose **Modes** column includes the browser's current mode,
-same as the `?` cheatsheet already does. `opts.menu = false` disables the
+same as the `?` cheatsheet already does. It acts on the clicked row; below
+the last row what acts on a row is left out. `opts.menu = false` disables the
 trigger entirely.
 
 ## Autocommands
