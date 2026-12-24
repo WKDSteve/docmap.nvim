@@ -27,6 +27,7 @@ return function(H)
     { "editor.progress.wrote", { count = 4 }, "wrote 4 artifacts" },
     { "editor.progress.generating", nil, "generating maps" },
     { "editor.progress.generated", { done = "2", total = "3" }, "2/3 generated" },
+    { "editor.pick.title", { title = "app" }, "app › module or function" },
     { "editor.qf.drift", nil, "Module map drift" },
     { "editor.qf.annotate-line", nil, "annotated" },
     { "editor.qf.churn", { range = "v1..v2" }, "docmap churn: v1..v2" },
