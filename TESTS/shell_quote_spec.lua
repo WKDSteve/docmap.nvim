@@ -112,4 +112,10 @@ return function(H)
       "shell_quote(posix): an embedded quote is backslash-escaped, not refused"
     )
   end
+
+  -- `literal`: a path of this machine, whatever it holds. Single quotes on a POSIX shell, where only the quote itself
+  -- is special; double quotes on Windows, unchanged.
+  eq(sq.literal("a $b `c`", false), "'a $b `c`'", "shell_quote.literal(posix): taken as it is")
+  eq(sq.literal("it's", false), "'it'\\''s'", "shell_quote.literal(posix): a single quote is kept")
+  eq(sq.literal("C:/a b", true), '"C:/a b"', "shell_quote.literal(windows): double quotes")
 end

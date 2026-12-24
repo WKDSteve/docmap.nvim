@@ -74,4 +74,18 @@ function M.quote(s, windows)
   return '"' .. (s:gsub("\\", "\\\\"):gsub('"', '\\"')) .. '"'
 end
 
+---One word of a shell line, taken literally whatever it holds: a file or folder name of this machine.
+---
+---`quote` refuses a `$` or a backtick; a checkout may stand in a folder with either, and single quotes keep both on a
+---POSIX shell. On Windows the value goes between double quotes, which no file name can hold.
+---@param s string
+---@param windows boolean True on the Windows branch (cmd.exe quoting rules), false for POSIX shells.
+---@return string
+function M.literal(s, windows)
+  if windows then
+    return '"' .. s .. '"'
+  end
+  return "'" .. s:gsub("'", "'\\''") .. "'"
+end
+
 return M
