@@ -706,7 +706,7 @@ local function goto_source(st)
   local path = abs(st, rel)
 
   M.close()
-  vim.cmd.edit(vim.fn.fnameescape(path))
+  require("lib.nvim.buffer.open_literal")(path)
   if line then
     pcall(vim.api.nvim_win_set_cursor, 0, { line, 0 })
     vim.cmd("normal! zz")

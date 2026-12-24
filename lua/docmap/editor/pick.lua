@@ -102,7 +102,7 @@ local function jump(entry, notify)
     )
     return
   end
-  vim.cmd.edit(vim.fn.fnameescape(entry.file))
+  require("lib.nvim.buffer.open_literal")(entry.file)
   if entry.line then
     pcall(vim.api.nvim_win_set_cursor, 0, { entry.line, 0 })
     vim.cmd("normal! zz")
