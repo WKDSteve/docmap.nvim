@@ -189,9 +189,16 @@ return function(H)
       end
       local function finish(i, proc)
         started[i].on_exit(proc)
-        vim.wait(1000, function()
-          return false
-        end, 5)
+        -- what follows is scheduled, one step after the other: let the main loop run until these are done
+        for _ = 1, 10 do
+          local turned = false
+          vim.schedule(function()
+            turned = true
+          end)
+          vim.wait(1000, function()
+            return turned
+          end, 1)
+        end
       end
       local async_ok, async_err = pcall(function()
         serve.start(config.build(base, {}))
