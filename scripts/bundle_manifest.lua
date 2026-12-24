@@ -241,6 +241,20 @@ local function copy_tree(from, to)
     end
   end
 end
+
+-- **The call fixtures of every other language.** Their backends require modules nothing above loads:
+-- `core/type_calls` comes in with the first Java, Kotlin, Scala, C#, Swift, PHP, Ruby or Dart file, and an engine
+-- without it stopped with "module not found" on such a project. The same folders `scripts/check_engine_calls.sh`
+-- scans with the finished engine. Copies, because a scan writes its map below the project.
+local calls_copy = repo .. "/.deps/bundle-manifest-calls"
+lfs.mkdir(calls_copy)
+for name in lfs.dir(repo .. "/TESTS/fixtures") do
+  if name:match("calls$") then
+    copy_tree(repo .. "/TESTS/fixtures/" .. name, calls_copy .. "/" .. name)
+    probe(calls_copy .. "/" .. name, { "--source=.", "--out-dir=out" })
+  end
+end
+
 lfs.mkdir(write_copy)
 copy_tree(agent_fixture .. "/project", write_copy .. "/project")
 copy_tree(agent_fixture .. "/ruleset", write_copy .. "/ruleset")
