@@ -98,10 +98,11 @@ function M.parse_diff(text)
     elseif current and not in_hunks and line:match("^%-%-%- ") then
       -- Only in the file header: below the first `@@` a `--- ` line is a removed
       -- `-- ` comment, not a path.
-      local p = line:match("^%-%-%- a/(.*)$")
+      -- git ends a header path that holds a space with a tab.
+      local p = line:match("^%-%-%- a/([^\t]*)")
       current.old_path = p -- nil for /dev/null (added file)
     elseif current and not in_hunks and line:match("^%+%+%+ ") then
-      local p = line:match("^%+%+%+ b/(.*)$")
+      local p = line:match("^%+%+%+ b/([^\t]*)")
       current.new_path = p -- nil for /dev/null (deleted file)
     elseif current and line:match("^@@ ") then
       in_hunks = true
