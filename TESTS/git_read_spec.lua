@@ -120,7 +120,7 @@ return function(H)
     )
     git({ "reset", "-q", "--hard", head })
 
-    -- ── the routes of a page ──
+    -- ── the requests of a page: no value of theirs is an option or an expression ──
     local server = require("lib.nvim.net.server")
     local serve = require("docmap.editor.serve")
     local routes
@@ -275,6 +275,73 @@ return function(H)
     local real_args = git_read.args
     local finished, err = pcall(function()
       serve.start(handle.cfg)
+
+      started = {}
+      for _, name in ipairs({
+        "commit/--output=x",
+        "commit/HEAD",
+        "commit/" .. parent .. ".." .. head,
+        "commit/" .. head .. "^",
+        "commit/" .. head .. ":" .. SOURCE,
+        "shape/" .. parent .. "/--all",
+        "shape/-p",
+        "blame/1,5",
+        "blame/-1",
+        "blame/0",
+      }) do
+        eq(request(name).code, 404, "serve: " .. name .. " is no request")
+      end
+      local BAD = {
+        "--contents=/etc/hosts",
+        "../repo/" .. SOURCE,
+        root .. "/" .. SOURCE,
+        "lua/../" .. SOURCE,
+        SOURCE .. "\n",
+      }
+      local MAGIC = ":(top)" .. SOURCE
+      for _, path in ipairs(vim.list_extend({ MAGIC }, BAD)) do
+        eq(request("blame/1", { select = path }).body.available, false, "serve: blame of " .. path)
+      end
+      eq(#started, 0, "serve: ...and none of them started git")
+      for n, want in pairs({
+        ["3"] = "3",
+        ["99999"] = "500",
+        ["0"] = "1",
+        ["nan"] = "50",
+        ["1.5"] = "50",
+        ["0x10"] = "50",
+        ["--all"] = "50",
+      }) do
+        started = {}
+        request("commits", { n = n })
+        local at = vim.fn.index(started[1], "-n")
+        eq(started[1][at + 2], want, "serve: n=" .. n)
+      end
+      -- a map the repository wrote itself lists such paths as its sources
+      local map_file = root .. "/docs/map/module_map.json"
+      local own_map = H.slurp(map_file)
+      local forged = vim.json.decode(own_map, { luanil = { object = true, array = true } })
+      local _, node = next(forged.nodes)
+      node.types = vim.list_extend({ MAGIC }, BAD)
+      H.write(map_file, { vim.json.encode(forged) })
+      started = {}
+      for i = 2, #BAD do
+        local res = request("blame/1", { select = BAD[i] }).body
+        eq(res.reason, "not a path inside this project", "serve: listed, still refused: " .. BAD[i])
+      end
+      eq(#started, 0, "serve: ...without git")
+      for _, path in ipairs({ MAGIC, BAD[1] }) do
+        started = {}
+        eq(request("blame/1", { select = path }).body.available, false, "serve: " .. path)
+        local cmd = started[1]
+        ok(
+          vim.fn.index(cmd, "--literal-pathspecs") >= 0
+            and vim.fn.index(cmd, "--literal-pathspecs") < vim.fn.index(cmd, "blame"),
+          "serve: blame takes its path literally"
+        )
+        eq(cmd[#cmd - 1] .. cmd[#cmd], "--" .. path, "serve: ...and as a path")
+      end
+      H.write(map_file, vim.split(own_map:gsub("\n$", ""), "\n", { plain = true }))
 
       -- ── an ordinary repository answers the same ───────────────────────────
       with_safe(nil, function()
