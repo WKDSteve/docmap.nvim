@@ -35,7 +35,9 @@ module Shop
       true
     end
 
-    def reset; end
+    def reset
+      self.total = 0
+    end
 
     def ready; end
 
