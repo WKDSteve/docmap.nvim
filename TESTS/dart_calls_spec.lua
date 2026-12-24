@@ -24,7 +24,7 @@ return function(H)
   eq(backend.emits_calls, true, "dart: this backend returns call sites")
 
   if not (ok_add and has_parser) then
-    H.no_parser("dart", "dart_calls")
+    print("n/a  dart_calls: dart parser not installed") -- CI does not build it
     return
   end
 

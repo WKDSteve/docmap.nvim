@@ -23,7 +23,7 @@ return function(H)
   eq(backend.emits_calls, true, "swift: this backend returns call sites")
 
   if not (ok_add and has_parser) then
-    H.no_parser("swift", "swift_calls")
+    print("n/a  swift_calls: swift parser not installed") -- CI does not build it
     return
   end
 

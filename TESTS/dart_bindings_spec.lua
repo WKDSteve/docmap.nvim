@@ -5,8 +5,10 @@
 return function(H)
   local eq = H.eq
 
-  if not pcall(vim.treesitter.language.add, "dart") then
-    H.no_parser("dart", "dart_bindings")
+  -- `language.add` returns nil for a missing parser and does not raise; CI builds none for Dart.
+  local checked, added = pcall(vim.treesitter.language.add, "dart")
+  if not (checked and added) then
+    print("n/a  dart_bindings: dart parser not installed")
     return
   end
 

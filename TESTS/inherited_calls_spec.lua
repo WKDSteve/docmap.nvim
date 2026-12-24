@@ -7,8 +7,10 @@
 return function(H)
   local eq = H.eq
 
-  if not pcall(vim.treesitter.language.add, "kotlin") then
-    H.no_parser("kotlin", "inherited_calls")
+  -- `language.add` returns nil for a missing parser and does not raise; CI builds none for Kotlin.
+  local ran, added = pcall(vim.treesitter.language.add, "kotlin")
+  if not (ran and added) then
+    print("n/a  inherited_calls: kotlin parser not installed")
     return
   end
 

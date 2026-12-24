@@ -6,8 +6,10 @@
 return function(H)
   local eq = H.eq
 
-  if not pcall(vim.treesitter.language.add, "swift") then
-    H.no_parser("swift", "swift_bindings")
+  -- `language.add` returns nil for a missing parser and does not raise; CI builds none for Swift.
+  local ran, added = pcall(vim.treesitter.language.add, "swift")
+  if not (ran and added) then
+    print("n/a  swift_bindings: swift parser not installed")
     return
   end
 
