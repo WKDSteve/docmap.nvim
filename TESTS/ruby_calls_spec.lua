@@ -47,6 +47,7 @@ return function(H)
   local want = {
     app .. "#Shop::App#initialize -> " .. app .. "#Shop::App#reset",
     run .. app .. "#Shop::App#step",
+    run .. app .. "#Shop::App#ready",
     run .. app .. "#Shop::App#check?",
     run .. app .. "#Shop::App.build",
     run .. app .. "#Shop::App.boot",
@@ -65,5 +66,5 @@ return function(H)
   }
   table.sort(want)
   eq(table.concat(found, "\n"), table.concat(want, "\n"), "ruby_calls: the hand-counted edges")
-  ok(#found == 17, "ruby_calls: the count")
+  ok(#found == 18, "ruby_calls: the count")
 end

@@ -473,7 +473,9 @@ local function is_expression(node)
   if PARAMETER_LISTS[kind] or kind:match("_parameter$") or kind == "simple_symbol" then
     return false
   end
-  for _, field in ipairs({ "name", "method", "left", "pattern", "parameters" }) do
+  -- `left` names a variable only where something is assigned to it; in `a == b` it is a value.
+  local assigns = kind == "assignment" or kind == "operator_assignment"
+  for _, field in ipairs({ "name", "method", "pattern", "parameters", assigns and "left" or nil }) do
     local held = parent:field(field)[1]
     if held and held:id() == node:id() then
       return false
