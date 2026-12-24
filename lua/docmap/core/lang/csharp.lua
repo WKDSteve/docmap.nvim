@@ -540,9 +540,11 @@ local function call_context(root, src)
       local kind = child:type()
       if kind == "using_directive" then
         local text = text_of(child, src):gsub("global::", "")
-        local alias, target = text:match("using%s+[%w_]*%s*([%a_][%w_]*)%s*=%s*([%w_.]+)%s*[<;]")
-        local path = text:match("using%s+static%s+([%w_.]+)%s*;")
-          or text:match("using%s+([%w_.]+)%s*;")
+        local alias, target = text:match(
+          "using%s+[%w_\128-\255]*%s*([%a_\128-\255][%w_\128-\255]*)%s*=%s*([%w_.\128-\255]+)%s*[<;]"
+        )
+        local path = text:match("using%s+static%s+([%w_.\128-\255]+)%s*;")
+          or text:match("using%s+([%w_.\128-\255]+)%s*;")
         if alias then
           imports.types[alias] = target
         elseif path then

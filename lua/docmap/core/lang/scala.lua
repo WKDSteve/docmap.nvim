@@ -465,11 +465,11 @@ local function add_import(clause, imports)
   if prefix then
     prefix = prefix:gsub("%s+", "")
     for selector in selectors:gmatch("[^,]+") do
-      local from, to = selector:match("^%s*([%w_]+)%s*=>%s*([%w_]+)%s*$")
+      local from, to = selector:match("^%s*([%w_\128-\255]+)%s*=>%s*([%w_\128-\255]+)%s*$")
       if not from then
-        from, to = selector:match("^%s*([%w_]+)%s+as%s+([%w_]+)%s*$")
+        from, to = selector:match("^%s*([%w_\128-\255]+)%s+as%s+([%w_\128-\255]+)%s*$")
       end
-      local plain = selector:match("^%s*([%w_*]+)%s*$")
+      local plain = selector:match("^%s*([%w_*\128-\255]+)%s*$")
       if plain == "_" or plain == "*" then
         imports.wildcards[#imports.wildcards + 1] = prefix
       elseif plain then
@@ -483,7 +483,7 @@ local function add_import(clause, imports)
 
   clause = clause:gsub("%s+", "")
   local wildcard = clause:match("^(.*)%.[_*]$")
-  local name = clause:match("([%w_]+)$")
+  local name = clause:match("([%w_\128-\255]+)$")
   if wildcard then
     imports.wildcards[#imports.wildcards + 1] = wildcard
   elseif name then

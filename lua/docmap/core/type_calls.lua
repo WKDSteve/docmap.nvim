@@ -85,7 +85,9 @@ local function segments(text, suffixed)
   text =
     text:gsub("%s+", ""):gsub("%b<>", ""):gsub("^global::", ""):gsub("%?%.", "."):gsub("!!", "")
   if
-    not text:match(suffixed and "^[%a_][%w_%.?!]*$" or "^[%a_][%w_%.]*$")
+    not text:match(
+      suffixed and "^[%a_\128-\255][%w_%.?!\128-\255]*$" or "^[%a_\128-\255][%w_%.\128-\255]*$"
+    )
     or text:find("..", 1, true)
     or text:sub(-1) == "."
   then
@@ -320,6 +322,10 @@ local function targets_of(lang, file, frames, types, top, parts, constructs)
     end
     for i = #frames, 1, -1 do
       local scope = frames[i].scope
+      -- In an extension function `this` is the receiver, not the type around it.
+      if frames[i].open then
+        return nil
+      end
       if scope then
         if not scope.name then
           return nil
