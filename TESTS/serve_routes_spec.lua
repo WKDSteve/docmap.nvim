@@ -87,6 +87,15 @@ return function(H)
       ok(api.captures[1]("commit/abcdef0"), "serve: a commit route name passes the capture check")
       ok(not api.captures[1]("a\nb"), "serve: a control character in the name is refused")
       ok(not api.captures[1](("x"):rep(600)), "serve: an overlong name is refused")
+      ok(api.captures[1]("telemetry/W"), "serve: a capital W is an ordinary character")
+      ok(api.query.select("lua/Widget.lua"), "serve: ...in a file name asked about, too")
+      ok(validate.query.select("WEB-01"), "serve: ...and in a rule id")
+      for _, byte in ipairs({ 0, 1, 25, 26, 31, 127 }) do
+        ok(
+          not api.query.select("a" .. string.char(byte) .. "b"),
+          ("serve: control character %d is refused"):format(byte)
+        )
+      end
       for _, key in ipairs({ "snapshot", "n", "select" }) do
         ok(api.query[key] ~= nil, "serve: the api route declares the query key " .. key)
       end

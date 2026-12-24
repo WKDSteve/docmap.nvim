@@ -368,7 +368,7 @@ function M.start(cfg)
   end
 
   local function plain(v)
-    return type(v) == "string" and #v <= 512 and not v:find("[%z-W]")
+    return type(v) == "string" and #v <= 512 and not v:find("%c")
   end
   local query = { snapshot = plain, n = plain, select = plain }
 
