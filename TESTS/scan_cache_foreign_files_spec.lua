@@ -41,7 +41,12 @@ return function(H)
     for _, file in ipairs(foreign) do
       ok(uv.fs_stat(file) ~= nil, "not ours, so kept: " .. file)
     end
-    eq(#vim.fn.glob(cdir .. "/*/*.json", true, true), 2, "one of our two entries went")
+    -- not `glob`: it takes the `~` of a short Windows path (`RUNNER~1`) for a wildcard and finds nothing
+    local left = 0
+    for name, kind in vim.fs.dir(cdir, { depth = 2 }) do
+      left = left + ((kind == "file" and name:sub(-5) == ".json") and 1 or 0)
+    end
+    eq(left, 2, "one of our two entries went")
   end)
 
   cache_mod.MAX_ENTRIES = own_max
