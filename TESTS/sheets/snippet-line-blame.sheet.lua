@@ -77,6 +77,17 @@ return {
     { press = "Escape", note = "Escape closes the card" },
     { wait = "!" .. POP .. ".classList.contains('on')" },
     -- Escape took the annotation popup down with the card: pin it again for the keyboard's turn.
+    -- The link lies below the window. A click scrolls it into view first, but the page hears of that scroll one frame
+    -- later, after the click, and a scroll of the page closes the popup. So scroll now and let the event pass: it is
+    -- sent before the callbacks of its frame, hence the second one.
+    {
+      expect = "(function(){ document.querySelector('[data-sig=\""
+        .. START
+        .. "\"]').scrollIntoView({ block: 'center' });"
+        .. " requestAnimationFrame(function(){ requestAnimationFrame(function(){ window.sheetScrolled = true; }); }); return true; })()",
+      note = "bring the link into view",
+    },
+    { wait = "window.sheetScrolled === true", note = "the page has heard of the scroll" },
     { click = '[data-sig="' .. START .. '"]', note = "pin the card of M.start again" },
     {
       wait = SIG
