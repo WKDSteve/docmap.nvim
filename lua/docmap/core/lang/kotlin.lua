@@ -350,6 +350,7 @@ end
 ---@type Docmap.TypeCallsLang
 local CALLS = {
   values_callable = true,
+  top_level = true,
 
   ctor_name = function(type_name)
     return type_name
@@ -532,7 +533,14 @@ function M.scan_file(path)
     if inherited ~= nil and not child_of(node, "modifiers") then
       internal = inherited
     end
+    local mods = child_of(node, "modifiers")
     fns[#fns + 1] = {
+      -- Only this file can call a `private` top-level function (`core/calls.lua`).
+      file_private = not owner
+          and mods
+          and text_of(mods, src):match("%f[%w]private%f[%W]")
+          and true
+        or nil,
       name = qualified,
       signature = qualified .. "(" .. table.concat(names, ", ") .. ")",
       line = node:start() + 1,
