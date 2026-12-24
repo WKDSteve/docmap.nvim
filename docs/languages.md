@@ -281,7 +281,7 @@ trusting a build, and it reports **three** states rather than two:
 | `nil` | This backend needs no parser. Full fidelity, not a degradation. |
 
 The same report also carries **`calls`** per backend — whether that backend
-produces call sites at all. Thirteen of the twenty-three do. It is there so a
+produces call sites at all. Seventeen of the twenty-three do. It is there so a
 host can say *why* a Calls panel is empty: "this project has no calls" and
 "this build has no call extraction for this language" look identical on
 screen and are not the same fact. Unlike `grammar_loaded` it is a plain
@@ -400,11 +400,12 @@ These are the failure the parity pass was looking for, and it found them.
 They are simply not built, they had no sentence anywhere before this pass, and
 saying so is the point:
 
-- **Call edges: thirteen backends of twenty-three**: `go` became the fifth on
+- **Call edges: seventeen backends of twenty-three**: `go` became the fifth on
   2026-08-20, `python` and `rust` the sixth and seventh on 2026-10-23, `c` and
   `cpp` the eighth and ninth on 2026-11-12, `java`, `kotlin`, `scala` and
-  `csharp` the tenth to thirteenth on 2026-12-24. The
-  other ten return `{}` from `scan_file`'s second slot,
+  `csharp` the tenth to thirteenth on 2026-12-24, `swift`, `php`, `ruby` and
+  `dart` the fourteenth to seventeenth the same day. The
+  other six return `{}` from `scan_file`'s second slot,
   so the Hierarchy tab's Calls and Module Calls views, `:DocMap why`, the
   call-hierarchy LSP integration and `dead-function`'s call-edge tier are
   still empty there. This remains the largest single gap in the tool; it was
@@ -469,6 +470,37 @@ saying so is the point:
   variable) with no wrong edge; the Kotlin part of an Android plugin gives 27,
   with 9 of 9 in a hand-counted sample. Java and Scala are measured against
   their fixtures only.
+
+  **What Swift, PHP, Ruby and Dart cost**: each has its own answer to "which
+  files can a name come from", on top of the same `core/type_calls.lua` walk.
+  In all four a call on a value, `super`/`parent` and anything inherited or
+  mixed in is dropped.
+
+  - **Swift**: the build target is the package (the directory below
+    `Sources/` or `Tests/`, the whole tree where there is neither), so an
+    extension in another file is found. An `import` adds that target. No edge
+    for initializers. Where a class has a superclass, a bare name it does not
+    declare can still be read as a top-level function. Reading extensions for
+    this also fixed their members, which were not recorded at all.
+  - **PHP**: by namespace and `use`, with the global namespace as the fallback
+    for a function. Not: `parent::`, trait methods, `$callable()`, string
+    callables; names are compared with their case.
+  - **Ruby**: constants are looked up outwards through the enclosing modules,
+    a top-level method only in the file and its `require_relative`'d files,
+    and not at all from a class with a superclass or a mixin. `private` changes
+    nothing: it does not apply to `def self.` methods, and a private instance
+    method is reached only by a bare or `self.` call, which is what is read.
+    Not: `send`, `method(:name)`, `class << self` methods (not recorded),
+    `define_method`. A bare name is a call unless it is a local or a parameter.
+    Measured on the RSpec tree of `zsh-autosuggestions` (27 files): 13 of 13
+    hand-counted edges between the recorded methods, no wrong edge.
+  - **Dart**: the file, the `part`s of its library and its relative imports,
+    with `show`, `hide`, `as` and `_` privacy. Not: `package:` imports (also the
+    project's own), `export`, cascades, extension members; a constructor with a
+    body is not recorded, so it has no edges. Fixed on the way: a function now
+    ends where its body does, and a named constructor keeps its own name.
+
+  Swift, PHP and Dart are measured against their fixtures only.
 
   **What Python cost**: its module is the file, so there is no package scope,
   but two other resolver facts. **A method is reachable only through a

@@ -3922,3 +3922,14 @@ extended then, with a case in `markup_corpus.js`.
   and Java, Kotlin and Scala share the lookup. A C# `using` resolves calls even where it yields no require edge.
 - **No types** — calls on values, `super`/`base` and inherited members are dropped. Limits per language:
   [`languages.md`](languages.md).
+
+## Call edges for Swift, PHP, Ruby and Dart
+
+- **One walk, four lookups** — `core/type_calls.lua` again; PHP, Ruby and Dart replace its lookup
+  (`Docmap.TypeCallsLang.targets`). Seventeen of twenty-three backends now return call sites.
+- **Where a name can come from** — Swift: the build target (`LangBackend.call_package`); PHP: namespace and `use`
+  (`FunctionInfo.package`); Ruby: the class around, constants, `require_relative`; Dart: the library's parts and
+  relative imports.
+- **Fixed on the way** — members of a Swift `extension` are recorded; a Dart function ends where its body does and a
+  named constructor keeps its name.
+- Calls on values and inherited members are dropped. Limits per language: [`languages.md`](languages.md).
