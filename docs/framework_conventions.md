@@ -166,13 +166,14 @@ convention — neither needs inventing.
 ## Recommendation
 
 > **Built since (2026-11-13), in part.** The file-based router recognizer
-> exists for Next.js, both routers, as the **Routes** view of the Hierarchy
-> (`core/endpoints.lua`, `file_routes`; `docs/tabs.md`). It is not
-> generalized by a filename table: SvelteKit, Nuxt and Remix keep their
-> routes in `.svelte`/`.vue` files or in file names with a syntax of their
-> own, and the scan has no node for a file no language backend reads, so a
-> table alone would draw route trees with pages missing. The text below is
-> the recommendation as it was written.
+> exists for Next.js (both routers), SvelteKit and Remix as the **Routes**
+> view of the Hierarchy (`core/endpoints.lua`, `file_routes`;
+> `docs/tabs.md`). Not by one filename table: each framework writes groups,
+> parameters and nesting in its own way, so each has its own reading of a
+> name (`core/route_names.lua`). A `.svelte` file is no node of the map,
+> since no language backend reads it; the scan keeps the names of such route
+> files beside the map (`core/route_evidence.lua`), and names are all this
+> view needs. The text below is the recommendation as it was written.
 
 **Not now, and sequenced behind `MULTILANG.md`'s JS/TS step**, which is
 itself not scheduled. If that step ever happens: build the **file-based

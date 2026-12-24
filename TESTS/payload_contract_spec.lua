@@ -34,9 +34,12 @@ return function(H)
   ---    `bindings/usrcmds/generate.lua`. Putting it in the page would make two
   ---    renders of an unchanged tree differ, which is the same reason
   ---    `Docmap.Meta` deliberately carries no timestamp.
+  ---  * `route_evidence` is what the route trees are worked out from. The page
+  ---    gets the trees themselves, as `routes`, and has no use for the names.
   local NOT_IN_PAYLOAD = {
     order = true,
     timing = true,
+    route_evidence = true,
   }
 
   -- A fixture rich enough to actually hold the optional fields. `tools`,

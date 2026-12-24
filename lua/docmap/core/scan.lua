@@ -23,6 +23,7 @@ local M = {}
 -- self-registration require now lives instead.
 local lang_registry = require("docmap.core.lang_registry")
 local marker_scan = require("docmap.core.markers")
+local route_evidence = require("docmap.core.route_evidence")
 local safe_fs = require("docmap.core.safe_fs")
 
 ---Directories the walks enter through a link, over a whole scan, before no
@@ -606,6 +607,10 @@ function M.scan(opts)
   ---@type table<string, integer>
   local unclaimed = {}
 
+  ---The ones among them a file-based router may mean (`core/route_evidence.lua`), by path.
+  ---@type string[]
+  local route_unread = {}
+
   ---Files each backend *did* read, by backend name. What tells a language
   ---that is merely partly outside the source roots (`scripts/` next to
   ---`lua/`, normal and intentional) from one that is *entirely* outside
@@ -834,6 +839,9 @@ function M.scan(opts)
         -- `.py` in a tree this build cannot read -- and the two are
         -- indistinguishable unless someone counts. Keyed by extension so
         -- the report can name what it was.
+        if route_evidence.wants(child_rel) then
+          route_unread[#route_unread + 1] = undot(child_rel)
+        end
         local ext = e.name:match("%.([%w]+)$")
         if ext then
           ext = ext:lower()
@@ -1139,6 +1147,7 @@ function M.scan(opts)
     order = order,
     nodes = index,
     edges = {},
+    route_evidence = route_evidence.gather(route_unread),
   }
 
   -- Both graph stages run here rather than in `scan_full`, unlike the LuaLS

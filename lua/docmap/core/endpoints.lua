@@ -8,8 +8,8 @@
 --- **File-based** routing is the other half and deliberately not a list: a
 --- route's parent directory carries real structure there, and flattening it
 --- would lose the fact worth showing. `file_routes`, at the end of this file,
---- reads the Next.js `app` and `pages` conventions off the paths of the
---- scanned nodes and returns route trees for the Routes view of the
+--- reads the conventions of Next.js, SvelteKit and Remix off the paths of the
+--- scanned files and returns route trees for the Routes view of the
 --- Hierarchy; its recognition rule is stated there.
 ---
 --- ## What is recognized, stated narrowly
@@ -233,6 +233,17 @@ end
 -- Of an `app` and a `pages` segment on one path the first decides, so
 -- `pages/app/x.tsx` is the route `/app/x` and not a second root.
 --
+-- ## SvelteKit
+--
+-- The `+` in front of a file's name is the convention and its evidence. The
+-- root is the `src/routes` above a `+` file, or a `routes` directory
+-- elsewhere; it needs a `+page` or a `+server`. What the names mean is in
+-- `core/route_names.lua`. Pages and layouts are `.svelte` files, which no
+-- backend reads: the scan hands their names over in `ir.route_evidence`
+-- (`core/route_evidence.lua`), they are no nodes of the map, and the root
+-- says that they are known by name only. Without that list (a map read back
+-- from `module_map.json`) no tree is drawn: it would miss its pages.
+--
 -- ## What "framework" means here
 --
 -- `"next"` when a file in or below the root imports `next` or `next/...`
@@ -243,18 +254,17 @@ end
 --
 -- ## What is not recognized
 --
--- SvelteKit (`+page.svelte`), Nuxt (`pages/*.vue`) and Remix (dots in file
--- names): their route files are `.svelte`/`.vue` files or need a table of
--- their own, and the scan has no node for a file no language backend reads.
--- A route tree missing every page that has no script beside it would be
--- worse than none. Also not read: `pageExtensions` and `basePath` from
--- `next.config.*`, `middleware`, and whether an `app` and a `pages` root
--- claim the same URL.
+-- Nuxt (`pages/*.vue`). Also not read: `pageExtensions` and `basePath` from
+-- `next.config.*`, `kit.files.routes` and `kit.paths.base` from the config of
+-- SvelteKit, `middleware`, and whether an `app` and a `pages` root claim the
+-- same URL.
 --
 -- Checked against two real trees (an App Router project of Next 14 with eight
 -- routes, a Pages Router project of Next 13 with five): the routes found are
 -- the ones the directories hold. Neither has a dynamic segment, a group or a
 -- slot; those forms are covered by the fixture only.
+
+local names = require("docmap.core.route_names")
 
 local ROUTE_EXT = { js = true, jsx = true, ts = true, tsx = true }
 
@@ -381,7 +391,7 @@ local function remix_kind(seg)
 end
 
 ---One segment of a route tree.
----@alias Docmap.RouteKind "root"|"static"|"dynamic"|"catchall"|"optional"|"group"|"slot"|"intercept"
+---@alias Docmap.RouteKind "root"|"static"|"dynamic"|"catchall"|"optional"|"option"|"group"|"slot"|"intercept"
 
 ---@class Docmap.RouteNode
 ---@field segment string The directory or file name as written (`[slug]`, `(shop)`); the root's own path for a root.
@@ -390,13 +400,15 @@ end
 ---@field node string? Id of the map's node for that directory, when there is one: what the Hierarchy re-centers on.
 ---@field url string? The URL pattern, when a page or a handler makes this segment a route.
 ---@field handler boolean? True when the route is a request handler (`route.*`, or below `pages/api`), not a page.
----@field files table<string, string> What the segment holds: role (`page`, `layout`, `route`, ...) to node id.
+---@field files table<string, string> What the segment holds: role (`page`, `layout`, `route`, ...) to node id, or to the path of a file the map has no node for.
+---@field resets table<string, string>? SvelteKit: `page` or `layout` to the layout named behind its `@` (`""`: the root layout), the last one it sits in.
 ---@field children Docmap.RouteNode[] Sorted: groups, static, dynamic, catch-all, optional, slots, intercepting.
 
 ---One route tree: an `app` or a `pages` directory.
 ---@class Docmap.RouteRoot : Docmap.RouteNode
----@field router "app"|"pages"|"remix"
----@field framework string? `"next"` or `"remix"` with evidence, nil when only the shape matched.
+---@field router "app"|"pages"|"remix"|"sveltekit"
+---@field framework string? `"next"`, `"remix"` or `"sveltekit"` with evidence, nil when only the shape matched.
+---@field unread string[]? Extensions of its route files that no language backend reads: known by name only.
 ---@field routes integer How many routes the tree has.
 
 ---@class Docmap.Routes
@@ -408,13 +420,14 @@ local KIND_RANK = {
   static = 2,
   dynamic = 3,
   catchall = 4,
-  optional = 5,
-  slot = 6,
-  intercept = 7,
+  option = 5,
+  optional = 6,
+  slot = 7,
+  intercept = 8,
 }
 
 ---The file-based route trees of a scanned tree, or nil when it has none.
----Reads node paths and `requires_external` only.
+---Reads node paths, `requires_external` and `route_evidence` only.
 ---@param ir Docmap.IR
 ---@return Docmap.Routes?
 function M.file_routes(ir)
@@ -435,11 +448,25 @@ function M.file_routes(ir)
       files[#files + 1] = {
         id = id,
         parts = split(source:match("^(.*)/[^/]+$") or ""),
+        name = stem .. "." .. ext,
         stem = stem,
         next = imports_next(node.requires_external),
         remix = imports_remix(node.requires_external),
       }
     end
+  end
+  -- The route files no backend reads. A map read back from its artifact does not have them; without them a tree of
+  -- such a framework would be drawn with pages missing, so it is not drawn at all.
+  local evidence = ir.route_evidence
+  for _, path in ipairs(evidence and evidence.unread or {}) do
+    local name = path:match("[^/]+$")
+    files[#files + 1] = {
+      id = path,
+      parts = split(path:match("^(.*)/[^/]+$") or ""),
+      name = name,
+      stem = name:match("^(.*)%.[%w]+$") or name,
+      unread = name:match("%.([%w]+)$") or name,
+    }
   end
   if #files == 0 then
     return nil
@@ -447,6 +474,32 @@ function M.file_routes(ir)
 
   -- Which root a file belongs to: the first `app` or `pages` on its path.
   local candidates = {} -- root dir -> { router, files, evidence... }
+  -- SvelteKit: the `+` in front of a route file's name says whose convention it is.
+  local kit = {} -- routes dir -> true
+  if evidence then
+    for _, file in ipairs(files) do
+      local depth = names.kit_role(file.name) and names.kit_root(file.parts)
+      if depth then
+        local dir = table.concat(file.parts, "/", 1, depth)
+        kit[dir] = true
+        candidates[dir] = candidates[dir]
+          or { dir = dir, router = "sveltekit", depth = depth, files = {} }
+        table.insert(candidates[dir].files, file)
+      end
+    end
+    -- what else lies in such a directory is a helper, whatever its folder is called
+    for i = #files, 1, -1 do
+      local at = ""
+      for _, part in ipairs(files[i].parts) do
+        at = at == "" and part or at .. "/" .. part
+        if kit[at] then
+          table.remove(files, i)
+          break
+        end
+      end
+    end
+  end
+
   -- An `app` directory with a `routes` directory and an import of Remix below it is a Remix app, not a Next.js one.
   local remix = {} -- app dir -> true
   local has_routes = {}
@@ -503,6 +556,12 @@ function M.file_routes(ir)
     end
     if cand.router == "remix" then
       cand.framework, is_route_tree = "remix", true
+    elseif cand.router == "sveltekit" then
+      cand.framework = "sveltekit"
+      for _, file in ipairs(cand.files) do
+        local role = names.kit_role(file.name)
+        is_route_tree = is_route_tree or role == "route" or role:sub(1, 4) == "page"
+      end
     elseif cand.router == "pages" then
       cand.framework = (is_route_tree or uses_next) and "next" or nil
       is_route_tree = is_route_tree or uses_next
@@ -538,17 +597,20 @@ function M.file_routes(ir)
     local by_dir = { [cand.dir] = root }
 
     ---The node of a segment path below the root, made on the way down.
-    ---@param names string[]
+    ---@param below string[]
+    ---@param read (fun(name: string): Docmap.RouteKind, string?)? What a name is and what it adds to the URL.
     ---@return Docmap.RouteNode
-    local function reach(names)
+    local function reach(below, read)
       local at, dir = root, cand.dir
-      for _, name in ipairs(names) do
+      for _, name in ipairs(below) do
         dir = dir .. "/" .. name
         local child = by_dir[dir]
         if not child then
+          local kind, part = (read or segment_kind)(name)
           child = {
             segment = name,
-            kind = segment_kind(name),
+            kind = kind,
+            part = part,
             dir = dir,
             node = dir_node[dir],
             files = {},
@@ -562,18 +624,25 @@ function M.file_routes(ir)
       return at
     end
 
+    local unread = {}
     for _, file in ipairs(cand.files) do
-      local names = {}
+      if file.unread and not unread[file.unread] then
+        unread[file.unread] = true
+        root.unread = root.unread or {}
+        table.insert(root.unread, file.unread)
+        table.sort(root.unread)
+      end
+      local below = {}
       for i = cand.depth + 1, #file.parts do
-        names[#names + 1] = file.parts[i]
+        below[#below + 1] = file.parts[i]
       end
       if cand.router == "remix" then
         -- a route is a file of `routes/`, or `route`/`index` in a folder of it; other files of a folder are helpers
         local name
-        if #names == 0 then
+        if #below == 0 then
           name = file.stem
-        elseif #names == 1 and (file.stem == "route" or file.stem == "index") then
-          name = names[1]
+        elseif #below == 1 and (file.stem == "route" or file.stem == "index") then
+          name = below[1]
         end
         if name then
           local at, dir, index, last = root, cand.dir, false, "static"
@@ -609,21 +678,31 @@ function M.file_routes(ir)
             at.files.page = file.id
           end
         end
+      elseif cand.router == "sveltekit" then
+        local role, reset = names.kit_role(file.name)
+        local at = reach(below, names.kit_segment)
+        at.files[role] = file.id
+        -- a load function or an action without a component beside it is a page to the router all the same
+        at.is_page = at.is_page or role:sub(1, 4) == "page"
+        if reset then
+          at.resets = at.resets or {}
+          at.resets[role] = reset
+        end
       elseif cand.router == "app" then
         local private = false
-        for _, name in ipairs(names) do
+        for _, name in ipairs(below) do
           private = private or name:sub(1, 1) == "_"
         end
         if APP_FILES[file.stem] and not private then
-          reach(names).files[file.stem] = file.id
+          reach(below).files[file.stem] = file.id
         end
-      elseif #names == 0 and PAGES_SPECIAL[file.stem] then
+      elseif #below == 0 and PAGES_SPECIAL[file.stem] then
         root.files[PAGES_SPECIAL[file.stem]] = file.id
       else
         if file.stem ~= "index" then
-          names[#names + 1] = file.stem
+          below[#below + 1] = file.stem
         end
-        reach(names).files.page = file.id
+        reach(below).files.page = file.id
       end
     end
 
@@ -644,9 +723,12 @@ function M.file_routes(ir)
       end
       node.part = nil
       api = api or (cand.router == "pages" and node.dir == cand.dir .. "/api")
-      if node.files.page or node.files.route then
+      local is_page = node.files.page ~= nil or node.is_page
+      node.is_page = nil
+      if is_page or node.files.route then
         node.url = url
-        if node.files.route or api then
+        -- SvelteKit answers with either from one directory, by what the request asks for
+        if api or (node.files.route and not (is_page and cand.router == "sveltekit")) then
           node.handler = true
         end
         if url then

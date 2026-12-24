@@ -186,6 +186,7 @@ return function(H)
       ["Pages Router"] = "the name Next.js gives the router, not a word of the page",
       ["Next.js "] = "a product name before the router's name",
       ["Remix"] = "a product name, shown where the router's name stands",
+      ["SvelteKit"] = "a product name, shown where the router's name stands",
       ["hnode rt-"] = "class names of a route box",
     },
     ["06_analysis_tools"] = {

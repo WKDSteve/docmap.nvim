@@ -910,6 +910,7 @@
 ---@field tag_audit Docmap.TagAudit? What `opts.tag_files` resolution could not do — `nil` when it was never configured. Read by `tag-require-missing`/`tag-file-unavailable` in `check.lua`.
 ---@field tag_links? table<string, Docmap.TagLink> `requires_external` modules resolved through `opts.tag_files`. Always a table, empty when `opts.tag_files` is unset or nothing resolved — unlike `types_detail`, resolving is local and cheap, so there is no "did this run" question worth a nil.
 ---@field spec_state Docmap.Testing.SpecState? Which modules have specs and how the last run ended — set by `scan_full` only when `opts.spec_state` is on, read by the HTML and Markdown renderers. Deliberately **not** serialised into `module_map.json`: the last status differs per machine and run, and `--check` byte-compares.
+---@field route_evidence Docmap.RouteEvidence? What the Routes view needs beside the nodes: route files no language backend reads, by name — see `core/route_evidence.lua`. Set by every scan, absent in a map read back from `module_map.json`, where it is not serialised.
 ---@field timing Docmap.Timing? Per-stage durations, set by `scan_full` when `opts.debug` is on. Deliberately **not** serialised into the artifact: a duration differs on every machine and `--check` byte-compares, so embedding one would make the map invalidate itself.
 
 ---A live handle returned by `docmap.install()`. Keeps a scanned IR in memory

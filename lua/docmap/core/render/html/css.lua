@@ -825,7 +825,7 @@ details>summary{cursor:pointer;font-size:13px;color:var(--muted);padding:8px 0}
 .hnode.rt-handler{border-left-style:double}
 .hnode.rt-group,.hnode.rt-slot,.hnode.rt-intercept{border-style:dashed}
 .hnode.rt-group .hnm,.hnode.rt-slot .hnm{color:var(--muted)}
-.hnode.rt-dynamic .hnm,.hnode.rt-catchall .hnm,.hnode.rt-optional .hnm{color:var(--fn)}
+.hnode.rt-dynamic .hnm,.hnode.rt-catchall .hnm,.hnode.rt-optional .hnm,.hnode.rt-option .hnm{color:var(--fn)}
 .hnode.rt-root .hnm{color:var(--mod)}
 .hnode.ring-out,.hlegend .bx.ring-out{border-style:dashed}
 .hnode.ring-out .hnm{color:var(--muted)}
