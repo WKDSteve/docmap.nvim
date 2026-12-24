@@ -56,7 +56,9 @@ fetch() {
 # clone_pinned <url> <full commit sha> <dir> [--submodules]: exactly that commit, nothing of the history; the build
 # fails when what arrived is another one. Every repository this script compiles comes through here
 # (TESTS/release_pins_spec.lua). Where scripts/ci-setup.sh pins the same grammar, the commit is the same. Bump on
-# purpose.
+# purpose, and check the new sha first: GitHub also serves a commit that exists only in a fork when asked by sha, so
+# it must lie on the default branch (`gh api repos/<owner>/<repo>/compare/<branch>...<sha>` says `identical` or
+# `behind`, never `diverged`) or be a tag of that repository (`git ls-remote <url>` lists it).
 clone_pinned() {
   git init -q "$3"
   git -C "$3" remote add origin "$1"
@@ -236,7 +238,7 @@ clone_pinned https://github.com/tree-sitter/tree-sitter-ruby.git ad907a69da0c8a4
 clone_pinned https://github.com/fwcd/tree-sitter-kotlin.git d6af96d2e23ef0a8ff5ab512864378cf08fba311 "$work/tree-sitter-kotlin"
 clone_pinned https://github.com/UserNobody14/tree-sitter-dart.git 0038280b774b65c1b89ba7fec50624d8baed9fe1 "$work/tree-sitter-dart"
 clone_pinned https://github.com/tree-sitter/tree-sitter-scala.git c1e2b1adf4fd4a2db26ffe6956548864d66a282b "$work/tree-sitter-scala"
-clone_pinned https://github.com/tree-sitter/tree-sitter-haskell.git 98aedbd2d6947a168ba3ba3755d70b0cb6b78395 "$work/tree-sitter-haskell"
+clone_pinned https://github.com/tree-sitter/tree-sitter-haskell.git 97288e585b0bd44199720280d067fa35bacd81ff "$work/tree-sitter-haskell"
 clone_pinned https://github.com/elixir-lang/tree-sitter-elixir.git 8361af680e6a25bd0cf2467f9134e452592fe841 "$work/tree-sitter-elixir"
 clone_pinned https://github.com/WhatsApp/tree-sitter-erlang.git 4719fbf419c55d2487899c4f44e50b61a1b3989d "$work/tree-sitter-erlang"
 clone_pinned https://github.com/tree-sitter/tree-sitter-ocaml.git a1c562e73ab787dcc69fdc2e5510c53bbce5364f "$work/tree-sitter-ocaml"
