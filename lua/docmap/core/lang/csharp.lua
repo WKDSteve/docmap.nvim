@@ -50,6 +50,17 @@
 --- edge C# actually has at file level is a type reference, which needs the
 --- resolution pass this pipeline does not run. Recorded as written, the same
 --- way C records `#include <stdio.h>`.
+---
+--- **Call scope** (`core/type_calls.lua` does the lookup). An unqualified
+--- `Run()` is a method of the type it is written in (the other files of a
+--- `partial` one included), then of an outer type, then of a `using static`
+--- type. `Type.Run()` and `new Type()` name the type in this file, else a
+--- `using` alias, else one of this namespace, then of an enclosing namespace,
+--- then of a `using`d namespace (the calls resolve a `using` that the Deps
+--- view cannot: the namespace and the type name give the file). Not resolved:
+--- a call on a value (so no extension method through its receiver), `base`,
+--- anything inherited, `global using` of another file, and a file's second
+--- namespace.
 
 local M = {}
 
@@ -411,6 +422,143 @@ local function namespace_of(root, src)
   return nil, root
 end
 
+M.emits_calls = true
+
+M.call_family = "dotnet"
+
+---@type table<string, boolean>
+local TYPES = {
+  class_declaration = true,
+  interface_declaration = true,
+  struct_declaration = true,
+  record_declaration = true,
+  record_struct_declaration = true,
+  enum_declaration = true,
+}
+
+---@type table<string, boolean>
+local FUNCTIONS = {
+  method_declaration = true,
+  constructor_declaration = true,
+  local_function_statement = true,
+  lambda_expression = true,
+  anonymous_method_expression = true,
+}
+
+---@type table<string, boolean>
+local NAMED = {
+  parameter = true,
+  variable_declarator = true,
+  property_declaration = true,
+  catch_declaration = true,
+  declaration_pattern = true,
+  declaration_expression = true,
+}
+
+---@type Docmap.TypeCallsLang
+local CALLS = {
+  values_callable = true,
+
+  ctor_name = function(type_name)
+    return type_name .. "." .. type_name
+  end,
+
+  call = function(node, src)
+    local kind = node:type()
+    if kind == "invocation_expression" then
+      local callee = node:field("function")[1]
+      return callee and text_of(callee, src)
+    end
+    if kind == "object_creation_expression" then
+      local type_node = node:field("type")[1]
+      return type_node and text_of(type_node, src), true
+    end
+    return nil
+  end,
+
+  is_function = function(node)
+    return FUNCTIONS[node:type()] == true
+  end,
+
+  scope = function(node, src)
+    if not TYPES[node:type()] then
+      return nil
+    end
+    local members = {}
+    local body = child_of(node, "declaration_list")
+    if body then
+      for member in body:iter_children() do
+        if member:type() == "method_declaration" then
+          local name = member:field("name")[1]
+          if name then
+            members[text_of(name, src)] = true
+          end
+        end
+      end
+    end
+    return {
+      name = name_of(node, src),
+      members = members,
+      supertypes = child_of(node, "base_list") ~= nil,
+      partial = modifiers(node, src).partial,
+    }
+  end,
+
+  declared = function(node, src)
+    local kind = node:type()
+    local name
+    if NAMED[kind] then
+      name = node:field("name")[1] or child_of(node, "identifier")
+    elseif kind == "foreach_statement" then
+      name = node:field("left")[1]
+    elseif kind == "implicit_parameter" then
+      name = node
+    end
+    return name and { text_of(name, src) }
+  end,
+}
+
+---What the calls of a file are looked up against: its namespace and usings.
+---@param root TSNode
+---@param src string
+---@return Docmap.TypeCallsFile
+local function call_context(root, src)
+  local package = namespace_of(root, src) or ""
+  local enclosing = {}
+  local outer = package:match("^(.*)%.[^.]*$")
+  while outer do
+    enclosing[#enclosing + 1] = outer
+    outer = outer:match("^(.*)%.[^.]*$")
+  end
+
+  local imports = { types = {}, members = {}, wildcards = {} }
+  local function walk(node)
+    for child in node:iter_children() do
+      local kind = child:type()
+      if kind == "using_directive" then
+        local text = text_of(child, src):gsub("global::", "")
+        local alias, target = text:match("using%s+[%w_]*%s*([%a_][%w_]*)%s*=%s*([%w_.]+)%s*[<;]")
+        local path = text:match("using%s+static%s+([%w_.]+)%s*;")
+          or text:match("using%s+([%w_.]+)%s*;")
+        if alias then
+          imports.types[alias] = target
+        elseif path then
+          imports.wildcards[#imports.wildcards + 1] = path
+        end
+      elseif
+        kind == "namespace_declaration"
+        or kind == "file_scoped_namespace_declaration"
+        or kind == "declaration_list"
+        or kind:match("^preproc_")
+      then
+        walk(child)
+      end
+    end
+  end
+  walk(root)
+  return { package = package, enclosing = enclosing, imports = imports }
+end
+
 ---@param path string
 ---@return Docmap.Header
 function M.parse_header(path)
@@ -625,7 +773,9 @@ function M.scan_file(path)
   end
   walk(root)
 
-  return fns, {}, requires, symbols, {}, {}, lines, {}
+  local calls =
+    require("docmap.core.type_calls").extract(CALLS, root, src, fns, call_context(root, src))
+  return fns, calls, requires, symbols, {}, {}, lines, {}
 end
 
 require("docmap.core.lang_registry").register(M.name, M)
