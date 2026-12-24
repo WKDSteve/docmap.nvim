@@ -17,6 +17,7 @@ local i18n = require("docmap.core.i18n")
 local list = require("lib.nvim.ui.list")
 
 local exit_code = require("docmap.core.exit_code")
+local git_read = require("docmap.core.git_read")
 
 local M = {}
 
@@ -72,8 +73,7 @@ function M.run(ctx, arg)
   -- its path in the project: git answers from the root of the *repository* and
   -- quotes a name that is not ASCII, and neither matches a module
   -- (`checklist.history_args` asks the same way).
-  local cmd = {
-    "git",
+  local args = {
     "log",
     "--no-merges",
     "--relative",
@@ -82,9 +82,10 @@ function M.run(ctx, arg)
     "--name-only",
   }
   if range ~= "" then
-    cmd[#cmd + 1] = range
+    args[#args + 1] = range
   end
-  vim.list_extend(cmd, { "--", ".", (":(exclude)%s"):format(out_dir) })
+  vim.list_extend(args, { "--", ".", (":(exclude)%s"):format(out_dir) })
+  local cmd = git_read.cmd(args, ctx.cfg.root)
 
   -- `git log` over a repository's whole history is the slow part of this
   -- command, so it gets an indicator. It used to be `vim.system` + a

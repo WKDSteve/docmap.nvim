@@ -37,6 +37,7 @@
 ---    `core/safe_fs.lua`, which follows only links that stay inside.
 
 local exit_code = require("docmap.core.exit_code")
+local git_read = require("docmap.core.git_read")
 
 local M = {}
 
@@ -88,8 +89,7 @@ end
 ---@return string|nil stdout
 ---@return string|nil err
 local function git(cfg, args)
-  local cmd = { "git" }
-  vim.list_extend(cmd, args)
+  local cmd = git_read.cmd(args, cfg.root)
   local sys_opts = { cwd = cfg.root, text = true }
   local co, is_main = coroutine.running()
   local yieldable = co ~= nil and not is_main

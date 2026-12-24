@@ -18,6 +18,7 @@ local i18n = require("docmap.core.i18n")
 local list = require("lib.nvim.ui.list")
 
 local exit_code = require("docmap.core.exit_code")
+local git_read = require("docmap.core.git_read")
 
 local M = {}
 
@@ -72,7 +73,7 @@ end
 ---@return nil
 local function commit_dates(cwd, out_dir, cb, cfg)
   local checklist = require("docmap.core.checklist")
-  local cmd = vim.list_extend({ "git" }, checklist.history_args(out_dir))
+  local cmd = git_read.cmd(checklist.history_args(out_dir), cwd)
 
   -- `git log` over a repository's full history is the slow part of this
   -- command. It used to be pumped with `vim.wait(120000, ...)`, which keeps the

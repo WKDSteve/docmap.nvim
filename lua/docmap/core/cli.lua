@@ -18,6 +18,7 @@
 --- this module.
 
 local i18n = require("docmap.core.i18n")
+local git_read = require("docmap.core.git_read")
 
 local M = {}
 
@@ -328,7 +329,7 @@ local function run_breaking(opts, root, ref)
   -- plain Lua, where only the former exists. It merges stderr into the output,
   -- which on a failure is the message and on success is empty.
   local spec = require("docmap.core.history").map_spec(ref, out_dir)
-  local shown = vim.fn.system({ "git", "-C", root, "show", spec })
+  local shown = vim.fn.system(git_read.cmd({ "-C", root, "show", spec }))
   if vim.v.shell_error ~= 0 then
     io.stderr:write(
       i18n.t("cli.breaking.cannot-read", { file = rel, ref = ref, error = vim.trim(shown) }) .. "\n"

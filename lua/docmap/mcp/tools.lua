@@ -42,6 +42,7 @@ require("docmap.mcp.@types")
 local json = require("docmap.core.json")
 
 local exit_code = require("docmap.core.exit_code")
+local git_read = require("docmap.core.git_read")
 
 local M = {}
 
@@ -379,7 +380,7 @@ catalogue.docmap_checklist = {
     -- repository at all — the MCP tool catalogue never sees `Docmap.Opts`.
     local out_dir = (ctx and ctx.out_dir) or "docs/map"
     local proc
-    local cmd = vim.list_extend({ "git" }, checklist.history_args(out_dir))
+    local cmd = git_read.cmd(checklist.history_args(out_dir), handle.root)
     vim.system(cmd, { cwd = handle.root, text = true }, function(res)
       proc = res
     end)

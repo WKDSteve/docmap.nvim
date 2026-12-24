@@ -1,11 +1,14 @@
 ---@module 'docmap.testing.git'
 --- The few read-only git questions the testing provider asks, behind one
 --- runner so a missing git, a non-repository and a failed command all collapse
---- into the same accurate answer: `nil`, "I do not know".
+--- into the same accurate answer: `nil`, "I do not know". The command comes from
+--- `core/git_read.lua`, like every git call here.
 ---
 --- Argument vectors only (no shell), and every revision or path that came from
 --- a caller is placed after `--` or validated first, so a hostile `since`
 --- (`--output=/etc/x`) can never become an option of git.
+
+local git_read = require("docmap.core.git_read")
 
 local M = {}
 
@@ -14,8 +17,8 @@ local M = {}
 ---@param args string[]
 ---@return string|nil out `nil` on any failure (no git, not a repository, non-zero exit); `""` when the command succeeded with no output.
 function M.run(root, args)
-  local argv = { "git", "--no-optional-locks", "-C", root }
-  vim.list_extend(argv, args)
+  local argv =
+    git_read.cmd(vim.list_extend({ "--no-optional-locks", "-C", root }, vim.deepcopy(args)))
   local ok, out = require("lib.nvim.cross.run_argv").run_blocking_captured(argv)
   if not ok or type(out) ~= "string" then
     return nil

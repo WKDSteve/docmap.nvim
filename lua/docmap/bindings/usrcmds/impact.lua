@@ -35,6 +35,7 @@
 local i18n = require("docmap.core.i18n")
 local list = require("lib.nvim.ui.list")
 local git_async = require("docmap.bindings.usrcmds.git_async")
+local git_read = require("docmap.core.git_read")
 
 local M = {}
 
@@ -165,14 +166,14 @@ function M.run(ctx, arg)
   local token = git_async.take("impact")
   git_async.all(
     {
-      vim.list_extend(
-        { "git" },
+      git_read.cmd(
         require("docmap.core.history").patch_args(
           "diff",
           { ref, "--", ".", (":(exclude)%s"):format(out_dir) }
-        )
+        ),
+        ctx.cfg.root
       ),
-      { "git", "show", require("docmap.core.history").map_spec(ref, out_dir) },
+      git_read.cmd({ "show", require("docmap.core.history").map_spec(ref, out_dir) }, ctx.cfg.root),
     },
     ctx.cfg.root,
     function(results)

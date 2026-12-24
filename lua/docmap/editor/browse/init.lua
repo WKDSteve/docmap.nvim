@@ -58,6 +58,7 @@ local view = require("docmap.editor.browse.view")
 local list = require("lib.nvim.ui.list")
 
 local exit_code = require("docmap.core.exit_code")
+local git_read = require("docmap.core.git_read")
 
 local M = {}
 
@@ -100,9 +101,7 @@ local MODES = {
 ---@param cb fun(stdout: string|nil, err: string|nil)  invoked on the main loop
 ---@return nil
 local function git(st, args, cb)
-  local cmd = { "git" }
-  vim.list_extend(cmd, args)
-  vim.system(cmd, { cwd = st.opts.root, text = true }, function(proc)
+  vim.system(git_read.cmd(args, st.opts.root), { cwd = st.opts.root, text = true }, function(proc)
     -- vim.system callbacks run off the main loop; every caller here goes on to
     -- touch buffers and windows.
     vim.schedule(function()
