@@ -17,6 +17,7 @@
 --- `opts.which_key`'s opt-out shape).
 
 local contextmenu = require("ui.contextmenu")
+local i18n = require("docmap.core.i18n")
 
 local M = {}
 
@@ -50,7 +51,7 @@ function M.items(st)
   local out = {}
   for _, spec in ipairs(st.keys) do
     if spec.run and not spec.disabled and spec.where ~= "detail" and applies_in(spec, st.mode) then
-      local label = (spec.desc:gsub("^%l", string.upper))
+      local label = (i18n.t(spec.desc_key):gsub("^%l", string.upper))
       local rtxt = spec.keys and spec.keys[1]
       local e = contextmenu.entry(true, "  " .. label, function()
         spec.run(st)
