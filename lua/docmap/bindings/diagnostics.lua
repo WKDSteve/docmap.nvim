@@ -47,6 +47,23 @@ local SEVERITY = {
 ---@type table<string, table<integer, boolean>>
 local tracked_bufs = {}
 
+---The buffer that holds exactly `path`, or -1. `bufnr()` takes a pattern and falls back to a partial match: for
+---a `a.lua` nobody has open it answers with an open `a.lua.orig`, so its answer is only taken when the names agree.
+---@param path string
+---@return integer
+local function buffer_of(path)
+  local bufnr = vim.fn.bufnr(path)
+  if bufnr == -1 then
+    return -1
+  end
+  ---@param p string
+  local function spelled(p)
+    p = vim.fs.normalize((vim.uv or vim.loop).fs_realpath(p) or p)
+    return vim.fn.has("win32") == 1 and p:lower() or p
+  end
+  return spelled(vim.api.nvim_buf_get_name(bufnr)) == spelled(path) and bufnr or -1
+end
+
 ---Publish the handle's current findings onto every already-open, loaded
 ---buffer that has one — never opens or loads a buffer itself, since a
 ---diagnostic on a buffer nobody has open is invisible and not worth the
@@ -77,7 +94,7 @@ function M.publish(root, handle)
     local node = handle.node(node_id)
     local source = node and node.source
     if source then
-      local bufnr = vim.fn.bufnr(root .. "/" .. source)
+      local bufnr = buffer_of(root .. "/" .. source)
       if bufnr ~= -1 and vim.api.nvim_buf_is_loaded(bufnr) then
         seen_this_pass[bufnr] = true
         tracked_bufs[root][bufnr] = true
