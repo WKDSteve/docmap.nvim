@@ -978,8 +978,11 @@ function M.export_state(opts)
 
   local ok, answer = pcall(function()
     sanitize(ir)
+    safe_fs.clear_skipped()
     local list, problems =
       specs_mod.discover(root, pick(opts, cfg, "tests_dir"), pick(opts, cfg, "spec_roots"))
+    -- A link below a spec root that was not followed (it leaves the project): a spec may hide behind it.
+    local links_skipped = #safe_fs.skipped > 0
     if #list == 0 then
       return unavailable("no spec files (*_spec.lua) found: coverage is not measured")
     end
@@ -987,7 +990,7 @@ function M.export_state(opts)
     local idx = index_specs(ir, infos)
     local direct, reached = coverage(ir, idx)
     -- A spec that could not be listed or read may require any module: then no module is proven.
-    local incomplete = #problems > 0 or #list >= specs_mod.MAX_SPECS
+    local incomplete = links_skipped or #problems > 0 or #list >= specs_mod.MAX_SPECS
     for _, info in ipairs(infos) do
       incomplete = incomplete or info.unreadable ~= nil
     end
@@ -1038,7 +1041,8 @@ function M.export_state(opts)
         out.outdated = (entry and entry.stale) or (since and ran and since > ran) or nil
       elseif entry then
         local since = newest(spec)
-        if entry.stale or (since and entry.ts and since > entry.ts) then
+        -- Both times are whole seconds: a change in the second of the run may have come after it.
+        if entry.stale or (since and entry.ts and since >= entry.ts) then
           out.outdated = true
         elseif (entry.status == "pass" or entry.status == "xfail") and since and entry.ts then
           out.state = "green"
@@ -1046,6 +1050,14 @@ function M.export_state(opts)
       end
       states[spec] = out
       return out
+    end
+
+    -- A spec that requires a computed name may require any module: unproven, it leaves no module proven.
+    local dynamic_unproven = false
+    for _, info in ipairs(infos) do
+      if info.dynamic and spec_state_of(info.path).state ~= "green" then
+        dynamic_unproven = true
+      end
     end
 
     local nodes = {}
@@ -1076,7 +1088,7 @@ function M.export_state(opts)
         end
         nodes[id] = {
           state = red > 0 and "red"
-            or (not incomplete and count > 0 and green == count and "green")
+            or (not incomplete and not dynamic_unproven and count > 0 and green == count and "green")
             or "unknown",
           spec_count = count,
           indirect_count = indirect,
@@ -1097,6 +1109,10 @@ function M.export_state(opts)
     local notes = {}
     if incomplete then
       notes[#notes + 1] = "not every spec file could be found and read: no module is green"
+    end
+    if dynamic_unproven and export.files then
+      notes[#notes + 1] =
+        "a spec that requires a computed module name is not proven passed: no module is green"
     end
     if not export.local_read then
       notes[#notes + 1] = "the exporting machine read no local result: every state is unknown"

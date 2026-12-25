@@ -232,7 +232,12 @@ local function from_export(doc)
   if type(last.commit) == "string" and #last.commit <= 64 and last.commit:match("^%x+$") then
     out.commit = last.commit
   end
-  if type(doc.cases_omitted) == "number" and doc.cases_omitted > 0 then
+  -- Bounded: `%d` of the note cannot write 1e308.
+  if
+    type(doc.cases_omitted) == "number"
+    and doc.cases_omitted > 0
+    and doc.cases_omitted < 2 ^ 31
+  then
     out.cases_omitted = math.floor(doc.cases_omitted)
   end
 
@@ -294,6 +299,11 @@ function M.read_export(path)
   end
   if not (path:match("^[/\\]") or path:match("^%a:[/\\]")) then
     return nil, "the export file must be an absolute path"
+  end
+  -- Before the first look at it: on Windows, asking about `\\host\share\x` already contacts that host.
+  local safe_fs = require("docmap.core.safe_fs")
+  if safe_fs.classify_target(path, safe_fs.windows) == "foreign" then
+    return nil, "the export file is on a network share or a device path: not read"
   end
   local st = (vim.uv or vim.loop).fs_stat(path)
   if not st then

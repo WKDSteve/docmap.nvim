@@ -150,8 +150,9 @@ The test state per module, for marks on modules and for coverage. A host finds i
   path. **Only the host names it**: no key of `.docmap.json` and no request parameter can. It is a regular file of at
   most 8 MiB with `schema = "testing-export/1"`; anything else is refused with a reason. Whether it is the document of
   *this* project is the host's decision.
-- The route reads the committed map, the spec files and that document. It starts no test, no git and no other
-  program, and writes nothing. No text of the document (messages, names) is copied into the answer.
+- A network share or a device path (`\\host\share\...`) is refused before anything asks about it.
+- The route reads the committed map, the spec files and that document. It starts no test and no git, and writes
+  nothing (on Windows the standalone engine looks for links with `cmd.exe /c dir`, as everywhere). No text of the document (messages, names) is copied into the answer.
 - The answer:
 
 ```json
@@ -177,10 +178,11 @@ The test state per module, for marks on modules and for coverage. A host finds i
   at most 50, red first, then unknown; `outdated: true` marks a result older than what it ran against.
 - A spec is `red` when the document lists a red case of its file. It is `green` **only on proof**: the document has
   the capability `spec_files`, its entry for the file says `status` `pass` or `xfail`, `stale: false` and a `ts`, and
-  neither the spec file nor a module it reaches in the map is newer than that `ts`. Without that list (testing.nvim
+  the spec file and every module it reaches in the map are older than that `ts` (the same second counts as newer). Without that list (testing.nvim
   does not write it yet) no spec is ever green: a file that is not among the red ones may never have run. With
   `local_read: false` everything is `unknown`. When a spec file or a `spec_roots` entry cannot be listed or read,
-  no module is `green` (a note says so).
+  no module is `green` (a note says so). The same holds when a link below a spec root leads out of the project,
+  and when a spec that requires a computed module name is not proven passed (it may require any module).
 - `available: false` with a `reason`: no `--spec-state-file`, a refused document, no map, no spec file at all (that
   is "not measured", not "0 percent covered"), or a map without a Lua module.
 - The file times are those of the work tree, so after a fresh checkout a green result reads as outdated until the
