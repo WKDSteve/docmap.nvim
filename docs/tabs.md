@@ -202,13 +202,13 @@ computes it from the functions, markers and line counts it already carries.
 The Tint switch has a fifth value, **design patterns**, which is a category instead of a measure. It needs a map
 made with `"patterns": true` in `.docmap.json` (the findings of `lib.nvim.patterns.detect` ride on each node as
 `patterns`, see `docs/pipeline.md`); on a map without the scan every box is dashed and the legend says how to scan.
-Each of the six patterns (registry, debounce, event bus, retry with backoff, state machine, memoize) has a colour
-and a letter. A **filled** box builds the pattern by hand in its file; a **framed** box only uses the lib.nvim module
+Each of the seven patterns (registry, debounce, event bus, retry with backoff, state machine, memoize, strategy)
+has a colour and a letter (strategy is `T`; it needs a `lib.nvim` whose detector reports it). A **filled** box builds the pattern by hand in its file; a **framed** box only uses the lib.nvim module
 of the pattern (its letter is in brackets); a file can be both. Findings below the detector's 0.6 confidence are
 shown, never hidden: a striped fill or dotted frame and a `?` after the letter. A box with no finding of its own but
 some below prints `↓n`. Colour is never the only carrier: the letters are on the boxes, the legend names every
 letter, fill, frame and mark, and the tooltip lists each finding with confidence and line. The colours are the
-Okabe-Ito set adapted per theme; `TESTS/hierarchy_patterns_spec.lua` holds ink on the fill at 4.5:1, the frame on the
+Okabe-Ito set adapted per theme, plus a violet for strategy; `TESTS/hierarchy_patterns_spec.lua` holds ink on the fill at 4.5:1, the frame on the
 panel at 3:1, and a minimum distance between every two fills under simulated deuteranopia, protanopia and tritanopia.
 The link carries `tint=patterns`, and the SVG export keeps fills (stripes through a `<pattern>`), frames and letters,
 with the legend as a line below the diagram.
