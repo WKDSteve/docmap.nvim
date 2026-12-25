@@ -684,8 +684,11 @@ local function delete_trail(st)
       -- Deletes a *saved* trail, never the pins on screen. Those are what the
       -- reader is looking at, and a key that could clear them from behind a
       -- picker would be the one destructive surprise in this whole feature.
-      if trail_store.delete_named(st.root, name) then
+      local ok, err = trail_store.delete_named(st.root, name)
+      if ok then
         notify.info(i18n.t("editor.browse.trail.deleted", { name = ("%q"):format(name) }))
+      elseif err then
+        notify.warn(i18n.t("editor.browse.trail.not-saved", { error = err }))
       end
     end,
   })

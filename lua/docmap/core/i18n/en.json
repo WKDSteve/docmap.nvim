@@ -334,6 +334,7 @@
     "editor.browse.trail.loaded-skipped": "loaded {name} — {added} added, {skipped} already there",
     "editor.browse.trail.needs-name": "a trail needs a name",
     "editor.browse.trail.none-saved": "no saved trails for this repository",
+    "editor.browse.trail.not-saved": "pinned trails not saved: {error}",
     "editor.browse.trail.nothing-to-save": "nothing pinned to save",
     "editor.browse.trail.saved": "saved {name} — {count} pins",
     "editor.check.clean": "{where}: module map — {errors} errors · {warnings} warnings · {info} info",

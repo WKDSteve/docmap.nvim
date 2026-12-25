@@ -45,6 +45,7 @@
 local i18n = require("docmap.core.i18n")
 local debounce = require("lib.nvim.debounce")
 local mkdirp = require("lib.nvim.fs.mkdirp")
+local notify = require("lib.nvim.notify").create("[DocBrowse]")
 local trail = require("docmap.editor.browse.trail")
 
 local M = {}
@@ -92,6 +93,10 @@ local touched = {}
 ---@type Lib.Debounce.Handle|nil
 local flush_soon = nil
 local attached = false
+
+---Why a background write failed, as already reported since the last one that worked.
+---@type table<string, true>
+local told = {}
 
 ---Where the store lives.
 ---
@@ -350,11 +355,26 @@ function M.flush()
     return false, werr
   end
   -- only now: until the file holds them, the changes stay marked as ours
-  db, dirty, touched = store, {}, {}
+  db, dirty, touched, told = store, {}, {}, {}
   for root, keys in pairs(now) do
     known[root] = keys
   end
   return true
+end
+
+---`M.flush` for the writes nobody waits for: a failure is reported, once per cause.
+local function flush_or_tell()
+  local ok, err = M.flush()
+  if ok then
+    return
+  end
+  -- the name of a temp file (pid, time) is another one with every attempt, the cause is not
+  local cause = tostring(err):gsub("%d+", "#")
+  if told[cause] then
+    return
+  end
+  told[cause] = true
+  notify.warn(i18n.t("editor.browse.trail.not-saved", { error = tostring(err) }))
 end
 
 ---Mark `root` as needing a write, and schedule one.
@@ -362,9 +382,7 @@ end
 function M.schedule(root)
   dirty[root] = true
   if not flush_soon then
-    flush_soon = debounce.new(function()
-      M.flush()
-    end, write_ms())
+    flush_soon = debounce.new(flush_or_tell, write_ms())
   end
   -- `.call`, not `flush_soon(...)`: the handle is a plain table. Calling it
   -- raised, `trail.on_change` fans out under `pcall`, and the debounced write
@@ -392,9 +410,7 @@ function M.attach()
   -- The debounce timer is precisely what quitting does not wait for, so the
   -- last few pins would be the ones lost — the newest and most likely to
   -- matter.
-  require("lib.nvim.bindings.autocmd").create("VimLeavePre", function()
-    M.flush()
-  end, {
+  require("lib.nvim.bindings.autocmd").create("VimLeavePre", flush_or_tell, {
     group = "docmap.trail_store",
     desc = "docmap.editor.browse: persist pinned trails before quitting",
   })
@@ -487,7 +503,8 @@ end
 ---Forget the saved trail `name`.
 ---@param root string
 ---@param name string
----@return boolean existed
+---@return boolean ok `false` without an `err`: there is no such trail.
+---@return string? err Set when the file could not be written: it still holds the trail, the next flush tries again.
 function M.delete_named(root, name)
   local saved = entry(root).saved
   if saved[name] == nil then
@@ -497,8 +514,7 @@ function M.delete_named(root, name)
   touched[root] = touched[root] or {}
   touched[root][name] = true
   dirty[root] = true
-  M.flush()
-  return true
+  return M.flush()
 end
 
 ---Drop the in-memory mirror, the hydration marks, the attach flag and the
@@ -507,7 +523,7 @@ end
 ---`trail.reset()` has dropped this module's subscription, without needing a
 ---new Neovim.
 function M.reset()
-  db, hydrated, dirty, known, touched = nil, {}, {}, {}, {}
+  db, hydrated, dirty, known, touched, told = nil, {}, {}, {}, {}, {}
   attached = false
   pcall(vim.api.nvim_clear_autocmds, { group = "docmap.trail_store" })
   -- The hook was made through lib.nvim, which keeps a record of it: forget

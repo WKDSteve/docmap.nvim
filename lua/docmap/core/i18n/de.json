@@ -334,6 +334,7 @@
     "editor.browse.trail.loaded-skipped": "{name} geladen — {added} hinzugefügt, {skipped} bereits vorhanden",
     "editor.browse.trail.needs-name": "eine Spur braucht einen Namen",
     "editor.browse.trail.none-saved": "keine gespeicherten Spuren für dieses Repository",
+    "editor.browse.trail.not-saved": "angeheftete Spuren nicht gespeichert: {error}",
     "editor.browse.trail.nothing-to-save": "nichts angeheftet, das sich speichern ließe",
     "editor.browse.trail.saved": "{name} gespeichert — {count} Pins",
     "editor.check.clean": "{where}: Modulkarte — {errors} Fehler · {warnings} Warnungen · {info} Info",
