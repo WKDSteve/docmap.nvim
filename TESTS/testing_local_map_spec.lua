@@ -88,6 +88,28 @@ return function(H)
     git_at(t + 3500, "commit", "-q", "-m", "docs")
     eq(assess().stale, false, "a commit outside the source does not matter")
 
+    -- a map that was committed once, then taken out of git: the commits about it say nothing of the file on disk
+    git_at(t + 4000, "add", "-f", "docs/map/module_map.json")
+    git_at(t + 4000, "commit", "-q", "-m", "a committed map")
+    local committed = assess()
+    eq(committed.commit, git_at(t, "rev-parse", "HEAD"), "a committed map is dated by its commit")
+    git_at(t + 4100, "rm", "-q", "--cached", "docs/map/module_map.json")
+    git_at(t + 4100, "commit", "-q", "-m", "no longer")
+    write(root .. "/lua/p/a.lua", "return 3\n")
+    git_at(t + 5000, "commit", "-q", "-a", "-m", "three")
+    local old = assess()
+    eq(old.stale, true, "the local file is older than the code")
+    eq(old.commit, nil, "...and has no commit")
+    eq(
+      old.stale_reason,
+      ("code under lua, lua/p changed in %s after the map was written"):format(
+        git_at(t, "rev-parse", "HEAD"):sub(1, 12)
+      ),
+      "...and the reason names the code"
+    )
+    assert(vim.uv.fs_utime(map, t + 6000, t + 6000))
+    eq(assess().stale, false, "written again, it is fresh")
+
     vim.fn.delete(root .. "/.git/logs", "rf")
     local unknown = assess()
     eq(unknown.stale, true, "without a reflog the age is unknown, never fresh")

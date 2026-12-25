@@ -107,7 +107,7 @@ function M.assess(root, map_rel, map_abs, meta, lua_root, st)
   graph.dirty = gitq.dirty_in(st, specs)
 
   local map_modified = gitq.dirty_in(st, { map_rel })
-  local map_sha, map_time = gitq.last_commit(root, { map_rel })
+  local map_sha, map_time = gitq.last_write(root, map_rel)
   if not map_sha or map_modified then
     -- Not in history yet, or rewritten since: the file on disk is what counts.
     graph.stale_reason = map_modified
@@ -128,6 +128,11 @@ function M.assess(root, map_rel, map_abs, meta, lua_root, st)
       graph.stale_reason = moved and "code came in after the map was written (a pull or a checkout)"
         or moved == nil and "git cannot say which commit the map was written at"
         or nil
+    elseif not map_sha and src_sha and mtime then
+      graph.stale_reason = ("code under %s changed in %s after the map was written"):format(
+        table.concat(specs, ", "),
+        src_sha:sub(1, 12)
+      )
     end
     graph.commit = map_sha
     return graph

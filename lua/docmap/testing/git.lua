@@ -150,6 +150,22 @@ function M.last_commit(root, pathspecs)
   return sha, tonumber(ct)
 end
 
+---The newest commit that wrote `path`, for a file git still has. A file that was removed from git (and lives on as an
+---ignored one) has a newest commit too, the removal: that says nothing about the file on disk.
+---@param root string
+---@param path string Repo-relative path; always passed after `--`.
+---@return string|nil sha `nil` when git does not have the file.
+---@return integer|nil time Unix seconds.
+function M.last_write(root, path)
+  local out =
+    M.run(root, { "log", "-1", "--no-renames", "--name-status", "--format=%H%x09%ct", "--", path })
+  local sha, time, rest = (out or ""):match("^(%x+)\t(%d+)(.*)$")
+  if not sha or rest:match("^%s*D\t") then
+    return nil
+  end
+  return sha, tonumber(time)
+end
+
 ---Whether the committed files under `pathspecs` differ between HEAD as it was at `time` and HEAD now, by the reflog of
 ---this checkout. A time before the first entry is answered with that entry: what the checkout began with.
 ---@param root string
