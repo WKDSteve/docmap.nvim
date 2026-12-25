@@ -405,6 +405,11 @@ local opts = require("docmap.config").build(root, {
   out_dir = out_dir,
 }, notify)
 
+-- **No Specs column from this engine.** `spec_state = true` of a repository's `.docmap.json` reads the run history of
+-- the machine into `index.html` and `overview.md`, which are committed and compared by `--check`; a host asks the
+-- route `testing/state` instead, which writes nothing.
+opts.spec_state = false
+
 -- **`layers` used to be hardcoded here, and it was a bug rather than a
 -- shortcut.** This CLI is generic over any root — it is what `docmap-desktop`
 -- runs for every project in somebody's list — and the three rules it carried

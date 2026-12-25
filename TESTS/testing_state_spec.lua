@@ -260,6 +260,55 @@ return function(H)
   eq(by_module(partly)["p.c"].state, "red", "red stays red")
   ok(partly.notes[1]:find("no module is green", 1, true), "and the answer says so")
 
+  -- File times are whole seconds: a change in the second of the run may have come after it.
+  local second = os.time() + 100
+  assert((vim.uv or vim.loop).fs_utime(a_lua, second, second))
+  local function at_time(t)
+    return b_state(function(d)
+      d.spec_files[1].ts = os.date("!%Y-%m-%dT%H:%M:%SZ", t)
+    end)
+  end
+  eq(at_time(second).state, "unknown", "a source changed in the second of the run: not green")
+  eq(at_time(second + 1).state, "green", "a run a second later is")
+  assert((vim.uv or vim.loop).fs_utime(a_lua, os.time(), os.time()))
+
+  local _, huge = b_state(function(d)
+    d.cases_omitted = 1e308
+  end)
+  eq(huge.available, true, "an absurd count does not take the answer away")
+  ok(not table.concat(huge.notes):find("red cases", 1, true), "and is not written out")
+
+  -- A spec with a computed require may require any module.
+  local dynamic = root .. "/TESTS/z_spec.lua"
+  write(dynamic, "local n = 'p.b'\nrequire(n)\n")
+  local b_dyn, r_dyn = b_state()
+  eq(b_dyn.state, "unknown", "an unproven spec with a computed require: no module is green")
+  ok(r_dyn.notes[1]:find("computed module name", 1, true), "and the answer says so")
+  eq(by_module(r_dyn)["p.c"].state, "red", "red stays red beside it")
+  eq(
+    b_state(function(d)
+      d.spec_files[#d.spec_files + 1] = passed("TESTS/z_spec.lua")
+    end).state,
+    "green",
+    "proven passed, it takes nothing away"
+  )
+  vim.fn.delete(dynamic)
+
+  -- A link below the spec root that leads out of the project: what a spec there requires is not known.
+  local outside = tmpdir()
+  write(outside .. "/far_spec.lua", "require('p.b')\n")
+  local link = root .. "/TESTS/linked"
+  local linked = (vim.uv or vim.loop).fs_symlink(outside, link, { dir = true, junction = true })
+  if linked then
+    local b_link, r_link = b_state()
+    eq(b_link.state, "unknown", "a link out of the project below TESTS: no module is green")
+    ok(r_link.notes[1]:find("no module is green", 1, true), "and the answer says so")
+    assert((vim.uv or vim.loop).fs_unlink(link) or (vim.uv or vim.loop).fs_rmdir(link))
+    eq(b_state().state, "green", "green again without the link")
+  else
+    print("n/a  no link can be made here (the link below the spec root)")
+  end
+
   -- ------------------------------------------------- documents that are refused
 
   local function refused(path, needle, what)
@@ -291,6 +340,33 @@ return function(H)
     "the fleet document"
   )
   refused(put("{ not json"), "not a JSON document", "broken JSON")
+  refused(put(string.rep("[", 1000000)), "not a JSON document", "a document nested a million deep")
+
+  -- A network share is refused before anything asks about it: the call that would ask is replaced, so that this
+  -- spec reaches no other machine even without that refusal.
+  local uv = vim.uv or vim.loop
+  local safe_fs = require("docmap.core.safe_fs")
+  local real_stat, real_windows, asked = uv.fs_stat, safe_fs.windows, {}
+  safe_fs.windows = true
+  uv.fs_stat = function(path, ...)
+    if path:match("^[/\\][/\\]") then
+      asked[#asked + 1] = path
+      return nil
+    end
+    return real_stat(path, ...)
+  end
+  for _, share in ipairs({
+    "\\\\host\\share\\repo.json",
+    "//host/share/repo.json",
+    "\\\\?\\UNC\\host\\share\\repo.json",
+    "\\\\.\\pipe\\x",
+  }) do
+    local read, why = status.read_export(share)
+    eq(read, nil, share .. ": not read")
+    ok(why:find("network share", 1, true), share .. ": says why (" .. tostring(why) .. ")")
+  end
+  uv.fs_stat, safe_fs.windows = real_stat, real_windows
+  eq(#asked, 0, "no network path was asked about")
   refused(put('"text"'), "not a JSON document", "a JSON string")
 
   local cap = status.MAX_EXPORT_BYTES
@@ -322,6 +398,16 @@ return function(H)
   ok(none.reason:find("no spec files", 1, true), "and says so")
 
   -- ------------------------------------------------- hosts
+
+  -- The entry point of the standalone engine writes no Specs column into committed files. It runs under a PUC Lua
+  -- only, so the line that keeps it so is read here.
+  local entry = assert(io.open(vim.fn.getcwd() .. "/standalone/docmap.lua", "rb"))
+  local entry_source = entry:read("*a")
+  entry:close()
+  ok(
+    entry_source:find("\nopts.spec_state = false", 1, true),
+    "the standalone engine turns spec_state off"
+  )
 
   ok(type(api.routes["testing/state"]) == "function", "listed in routes, so in --capabilities")
   eq(api.WRITES["testing/state"], nil, "it does not write")

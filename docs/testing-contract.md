@@ -177,7 +177,9 @@ and the map simply shows no status.
 
 ## Test state from an export
 
-A host without an editor (the standalone engine) asks the route `testing/state`
+The standalone engine does not write that column (it ignores `spec_state`): the
+page and `overview.md` it generates or checks never depend on a run of this
+machine. A host without an editor asks the route `testing/state`
 with a `testing-export/1` repository document instead: see
 [hosting.md](hosting.md#testingstate). It differs from `spec_state` on purpose:
 a module is `green` only when every spec that requires it is proven passed, so
