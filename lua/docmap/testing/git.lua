@@ -150,6 +150,22 @@ function M.last_commit(root, pathspecs)
   return sha, tonumber(ct)
 end
 
+---Whether the committed files under `pathspecs` differ between HEAD as it was at `time` and HEAD now, by the reflog of
+---this checkout. A time before the first entry is answered with that entry: what the checkout began with.
+---@param root string
+---@param time integer Unix seconds.
+---@param pathspecs string[] Repo-relative paths; always passed after `--`.
+---@return boolean|nil changed `nil` when git cannot tell (no reflog).
+function M.changed_since_time(root, time, pathspecs)
+  local at = os.date("!HEAD@{%Y-%m-%dT%H:%M:%SZ}", math.floor(time)) --[[@as string]]
+  local args = { "diff", "--name-only", "--no-ext-diff", "--no-renames", at, "HEAD", "--" }
+  local out = M.run(root, vim.list_extend(args, vim.deepcopy(pathspecs)))
+  if out == nil then
+    return nil
+  end
+  return out ~= ""
+end
+
 ---Whether `ancestor` is an ancestor of (or equal to) `descendant`.
 ---@param root string
 ---@param ancestor string

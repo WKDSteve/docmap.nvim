@@ -118,8 +118,16 @@ function M.assess(root, map_rel, map_abs, meta, lua_root, st)
     -- compare by time, the only data there is.
     local src_sha, src_time = gitq.last_commit(root, specs)
     if mtime and (not src_sha or (src_time and mtime >= src_time)) then
-      graph.stale = false
-      graph.stale_reason = nil
+      -- The time of a commit says when it was made, not when it came here: one that was pulled after the map was
+      -- written can be older than the map. So HEAD as it was when the map was written is compared as well.
+      local moved = false ---@type boolean|nil
+      if src_sha then
+        moved = gitq.changed_since_time(root, mtime, specs)
+      end
+      graph.stale = moved ~= false
+      graph.stale_reason = moved and "code came in after the map was written (a pull or a checkout)"
+        or moved == nil and "git cannot say which commit the map was written at"
+        or nil
     end
     graph.commit = map_sha
     return graph

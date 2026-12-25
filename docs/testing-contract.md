@@ -80,7 +80,9 @@ they never reach the file system. `since` must be a plain revision (`HEAD~3`,
 `modules[i].specs` is the covering set of that one module; `specs` is the union
 for all of them. `generated_at` and `commit` are read from git, not from the map
 file: the map is byte-deterministic (`--check` compares it byte for byte), so it
-cannot carry a timestamp of its own.
+cannot carry a timestamp of its own. A map that is not committed (`docs/map/` in
+`.gitignore`) is dated by its file, and is stale as soon as committed source
+came in after that, be it by a commit, a pull or a checkout.
 
 ### Gaps
 
