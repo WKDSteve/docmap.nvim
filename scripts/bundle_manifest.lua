@@ -180,6 +180,7 @@ for _, route in ipairs({
   "telemetry/snapshots",
   "loaded",
   "loaded/snapshots",
+  "traffic",
   "checklist",
   "checklist/items",
   "commits",

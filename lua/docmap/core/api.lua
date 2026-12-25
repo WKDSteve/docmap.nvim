@@ -281,10 +281,25 @@ end
 ---@return table
 function M.traffic(opts)
   local soft = require("docmap.core.soft_require")
-  local history = soft.probe("runtime-analysis.history")
-  local traffic = soft.probe("runtime-analysis.traffic")
+  local history, history_state, history_err = soft.probe_detail("runtime-analysis.history")
+  local traffic, traffic_state, traffic_err = soft.probe_detail("runtime-analysis.traffic")
   if not (history and traffic) then
-    return { available = false, reason = "no data" }
+    -- As in `M.telemetry`: "not found" and "does not load" are not "nothing recorded". A standalone engine built
+    -- without these two modules said "no data" here, with the plugin on the machine and sends recorded. The text
+    -- "no data" stays for "not found": docmap-desktop reads it.
+    local load_err = history_state == "error" and history_err
+      or traffic_state == "error" and traffic_err
+    if load_err then
+      return {
+        available = false,
+        reason_code = "runtime-analysis-load-failed",
+        reason = require("docmap.core.i18n").t(
+          "cli.api.telemetry.load-failed",
+          { error = load_err }
+        ),
+      }
+    end
+    return { available = false, reason_code = "runtime-analysis-not-found", reason = "no data" }
   end
 
   local ok_list, entries, err = pcall(history.list, { root = opts.root })

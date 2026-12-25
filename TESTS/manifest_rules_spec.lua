@@ -32,6 +32,19 @@ return function(H)
     "a bundle without the rules engine needs neither"
   )
 
+  -- runtime-analysis.nvim is optional in a build; one that packs its telemetry packs what `--api=traffic` reads with
+  local traffic_missing = rules.missing({ ["runtime-analysis.telemetry"] = true })
+  eq(
+    table.concat(traffic_missing, " "),
+    "runtime-analysis.history (needed by runtime-analysis.telemetry)"
+      .. " runtime-analysis.traffic (needed by runtime-analysis.telemetry)",
+    "telemetry without the modules of the route traffic is reported"
+  )
+  ok(
+    read("scripts/bundle_manifest.lua"):find('\n  "traffic",\n', 1, true) ~= nil,
+    "and the build probes the route, so they are measured"
+  )
+
   -- A route probe that ends before its module (shape/<sha> against a map that is not committed)
   -- must stop the build instead of shipping a binary without docmap.core.diff.
   local shape_missing = rules.missing({}, { "shape/abc1234" })

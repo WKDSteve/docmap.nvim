@@ -7,6 +7,11 @@ local M = {}
 -- `rules.env` lazily, only with `$RULES_TRUST` set, so a build without it would not measure it.
 M.COMPANIONS = {
   { module = "rules.settings", needs = "rules.env" },
+  -- What `--api=traffic` reads with. Here and not a route rule: runtime-analysis.nvim is optional in a build, but one
+  -- that packs its telemetry packs these too. With telemetry in the binary `standalone/docmap.lua` looks for no
+  -- checkout, so without them the route found nothing on any machine.
+  { module = "runtime-analysis.telemetry", needs = "runtime-analysis.history" },
+  { module = "runtime-analysis.telemetry", needs = "runtime-analysis.traffic" },
 }
 
 -- The module a route probe exists to measure. A probe that ends before it (the route answers

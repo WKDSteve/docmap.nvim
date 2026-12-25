@@ -1010,6 +1010,21 @@ M.cases = {
   { id = "fs.basename/nil", path = "fs.basename", args = {}, argc = 1 },
   { id = "fs.basename/number", path = "fs.basename", args = { 5 } },
 
+  -- ------------------------------------------------------------ fs.joinpath
+  { id = "fs.joinpath/two", path = "fs.joinpath", args = { "a/b", ".git" } },
+  { id = "fs.joinpath/slashes", path = "fs.joinpath", args = { "a/", "//b/", "c" } },
+  { id = "fs.joinpath/empty-segment", path = "fs.joinpath", args = { "", "after", "", "x" } },
+  { id = "fs.joinpath/root", path = "fs.joinpath", args = { "/", ".git" } },
+  { id = "fs.joinpath/drive-root", path = "fs.joinpath", args = { "C:/", ".git" } },
+  {
+    id = "fs.joinpath/backslash",
+    path = "fs.joinpath",
+    args = { "a\\foo\\", "\\bar" },
+    why = "a separator on Windows, part of the name on Linux",
+  },
+  { id = "fs.joinpath/one", path = "fs.joinpath", args = { "a//b/" } },
+  { id = "fs.joinpath/none", path = "fs.joinpath", args = {} },
+
   -- ----------------------------------------------------------- fs.normalize
   { id = "fs.normalize/dotdot", path = "fs.normalize", args = { "a/b/../c" } },
   { id = "fs.normalize/dot-prefix", path = "fs.normalize", args = { "./a" } },

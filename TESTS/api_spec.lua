@@ -189,5 +189,34 @@ return function(H)
     package.loaded["runtime-analysis.history"] = saved
     eq(none.available, false, "traffic: nothing recorded is available=false")
     eq(none.reason, "no recorded sends")
+
+    -- "not found" and "does not load" are told apart; the text "no data" stays, docmap-desktop reads it
+    local safe = require("docmap.core.soft_require")
+    local probe_detail = safe.probe_detail
+    ---@param state "missing"|"error"
+    ---@param err? string
+    local function without_history(state, err)
+      safe.probe_detail = function(name)
+        if name == "runtime-analysis.history" then
+          return nil, state, err
+        end
+        return probe_detail(name)
+      end
+      local answered, res2 = pcall(api.answer, "traffic", { root = "/some/root" }, nil)
+      safe.probe_detail = probe_detail
+      ok(answered, "traffic: answers without the history module (" .. tostring(res2) .. ")")
+      return answered and res2 or {}
+    end
+    local absent = without_history("missing")
+    eq(absent.available, false)
+    eq(absent.reason, "no data")
+    eq(absent.reason_code, "runtime-analysis-not-found")
+    local failed = without_history("error", "module 'bit' not found")
+    eq(failed.available, false)
+    eq(failed.reason_code, "runtime-analysis-load-failed")
+    ok(
+      tostring(failed.reason):find("module 'bit' not found", 1, true) ~= nil,
+      "traffic: the reason names what failed (" .. tostring(failed.reason) .. ")"
+    )
   end
 end

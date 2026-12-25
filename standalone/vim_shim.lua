@@ -55,6 +55,9 @@
 ---   `os_getpid` is a per-process number but not the pid off Linux. `docs/hosting.md` ("rules/accept and rules/waive")
 ---   states what that means for the two routes.
 ---
+--- and, for the route `traffic`, whose store `runtime-analysis.history` keeps per project root (measured by running it
+--- under this shim until it answered as the editor does): vim.fs.joinpath.
+---
 --- `TESTS/shim_contract_spec.lua` holds this list to the file: a `vim.fn`,
 --- `vim.fs` or `vim.uv` function defined below and missing here fails it.
 ---
@@ -1746,6 +1749,22 @@ function vim.fs.basename(file)
     end
   end
   return file:match("/$") and "" or file:match("[^/]*$")
+end
+
+---Partial paths joined by one `/`, as Neovim 0.12 defines it: nil and empty segments are left out, repeated slashes
+---become one, on Windows backslashes become slashes. `lib.nvim.fs.find_upward_dir` joins the marker it looks for
+---(`.git`) with it, and so every read of a store that is kept per project root.
+---@param ... string
+---@return string
+function vim.fs.joinpath(...)
+  local segments = {}
+  for i = 1, select("#", ...) do
+    local segment = select(i, ...)
+    if segment and #segment > 0 then
+      segments[#segments + 1] = segment
+    end
+  end
+  return (table.concat(segments, "/"):gsub(IS_WINDOWS and "[/\\]+" or "//+", "/"))
 end
 
 ---Windows prefix and body of a path, as `vim.fs` splits it: `C:/foo` ->

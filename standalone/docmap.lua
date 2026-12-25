@@ -178,9 +178,10 @@ end
 
 ensure("lib.nvim.fs.read", "lib.nvim")
 ensure("docmap.core.cli", "docmap.nvim")
--- One call, not one per module: both `runtime-analysis.telemetry` and
--- `runtime-analysis.loaded` (loaded/snapshots routes) live in the same
--- checkout, so putting it on package.path once resolves both.
+-- One call, not one per module: `runtime-analysis.telemetry`, `.loaded` (loaded/snapshots routes) and `.history` and
+-- `.traffic` (the route `traffic`) live in the same checkout, so putting it on package.path once resolves them all.
+-- In a packed engine telemetry is inside, so no checkout is looked for: the others have to be inside as well
+-- (`scripts/manifest_rules.lua`, COMPANIONS).
 ensure_soft("runtime-analysis.telemetry", "runtime-analysis.nvim")
 -- `rules.nvim`'s engine, for the `rules/*` routes (`core/rules_api.lua`). Soft for the same reason: a binary built
 -- without it answers those routes with a reason and says so in `--capabilities` (`rules` is absent there), rather
