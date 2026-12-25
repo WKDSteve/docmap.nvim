@@ -195,7 +195,7 @@ return [[
     telFetch(null).then(function(d){
       if(!d || !d.available) return;
       var by = {};
-      (d.rows || []).forEach(function(r){ by[r.ir_key] = r; });
+      telRows(d).forEach(function(r){ by[r.ir_key] = r; });
       detailEl.querySelectorAll(".fn[data-fn]").forEach(function(block){
         if(block.querySelector(".fn-rt")) return;
         appendMarkup(block, rtHTML(by[block.getAttribute("data-fn")]));

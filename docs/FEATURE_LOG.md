@@ -3945,6 +3945,14 @@ extended then, with a case in `markup_corpus.js`.
   their specs print `n/a` there. The assembly spec needs none.
 - Calls on values and functions passed as values are dropped. Limits per language: [`languages.md`](languages.md).
 
+## Telemetry per function on the served page
+
+- **Two keys, one function** — the route `telemetry` answers `functions` beside `rows`: one row per function, the
+  figures of all its keys added up, sorted by `ir_key`. `rows` stays one row per key.
+- **The page reads `functions`** — the detail of a function, the Telemetry table (one row per function, as its head
+  counts them) and the A/B comparison. Before, each took any one key of a function, and a comparison could subtract
+  one key from another. With an older host the page shows `rows` as it did. See [`hosting.md`](hosting.md#telemetry).
+
 ## Places of telemetry keys (`telemetry/keys`)
 
 - **One join, two answers** — `telemetry_join.resolve` shares its matching with `rows`, which every existing reader

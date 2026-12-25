@@ -173,6 +173,10 @@ end
 ---it is "whatever this namespace's counts are right now", read straight off
 ---disk on every call, which is why no live Neovim instance is required and
 ---why this can answer from the standalone build at all.
+---
+---`rows` has one row per telemetry key, `functions` one per function: keys that
+---mean the same function are added up there. A reader that looks a function up
+---by its `ir_key` wants `functions`; in `rows` it would find any one of them.
 ---@param opts table
 ---@param snapshot string|nil Already decoded.
 ---@return table
@@ -181,11 +185,13 @@ function M.telemetry(opts, snapshot)
   if not input then
     return unavailable --[[@as table]]
   end
+  local join = require("docmap.core.telemetry_join")
   return {
     available = true,
     namespace = input.namespace,
     snapshot = snapshot,
-    rows = require("docmap.core.telemetry_join").rows(input.ir, input.data),
+    rows = join.rows(input.ir, input.data),
+    functions = join.by_function(input.ir, input.data),
   }
 end
 
