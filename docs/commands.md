@@ -662,12 +662,13 @@ do at all: jump to the source at the line (`gd`), fill the quickfix list
 | `:DocBrowse <module>` | Open centered on one module. |
 | `:DocBrowse history` | Open on the commit list. |
 | `:DocBrowse trail` | Open on the pinned positions. |
+| `:DocBrowse endpoints` | Open on the recognized routes. |
 
 ### Keys
 
 | Key | Does |
 |---|---|
-| `1`…`6` | Switch mode: structure · deps · calls · types · history · trail |
+| `1`…`11` | Switch mode: structure · deps · calls · types · history · trail · endpoints · telemetry · loaded · rules · traffic |
 | `j` / `k` | Move |
 | `<CR>` | Descend |
 | `-` / `<BS>` | Up |

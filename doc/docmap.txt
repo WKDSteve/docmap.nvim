@@ -561,6 +561,25 @@ key and then regretted.
                         another's. Needs |runtime-analysis.nvim| collecting;
                         without it the command says so and does nothing.
 
+:DocMap mermaid [tree|deps]
+                        The module tree (or the require graph) as Mermaid
+                        source in a scratch buffer.
+
+:DocMap consumers [dir]
+                        Who uses this project as a library: joins the
+                        `docs/map/module_map.json` of every checkout under
+                        `dir` (default: the parent directory) with this map.
+                        `unreferenced` means no consumer among those maps,
+                        not dead code.
+
+:DocMap checklist [all]
+                        The hand-verified ledger into the |quickfix| list:
+                        entries that are stale (the cited path changed since
+                        the verification date) or unverified. `all` lists the
+                        current ones too.
+
+:DocMap helptags        Regenerate this plugin's own `doc/tags`.
+
 :DocMap plugins         Every recognized lazy.nvim spec in the tree, into the
                         |quickfix| list, sorted by repo. Instant -- the specs
                         already sit on the live handle's IR, extracted during

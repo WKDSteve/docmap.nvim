@@ -19,6 +19,8 @@ per-field documentation is in
     source = "lua/myplugin",           -- default: auto-detected under lua/
     title = "myplugin.nvim",           -- default: the root directory's name
     out_dir = "docs/map",
+    lua_root = "lua",    -- the directory module paths are read below
+    types_dir = "@types", -- the folders that hold type declarations
     repo_url = "https://github.com/me/my-plugin",
     branch = "main",
 
@@ -55,6 +57,12 @@ per-field documentation is in
 
     command_name = "DocMap",
     browse_command_name = "DocBrowse",
+
+    progress_style = "auto", -- indicator while a long :DocMap runs:
+                             -- auto | notify | statusline | fidget | float | kit
+    scan_cache = true,       -- per-file extraction cache, kept outside the repository
+    hover = true,            -- tell hover.nvim what a dotted module name is (read from
+                             -- the written map); a no-op without hover.nvim
 
     which_key = true,     -- register :DocBrowse's keys with which-key when
                           -- it is installed; a no-op when it is not
@@ -199,7 +207,7 @@ enumerated as `Docmap.Browse.KeyAction` in
 `pin`, `unpin`, `trail_save`, `trail_load`, `trail_delete`, `filter`, `search`,
 `help`, `close`.
 
-The mode-switch keys `1`…`6` are deliberately not rebindable: they are
+The mode-switch keys `1`…`11` are deliberately not rebindable: they are
 positional (`3` means "the third list") and are generated from the mode list,
 so renumbering them individually would desynchronise them from what the status
 line shows.
