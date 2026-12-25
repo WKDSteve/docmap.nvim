@@ -169,7 +169,8 @@ the same answer is `require("docmap.core.api").telemetry_keys(opts, snapshot)`; 
 - `reason` of an unresolved key: `no-module` (telemetry recorded no module, a `wrap()` without `module_id`),
   `module-not-in-map` (renamed, removed, or outside `source`), `function-not-in-map` (the module is there, no function
   of that name is: removed, or built at run time).
-- An ambiguous key names every function it could mean. None is preferred.
+- An ambiguous key names every function it could mean, also a local `forget` beside the exported `M.forget`. None is
+  preferred.
 - **`line` and `line_end` come from the committed map named by `map`, not from the source file.** They are as old as
   the last `:DocMap` run, and nothing checks them against the file. Where the exact line matters, regenerate the map or
   search the file for `fn`.
