@@ -349,4 +349,102 @@ return function(H)
     local b = history.rank_touched(impact.touched, reach)
     eq(a[1].node, b[1].node, "impact: ties break the same way twice")
   end
+
+  -- ---------------------------------------------------------------------
+  -- Two keys for one function (`trim` and `strings.trim`): each call went
+  -- through one of them, so a reading per function adds them up.
+  -- ---------------------------------------------------------------------
+
+  do
+    local ir = fake_ir()
+    local today = os.date("%Y-%m-%d")
+    local data = fake_data(0)
+    data.modules = { ["hot.run"] = "app.hot", run = "app.hot", ["cold.run"] = "app.cold" }
+    ---@param first integer
+    local function many(first)
+      -- "sixth" is behind five others in each table and first in the sum
+      local values = { sixth = 9 }
+      for i = first, first + 4 do
+        values["v" .. i] = 10
+      end
+      return { values = values, distinct = 8, other = 3, n = 6 }
+    end
+    data.functions = {
+      ["hot.run"] = {
+        calls = 10,
+        errors = 2,
+        timing = { n = 1, total_ms = 9, max_ms = 9 },
+        callers = many(1),
+      },
+      run = {
+        calls = 30,
+        errors = 1,
+        timing = { n = 3, total_ms = 3, max_ms = 2 },
+        callers = many(11),
+        args = { values = { x = 4 }, distinct = 1, other = 0 },
+      },
+      ["cold.run"] = { calls = 5 },
+    }
+    data.days = { [today] = { ["hot.run"] = 4, run = 6, ["cold.run"] = 1 } }
+
+    eq(#join.rows(ir, data), 3, "rows: still one per key")
+    local by_key = join.by_key(ir, data)
+    local row = by_key["hot.lua#run"]
+    eq(row.calls, 40, "by_key: the calls of both keys")
+    eq(row.calls_recent, 10, "by_key: and those of the last days")
+    eq(row.errors, 3, "by_key: errors add up")
+    eq(row.timed, 4, "by_key: timed calls add up")
+    eq(row.mean_ms, 3, "by_key: the mean over all timed calls, not the mean of two means")
+    eq(row.max_ms, 9, "by_key: the slowest call is the largest maximum")
+    eq(row.callers.top[1].value, "sixth", "by_key: callers are added before the list is cut")
+    eq(row.callers.top[1].n, 18, "by_key: with their sum")
+    eq(#row.callers.top, join.TOP_N, "by_key: and cut then")
+    eq(row.callers.distinct, 11 + 2 + 2, "by_key: evicted values count as different ones")
+    eq(row.callers.other, 6, "by_key: calls without a stored value add up")
+    eq(row.args.top[1].n, 4, "by_key: measured under one key only, it is that figure")
+    eq(by_key["cold.lua#run"].errors, nil, "by_key: not measured stays nil")
+
+    local by_node = join.by_node(ir, data)
+    eq(by_node["hot.lua"].calls, 40, "by_node: each call once")
+    eq(by_node["hot.lua"].calls_recent, 10, "by_node: the recent ones too")
+    eq(by_node["hot.lua"].functions, 1, "by_node: one function, not one per key")
+
+    -- the command: the sum, and one entry for the function
+    local real_load, notes = join.load, {}
+    local buffers = {}
+    for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+      buffers[buf] = true
+    end
+    join.load = function()
+      return data
+    end
+    local called, err = pcall(require("docmap.bindings.usrcmds.untested").run, {
+      cfg = { root = "/repo", telemetry_namespace = "made-up" },
+      handle = {
+        ir = function()
+          return ir
+        end,
+      },
+      notify = {
+        info = function(msg)
+          notes[#notes + 1] = msg
+        end,
+      },
+    })
+    join.load = real_load
+    ok(called, ":DocMap untested: does not throw (" .. tostring(err) .. ")")
+    local items = vim.fn.getqflist()
+    eq(#items, 1, ":DocMap untested: the function is listed once")
+    ok(
+      items[1].text:find("40 calls, 10 this week", 1, true) ~= nil,
+      ":DocMap untested: with the calls of both keys (" .. tostring(items[1].text) .. ")"
+    )
+    vim.fn.setqflist({}, "f")
+    pcall(vim.cmd, "cclose")
+    for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+      if not buffers[buf] then
+        vim.api.nvim_buf_delete(buf, { force = true })
+      end
+    end
+  end
 end
