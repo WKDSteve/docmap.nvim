@@ -3,7 +3,7 @@
 > **Generated** by `docmap`. Do not edit by hand — run `:DocMap`
 > (or `nvim --headless -l scripts/gen_map.lua`) to regenerate.
 
-**8 modules** · 8 namespaces · 176 helper files
+**8 modules** · 8 namespaces · 178 helper files
 
 The [interactive map](index.html) has filtering, full descriptions and
 source links; this page is the version the code host renders directly.
@@ -132,8 +132,10 @@ flowchart LR
   nlua_docmap_integrations_menu_lua["docmap.integrations.menu"]
   nlua_docmap_mcp_protocol_lua["docmap.mcp.protocol"]
   nlua_docmap_mcp_tools_lua["docmap.mcp.tools"]
+  nlua_docmap_testing_checkouts_lua["docmap.testing.checkouts"]
   nlua_docmap_testing_freshness_lua["docmap.testing.freshness"]
   nlua_docmap_testing_git_lua["docmap.testing.git"]
+  nlua_docmap_testing_refresh_lua["docmap.testing.refresh"]
   nlua_docmap_testing_specs_lua["docmap.testing.specs"]
   nlua_docmap_testing_status_lua["docmap.testing.status"]
   nlua_docmap_bindings_autocmds_lua --> nlua_docmap_bindings_usrcmds
@@ -370,6 +372,12 @@ flowchart LR
   nlua_docmap_mcp_tools_lua --> nlua_docmap_core_json_lua
   nlua_docmap_testing_freshness_lua --> nlua_docmap_testing_git_lua
   nlua_docmap_testing_git_lua --> nlua_docmap_core_git_read_lua
+  nlua_docmap_testing_refresh_lua --> nlua_docmap_config_file_lua
+  nlua_docmap_testing_refresh_lua --> nlua_docmap_core_safe_fs_lua
+  nlua_docmap_testing_refresh_lua --> nlua_docmap_core_safe_out_dir_lua
+  nlua_docmap_testing_refresh_lua --> nlua_docmap_testing_checkouts_lua
+  nlua_docmap_testing_refresh_lua --> nlua_docmap_testing_freshness_lua
+  nlua_docmap_testing_refresh_lua --> nlua_docmap_testing_git_lua
   nlua_docmap_testing_specs_lua --> nlua_docmap_core_deps_lua
   nlua_docmap_testing_specs_lua --> nlua_docmap_core_safe_fs_lua
   nlua_docmap_testing_status_lua --> nlua_docmap_core_safe_fs_lua
@@ -398,7 +406,7 @@ flowchart LR
 
 ## Drift
 
-0 errors · 2 warnings · 48 info
+0 errors · 2 warnings · 49 info
 
 | Severity | Check | Message |
 |---|---|---|
@@ -406,7 +414,7 @@ flowchart LR
 | warn | `layer-violation` | docmap.core.lang.rust requires docmap.core.lang.line_header, but docmap.core.lang.rust must not reach into docmap.core.lang.line_header — a backend stands alone; what two backends share lives in a shared module, not in one of them |
 
 <details>
-<summary>48 informational findings</summary>
+<summary>49 informational findings</summary>
 
 
 | Check | Message |
@@ -459,5 +467,6 @@ flowchart LR
 | `unreferenced-module` | docmap.core.render.html.js.11_quicks_compare_init is required by no other file in the tree |
 | `unreferenced-module` | docmap.editor.generate_all is required by no other file in the tree |
 | `unreferenced-module` | docmap.mcp is required by no other file in the tree |
+| `unreferenced-module` | docmap.testing.refresh is required by no other file in the tree |
 
 </details>
