@@ -1013,7 +1013,13 @@ M.cases = {
   -- ------------------------------------------------------------ fs.joinpath
   { id = "fs.joinpath/two", path = "fs.joinpath", args = { "a/b", ".git" } },
   { id = "fs.joinpath/slashes", path = "fs.joinpath", args = { "a/", "//b/", "c" } },
-  { id = "fs.joinpath/empty-segment", path = "fs.joinpath", args = { "", "after", "", "x" } },
+  {
+    id = "fs.joinpath/empty-segment",
+    path = "fs.joinpath",
+    args = { "", "after", "", "x" },
+    split = { since = { 0, 12 }, before = '"/after/x"', after = '"after/x"' },
+    why = "Neovim 0.12 leaves empty segments out; 0.11 and older join them, so a leading one makes the path rooted",
+  },
   { id = "fs.joinpath/root", path = "fs.joinpath", args = { "/", ".git" } },
   { id = "fs.joinpath/drive-root", path = "fs.joinpath", args = { "C:/", ".git" } },
   {

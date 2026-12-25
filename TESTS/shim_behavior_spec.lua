@@ -329,6 +329,33 @@ return function(H)
     )
   end
 
+  -- `vim.fs.joinpath` drops empty segments since 0.12: the answer of 0.11 (the promised minimum, a CI leg of its own)
+  -- is mapped, and only that one answer.
+  local join_case
+  for _, c in ipairs(cases.sorted()) do
+    if c.id == "fs.joinpath/empty-segment" then
+      join_case = c
+    end
+  end
+  ok(join_case ~= nil, "oracle: the corpus has the empty segment of joinpath")
+  if join_case then
+    eq(
+      cases.oracle_answer(join_case, '"/after/x"', { major = 0, minor = 11 }),
+      '"after/x"',
+      "oracle: the rooted answer of 0.11 is mapped"
+    )
+    eq(
+      cases.oracle_answer(join_case, '"/after/x"', { major = 0, minor = 12 }),
+      '"/after/x"',
+      "oracle: 0.12 is held to its own answer"
+    )
+    eq(
+      cases.oracle_answer(join_case, '"after//x"', { major = 0, minor = 11 }),
+      '"after//x"',
+      "oracle: another answer of 0.11 stays a mismatch"
+    )
+  end
+
   ok(compared > 40, "shim behavior: compared " .. compared .. " cases against the real vim.*")
   eq(
     table.concat(mismatches, "\n    "),
