@@ -1087,6 +1087,9 @@ function M.export_state(opts)
           end
         end
         nodes[id] = {
+          -- For the host to find the module's file: an id names a directory for an `init.lua` module. The map is
+          -- untrusted, so a source that is absolute or leaves the repository is left out.
+          source = specs_mod.clean_rel(node.source),
           state = red > 0 and "red"
             or (not incomplete and not dynamic_unproven and count > 0 and green == count and "green")
             or "unknown",
