@@ -117,4 +117,9 @@ for _, soft in ipairs({
   end
 end
 
+-- testing:keep begin
+-- Nothing of the machine reaches a spec (TESTS/isolate.lua); after the dependencies are found, before the plugin is.
+dofile(root .. "/TESTS/isolate.lua")
+-- testing:keep end
+
 return { root = root, deps = found }
