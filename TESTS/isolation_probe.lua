@@ -18,6 +18,8 @@ local function in_decoy(value)
 end
 
 local touched = {}
+-- the one look TESTS/isolate.lua takes on purpose: for the checkout of lib.nvim, where `$LIB_NVIM_DIR` names none
+local LIB = "/repos/lib.nvim/lua/lib/nvim"
 
 ---Note every call of `lib[name]` whose first argument is a path below the decoy.
 ---@param lib table
@@ -26,7 +28,7 @@ local function watch(lib, names)
   for _, name in ipairs(names) do
     local real = lib[name]
     lib[name] = function(path, ...)
-      if in_decoy(path) then
+      if in_decoy(path) and not (name == "isdirectory" and path:sub(-#LIB) == LIB) then
         touched[#touched + 1] = name .. " " .. path
       end
       return real(path, ...)
