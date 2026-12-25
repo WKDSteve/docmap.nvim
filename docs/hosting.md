@@ -163,7 +163,7 @@ The test state per module, for marks on modules and for coverage. A host finds i
               "commit": "0123abc", "local_read": true, "per_spec": true },
   "totals": { "modules": 6, "with_specs": 3, "indirect_only": 1, "without_specs": 2 },
   "nodes": {
-    "lua/p/b.lua": { "state": "green", "spec_count": 1, "indirect_count": 0,
+    "lua/p/b.lua": { "source": "lua/p/b.lua", "state": "green", "spec_count": 1, "indirect_count": 0,
                      "specs": [ { "file": "TESTS/b_spec.lua", "state": "green" } ] }
   },
   "notes": []
@@ -173,6 +173,9 @@ The test state per module, for marks on modules and for coverage. A host finds i
 - `nodes` holds the Lua modules of the map, keyed by node id; `totals` is the coverage (`with_specs` +
   `indirect_only` of `modules` are reached by a spec at all). `result.ts`, `verdict`, `partial`, `stale` and `commit`
   are absent when the document does not give them.
+- A node's `source` is the file of the module, repository-relative with forward slashes, as the committed map has it
+  (the id of an `init.lua` module is its directory, `source` is the `init.lua`). A host uses it instead of deriving a
+  path from the id. It is never absolute: a map value that is absolute or leaves the repository is left out.
 - A node's `state` follows the specs that require it **directly**: `red` when one is red, `green` when it has such
   specs and all are green, else `unknown` (also with no spec: read `spec_count` and `indirect_count`). `specs` lists
   at most 50, red first, then unknown; `outdated: true` marks a result older than what it ran against.

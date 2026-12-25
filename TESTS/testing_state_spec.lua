@@ -161,6 +161,8 @@ return function(H)
     "6 3 1 2",
     "coverage: modules, with specs, indirect only, without (p itself and d)"
   )
+  eq(m["p.b"].source, "lua/p/b.lua", "the source file of a module")
+  eq(m["p"].source, "lua/p/init.lua", "an init module names its init.lua, not its directory id")
   eq(res.result.ts, LATER, "the date of the result")
   eq(res.result.per_spec, true, "the document has the per-spec list")
   eq(res.result.stale, 1, "the stale count of the run")
@@ -396,6 +398,34 @@ return function(H)
   local none = ask(good, bare)
   eq(none.available, false, "no spec files: not '0 percent covered'")
   ok(none.reason:find("no spec files", 1, true), "and says so")
+
+  -- ------------------------------------------------- a map source that is no repository path
+
+  local map_path = root .. "/docs/map/module_map.json"
+  local handle = assert(io.open(map_path, "rb"))
+  local map_text = handle:read("*a")
+  handle:close()
+  local function source_of_b(value)
+    local map = vim.json.decode(map_text)
+    for _, node in pairs(map.nodes) do
+      if node.module == "p.b" then
+        node.source = value
+      end
+    end
+    write(map_path, vim.json.encode(map))
+    for _, node in pairs(ask(good).nodes) do
+      -- Only b has exactly this spec file as its one spec.
+      if node.spec_count == 1 and node.specs[1].file == "TESTS/b_spec.lua" then
+        return node.source
+      end
+    end
+    error("the node of p.b is not in the answer")
+  end
+  eq(source_of_b("lua\\p\\b.lua"), "lua/p/b.lua", "forward slashes")
+  eq(source_of_b("/etc/lua/p/b.lua"), nil, "an absolute path is not passed on")
+  eq(source_of_b("C:/x/lua/p/b.lua"), nil, "a drive path is not passed on")
+  eq(source_of_b("../outside/b.lua"), nil, "a path out of the repository is not passed on")
+  write(map_path, map_text)
 
   -- ------------------------------------------------- hosts
 
