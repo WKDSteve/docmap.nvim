@@ -43,19 +43,21 @@ buffer-local to the `:DocBrowse` scratch buffer and set with `nowait`,
 so it can only ever shadow a key *inside* that buffer.
 
 Modes (`1`…`11`): structure, deps, calls, types, history, trail, endpoints, telemetry, loaded, rules, traffic. These are positional and deliberately not
-rebindable — see `Docmap.Browse.KeyAction`.
+rebindable — see `Docmap.Browse.KeyAction`. `1` waits for `'timeoutlen'`
+(because of `10` and `11`), and since every digit is a mode key no count can be
+typed: see [configuration.md](configuration.md).
 
 | Keys | Action | Modes | Does |
 |---|---|---|---|
 | `j` `k` | `move` | all | move; the detail pane follows *(native Vim key, not bound)* |
 | `<CR>` | `enter` | all | descend a level, or follow the edge |
-| `-` `<BS>` | `up` | all | up a level (×count) |
-| `<C-o>` | `back` | all | back through the visit history (×count) |
-| `<C-i>` | `forward` | all | forward through the visit history (×count) |
+| `-` `<BS>` | `up` | all | up a level |
+| `<C-o>` | `back` | all | back through the visit history |
+| `<C-i>` | `forward` | all | forward through the visit history |
 | `h` | `dir_in` | deps, calls | direction: incoming edges |
 | `l` | `dir_out` | deps, calls | direction: outgoing edges |
-| `+` | `depth_inc` | deps | depth +1 (×count) |
-| `_` | `depth_dec` | deps | depth -1 (×count) |
+| `+` | `depth_inc` | deps | depth +1 |
+| `_` | `depth_dec` | deps | depth -1 |
 | `gd` | `goto_source` | all | open the source at the line (closes) |
 | `gq` | `quickfix` | all | current list into the quickfix list (closes) |
 | `gI` | `impact` | all | blast radius into the quickfix list (closes) |
