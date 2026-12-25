@@ -89,7 +89,7 @@ function M.discover(root, tests_dir, spec_roots)
         problems[#problems + 1] = {
           kind = "invalid_spec_root",
           message = ("spec root refused (not a path inside the repository): %s"):format(
-            type(r) == "string" and vim.inspect(r:sub(1, 80)) or type(r)
+            type(r) == "string" and (("%q"):format(r:sub(1, 80)):gsub("\\\n", "\\n")) or type(r)
           ),
         }
       end

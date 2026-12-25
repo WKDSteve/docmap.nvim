@@ -1,17 +1,17 @@
 # `docmap.testing`
 
 The provider side of the affected-selection contract: which specs does a change
-touch, and which modules have specs. The user-facing description is
+touch, which modules have specs, and what their last result was. The user-facing description is
 [`docs/testing-contract.md`](../../../docs/testing-contract.md); this page is
 the map of the code.
 
 | File | Does |
 |---|---|
-| [`init.lua`](init.lua) | `affected_specs(opts)` and `spec_state(opts)`; loads and sanitises the map, builds the spec coverage, the gaps, the cross-repository section. |
+| [`init.lua`](init.lua) | `affected_specs(opts)`, `spec_state(opts)` and `export_state(opts)` (the route `testing/state`); loads and sanitises the map, builds the spec coverage, the gaps, the cross-repository section. |
 | [`specs.lua`](specs.lua) | Finds spec files (`TESTS/**/*_spec.lua` plus `spec_roots`, path-validated) and reads which modules each one requires, including computed requires. |
 | [`freshness.lua`](freshness.lua) | `generated_at`, `commit`, `stale`: read from git, because the map itself carries no timestamp. |
 | [`git.lua`](git.lua) | The few read-only git queries, argv only, revisions validated. |
-| [`status.lua`](status.lua) | The last run of the specs (a testing.nvim Result-IR or run history), read as untrusted input. |
+| [`status.lua`](status.lua) | The last run of the specs (a testing.nvim Result-IR, run history or `testing-export/1` repository document), read as untrusted input. |
 | [`@types/`](@types/init.lua) | The shapes of the answer. |
 
 ## Rules of this directory
@@ -27,5 +27,6 @@ the map of the code.
   where they enter, never used as a shell string, a pattern or an unchecked
   path.
 - **Not part of the pipeline.** `core/` stays free of git and process calls; this
-  directory shells out (git) and is only reached by an explicit call or by the
-  opt-in `spec_state` option.
+  directory shells out (git) and is only reached by an explicit call, by the
+  opt-in `spec_state` option or by the route `testing/state`, which runs no
+  program. It is part of the standalone build.

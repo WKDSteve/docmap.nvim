@@ -175,6 +175,14 @@ checked, and a value is only ever used as a lookup key against the spec files
 this plugin found itself. A file that cannot be used is reported in `notes`
 and the map simply shows no status.
 
+## Test state from an export
+
+A host without an editor (the standalone engine) asks the route `testing/state`
+with a `testing-export/1` repository document instead: see
+[hosting.md](hosting.md#testingstate). It differs from `spec_state` on purpose:
+a module is `green` only when every spec that requires it is proven passed, so
+a spec without a result never hides behind one that passed.
+
 ## From the shell
 
 ```sh

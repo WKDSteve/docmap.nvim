@@ -36,6 +36,11 @@
 --- `spec_state` answers the opposite question for the map: which modules have
 --- specs, and how did the last run of them end. It reads the run result only
 --- as untrusted data (`testing.status`).
+---
+--- `export_state` is the same question for a host without an editor (the route
+--- `testing/state` of the standalone engine): the result comes from a
+--- `testing-export/1` repository document the host names, a module is green only
+--- on proof, and no git command and no other program is run.
 
 local gitq = require("docmap.testing.git")
 local specs_mod = require("docmap.testing.specs")
@@ -153,7 +158,7 @@ local function normalize_changed(root, list)
       invalid[#invalid + 1] = {
         kind = "invalid_path",
         message = ("changed entry refused (not a path inside the repository): %s"):format(
-          type(raw) == "string" and vim.inspect(raw:sub(1, 80)) or type(raw)
+          type(raw) == "string" and (("%q"):format(raw:sub(1, 80)):gsub("\\\n", "\\n")) or type(raw)
         ),
       }
     end
@@ -922,6 +927,212 @@ function M.spec_state(opts)
     return nil, "spec_state: the module map could not be analysed: " .. tostring(state)
   end
   return state, nil
+end
+
+-- ------------------------------------------------------------------ export state
+
+---Version of the answer of `export_state`; bumped only for an incompatible change.
+M.STATE_VERSION = 1
+
+-- Order of the specs in a node's list: what needs attention first, so the cap cuts green ones.
+local STATE_ORDER = { red = 1, unknown = 2, green = 3 }
+
+---Test state per Lua module, from a testing export the host names.
+---
+---A spec is `red` when the export lists a red case of its file. It is `green` only when the export's per-spec-file
+---list says it passed, is not stale, and its run is not older than the spec file or any module the spec reaches in
+---the map. Everything else is `unknown`: a spec file that is merely not among the red ones is not a passed one. A
+---module is `red` when one of the specs that require it is, `green` when it has such specs and all are green, else
+---`unknown`.
+---
+---Reads the committed map, the spec files and the one export document. Writes nothing and runs no program.
+---@param opts { root: string, export_file?: string, out_dir?: string, tests_dir?: string, spec_roots?: string[] }
+---@return table answer `available = false` with a `reason` when there is nothing to show.
+function M.export_state(opts)
+  -- Above every early return: the standalone build measures what a probe of the route loads.
+  local status_mod = require("docmap.testing.status")
+  local safe_fs = require("docmap.core.safe_fs")
+  local artifact = require("docmap.core.artifact")
+
+  local function unavailable(reason)
+    return { version = M.STATE_VERSION, available = false, reason = reason }
+  end
+
+  local root = norm_root(opts.root)
+  if not root or vim.fn.isdirectory(root) == 0 then
+    return unavailable("the project root is not a directory")
+  end
+  if opts.export_file == nil then
+    return unavailable("no export file named (--spec-state-file=<absolute path>)")
+  end
+  local export, why = status_mod.read_export(opts.export_file)
+  if not export then
+    return unavailable(why)
+  end
+
+  local cfg = repo_options(root)
+  local ir, err = artifact.load({ root = root, out_dir = pick(opts, cfg, "out_dir") })
+  if not ir then
+    return unavailable(err or "no map generated yet")
+  end
+
+  local ok, answer = pcall(function()
+    sanitize(ir)
+    local list, problems =
+      specs_mod.discover(root, pick(opts, cfg, "tests_dir"), pick(opts, cfg, "spec_roots"))
+    if #list == 0 then
+      return unavailable("no spec files (*_spec.lua) found: coverage is not measured")
+    end
+    local infos = read_specs(root, list)
+    local idx = index_specs(ir, infos)
+    local direct, reached = coverage(ir, idx)
+    -- A spec that could not be listed or read may require any module: then no module is proven.
+    local incomplete = #problems > 0 or #list >= specs_mod.MAX_SPECS
+    for _, info in ipairs(infos) do
+      incomplete = incomplete or info.unreadable ~= nil
+    end
+
+    local reach_of = {}
+    for id, set in pairs(reached) do
+      for spec in pairs(set) do
+        reach_of[spec] = reach_of[spec] or {}
+        table.insert(reach_of[spec], id)
+      end
+    end
+
+    local mtimes = {}
+    ---@return integer|false
+    local function mtime(rel)
+      if mtimes[rel] == nil then
+        local st = safe_fs.stat(root, root .. "/" .. rel)
+        mtimes[rel] = st and st.type == "file" and st.mtime and st.mtime.sec or false
+      end
+      return mtimes[rel]
+    end
+
+    ---The newest change of the spec file and of the sources it reaches; nil when one cannot be asked.
+    local function newest(spec)
+      local max = mtime(spec)
+      for _, id in ipairs(reach_of[spec] or {}) do
+        local source = ir.nodes[id].source
+        if source and max then
+          local t = mtime(source)
+          max = t and math.max(max, t)
+        end
+      end
+      return max or nil
+    end
+
+    local states = {}
+    ---@return { file: string, state: "red"|"green"|"unknown", outdated: boolean? }
+    local function spec_state_of(spec)
+      if states[spec] then
+        return states[spec]
+      end
+      local entry = export.files and export.files[spec]
+      local out = { file = spec, state = "unknown" }
+      if export.red[spec] then
+        local since = newest(spec)
+        local ran = entry and entry.ts or export.ts_epoch
+        out.state = "red"
+        out.outdated = (entry and entry.stale) or (since and ran and since > ran) or nil
+      elseif entry then
+        local since = newest(spec)
+        if entry.stale or (since and entry.ts and since > entry.ts) then
+          out.outdated = true
+        elseif (entry.status == "pass" or entry.status == "xfail") and since and entry.ts then
+          out.state = "green"
+        end
+      end
+      states[spec] = out
+      return out
+    end
+
+    local nodes = {}
+    local totals = { modules = 0, with_specs = 0, indirect_only = 0, without_specs = 0 }
+    for _, id in ipairs(ir.order) do
+      local node = ir.nodes[id]
+      -- Lua modules only: the specs are Lua, so another language is not "without specs" but not measured.
+      if node.module and node.source and node.source:sub(-4) == ".lua" then
+        local specs, green, red = {}, 0, 0
+        for _, spec in ipairs(sorted_keys(direct[id])) do
+          local s = spec_state_of(spec)
+          specs[#specs + 1] = s
+          green = green + (s.state == "green" and 1 or 0)
+          red = red + (s.state == "red" and 1 or 0)
+        end
+        table.sort(specs, function(a, b)
+          if a.state ~= b.state then
+            return STATE_ORDER[a.state] < STATE_ORDER[b.state]
+          end
+          return a.file < b.file
+        end)
+        local count = #specs
+        local indirect = 0
+        for spec in pairs(reached[id] or {}) do
+          if not (direct[id] or {})[spec] then
+            indirect = indirect + 1
+          end
+        end
+        nodes[id] = {
+          state = red > 0 and "red"
+            or (not incomplete and count > 0 and green == count and "green")
+            or "unknown",
+          spec_count = count,
+          indirect_count = indirect,
+          specs = count > M.MAX_SPECS_PER_NODE and vim.list_slice(specs, 1, M.MAX_SPECS_PER_NODE)
+            or specs,
+        }
+        totals.modules = totals.modules + 1
+        local kind = count > 0 and "with_specs"
+          or indirect > 0 and "indirect_only"
+          or "without_specs"
+        totals[kind] = totals[kind] + 1
+      end
+    end
+    if totals.modules == 0 then
+      return unavailable("the map has no Lua module")
+    end
+
+    local notes = {}
+    if incomplete then
+      notes[#notes + 1] = "not every spec file could be found and read: no module is green"
+    end
+    if not export.local_read then
+      notes[#notes + 1] = "the exporting machine read no local result: every state is unknown"
+    elseif not export.ts then
+      notes[#notes + 1] = "the export holds no dated result"
+    end
+    if export.local_read and not export.files then
+      notes[#notes + 1] = "the export lists no state per spec file: no module can be green"
+    end
+    if export.cases_omitted > 0 then
+      notes[#notes + 1] = ("the export leaves %d red cases out: a spec may be red without being listed"):format(
+        export.cases_omitted
+      )
+    end
+
+    return {
+      version = M.STATE_VERSION,
+      available = true,
+      result = {
+        ts = export.ts,
+        verdict = export.verdict,
+        partial = export.partial,
+        stale = export.stale,
+        commit = export.commit,
+        local_read = export.local_read,
+        per_spec = export.files ~= nil,
+      },
+      totals = totals,
+      nodes = nodes,
+      notes = notes,
+    }
+  end)
+  if not ok then
+    return unavailable("the module map could not be analysed")
+  end
+  return answer
 end
 
 return M

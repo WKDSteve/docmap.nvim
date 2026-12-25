@@ -1,0 +1,332 @@
+-- A spec builds its fixture and reads answers it expects to be tables; a nil there must crash and name the line.
+---@diagnostic disable: need-check-nil
+-- TESTS/testing_state_spec.lua -- the route `testing/state`: the test state per module from a `testing-export/1`
+-- repository document (`docmap.testing.export_state`).
+--
+-- Every document here is invented. The one property that matters most: a module is green only on proof, so each
+-- way of lacking the proof is tried and has to answer `unknown`.
+
+return function(H)
+  local eq, ok = H.eq, H.ok
+  local api = require("docmap.core.api")
+  local status = require("docmap.testing.status")
+
+  local made = {}
+  local function tmpdir()
+    local d = (vim.fn.tempname():gsub("\\", "/"))
+    vim.fn.mkdir(d, "p")
+    made[#made + 1] = d
+    return d
+  end
+
+  local function write(path, text)
+    vim.fn.mkdir(vim.fs.dirname(path), "p")
+    local fd = assert(io.open(path, "wb"))
+    fd:write(text)
+    fd:close()
+  end
+
+  local function module_file(root, name, requires)
+    local lines =
+      { ("---@module 'p.%s'"):format(name), ("--- Module %s of the fixture."):format(name) }
+    lines[#lines + 1] = "local M = {}"
+    for _, r in ipairs(requires or {}) do
+      lines[#lines + 1] = ("local _ = require('%s')"):format(r)
+    end
+    lines[#lines + 1] = "return M"
+    write(root .. "/lua/p/" .. name .. ".lua", table.concat(lines, "\n") .. "\n")
+  end
+
+  -- a <- b <- c, d alone, e with two specs. Specs: b, c (red), e twice.
+  local root = tmpdir() .. "/p"
+  write(root .. "/lua/p/init.lua", "---@module 'p'\n--- The fixture.\nreturn {}\n")
+  module_file(root, "a")
+  module_file(root, "b", { "p.a" })
+  module_file(root, "c", { "p.b" })
+  module_file(root, "d")
+  module_file(root, "e")
+  for _, spec in ipairs({
+    { "b_spec", "p.b" },
+    { "c_spec", "p.c" },
+    { "e_spec", "p.e" },
+    { "e2_spec", "p.e" },
+  }) do
+    write(
+      root .. "/TESTS/" .. spec[1] .. ".lua",
+      ("local m = require('%s')\nreturn function() end\n"):format(spec[2])
+    )
+  end
+  require("docmap").generate({ root = root, source = "lua/p", title = "p", luals = false })
+
+  -- A run a year ahead of the fixture's files. Relative to now: libuv on Windows answers file times in 32 bits, so
+  -- a fixed far year would not do for the case below that moves a source past the run.
+  local YEAR = 365 * 86400
+  local LATER = os.date("!%Y-%m-%dT%H:%M:%SZ", os.time() + YEAR) --[[@as string]]
+  local EARLIER = "2000-01-01T00:00:00Z"
+
+  local function passed(file, extra)
+    return vim.tbl_extend(
+      "force",
+      { file = file, status = "pass", stale = false, ts = LATER },
+      extra or {}
+    )
+  end
+
+  -- A repository document as testing.nvim writes it, plus the per-spec-file list this engine already reads.
+  local function document(change)
+    local doc = {
+      schema = "testing-export/1",
+      plugin = "testing.nvim",
+      kind = "repo",
+      form = "export",
+      capabilities = { "repo", "spec_files" },
+      local_read = true,
+      ["local"] = {
+        ts = LATER,
+        verdict = "red",
+        partial = false,
+        stale = 1,
+        commit = vim.NIL,
+      },
+      cases = {
+        { file = "TESTS/c_spec.lua", status = "fail", message = "SECRET-MESSAGE" },
+      },
+      cases_omitted = 0,
+      spec_files = {
+        passed("TESTS/b_spec.lua"),
+        passed("TESTS/c_spec.lua", { status = "fail" }),
+        passed("TESTS/e_spec.lua"),
+      },
+    }
+    if change then
+      change(doc)
+    end
+    return doc
+  end
+
+  local exports = tmpdir()
+  local count = 0
+  local function put(value)
+    count = count + 1
+    local path = ("%s/%d.json"):format(exports, count)
+    write(path, type(value) == "string" and value or vim.json.encode(value))
+    return path
+  end
+
+  local function ask(path, at)
+    local res, err = api.answer(
+      "testing/state",
+      { root = at or root, out_dir = "docs/map", spec_export_file = path },
+      nil
+    )
+    eq(err, nil, "testing/state answers")
+    return res
+  end
+
+  local function by_module(res)
+    local ir = require("docmap.core.artifact").load({ root = root, out_dir = "docs/map" })
+    local out = {}
+    for id, node in pairs(res.nodes) do
+      out[ir.nodes[id].module] = node
+    end
+    return out
+  end
+
+  -- ------------------------------------------------- red, green, unknown
+
+  local res = ask(put(document()))
+  eq(res.available, true, "a usable document: available")
+  local m = by_module(res)
+  eq(m["p.c"].state, "red", "a module whose spec has a red case is red")
+  eq(m["p.b"].state, "green", "a module whose only spec passed is green")
+  eq(
+    m["p.e"].state,
+    "unknown",
+    "a spec that never ran beside a passed one: the module is not green"
+  )
+  eq(m["p.e"].spec_count, 2, "both specs of e are counted")
+  eq(m["p.e"].specs[1].state, "unknown", "the unproven spec is listed before the green one")
+  eq(m["p.a"].state, "unknown", "reached only indirectly: unknown")
+  eq(m["p.a"].spec_count, 0, "a has no spec of its own")
+  eq(m["p.a"].indirect_count, 2, "b_spec and c_spec reach a")
+  eq(m["p.d"].state, "unknown", "no spec at all: unknown")
+  eq(m["p.d"].indirect_count, 0, "nothing reaches d")
+  eq(
+    table.concat({
+      res.totals.modules,
+      res.totals.with_specs,
+      res.totals.indirect_only,
+      res.totals.without_specs,
+    }, " "),
+    "6 3 1 2",
+    "coverage: modules, with specs, indirect only, without (p itself and d)"
+  )
+  eq(res.result.ts, LATER, "the date of the result")
+  eq(res.result.per_spec, true, "the document has the per-spec list")
+  eq(res.result.stale, 1, "the stale count of the run")
+  ok(
+    not require("docmap.core.json").encode(res):find("SECRET", 1, true),
+    "no text of the document is copied into the answer"
+  )
+
+  -- ------------------------------------------------- no proof, no green
+
+  local function b_state(change)
+    local r = ask(put(document(change)))
+    eq(r.available, true, "available")
+    return by_module(r)["p.b"], r
+  end
+
+  local b, r = b_state(function(d)
+    d.capabilities = { "repo" }
+  end)
+  eq(b.state, "unknown", "without the capability the list is not read")
+  eq(r.result.per_spec, false, "and the answer says so")
+  ok(r.notes[1]:find("no module can be green", 1, true), "with a note")
+
+  b = b_state(function(d)
+    d.spec_files = nil
+    d.capabilities = { "repo" }
+    d.cases = {}
+    d["local"].verdict, d["local"].stale = "green", 0
+  end)
+  eq(b.state, "unknown", "a green run with no red case is no proof for a spec file")
+
+  b = b_state(function(d)
+    d.spec_files[1].stale = true
+  end)
+  eq(b.state, "unknown", "a stale spec file is not green")
+  eq(b.specs[1].outdated, true, "it is outdated")
+
+  b = b_state(function(d)
+    d.spec_files[1].stale = nil
+  end)
+  eq(b.state, "unknown", "`stale` that is not said to be false is not green")
+
+  b = b_state(function(d)
+    d.spec_files[1].ts = EARLIER
+  end)
+  eq(b.state, "unknown", "a run older than the sources is not green")
+  eq(b.specs[1].outdated, true, "it is outdated")
+
+  b = b_state(function(d)
+    d.spec_files[1].ts = nil
+  end)
+  eq(b.state, "unknown", "a status without the time of its run is not green")
+
+  b = b_state(function(d)
+    d.spec_files[1].status = "skip"
+  end)
+  eq(b.state, "unknown", "skipped cases: not green")
+
+  b = b_state(function(d)
+    d.spec_files[1].status = "error"
+  end)
+  eq(b.state, "red", "a red status in the list is red, with or without a listed case")
+
+  b, r = b_state(function(d)
+    d.local_read = false
+  end)
+  eq(b.state, "unknown", "local_read = false: unknown")
+  eq(by_module(r)["p.c"].state, "unknown", "and no red either")
+
+  b, r = b_state(function(d)
+    d["local"] = vim.NIL
+  end)
+  eq(b.state, "unknown", "no result recorded: unknown")
+  eq(r.result.ts, nil, "and no date")
+
+  local _, cut = b_state(function(d)
+    d.cases_omitted = 7
+  end)
+  ok(cut.notes[#cut.notes]:find("7 red cases", 1, true), "a cut red list is said")
+
+  -- A source two requires away changes after the run: the proof of b_spec is gone.
+  local a_lua = root .. "/lua/p/a.lua"
+  assert((vim.uv or vim.loop).fs_utime(a_lua, os.time() + 2 * YEAR, os.time() + 2 * YEAR))
+  b = b_state()
+  eq(b.state, "unknown", "a module the spec reaches is newer than the run: not green")
+  assert((vim.uv or vim.loop).fs_utime(a_lua, os.time(), os.time()))
+  eq(b_state().state, "green", "and green again when it is not")
+
+  -- A spec root that cannot be listed: a spec there could require any module, so nothing is proven.
+  local partly = api.answer("testing/state", {
+    root = root,
+    out_dir = "docs/map",
+    spec_roots = { "no-such-folder" },
+    spec_export_file = put(document()),
+  }, nil)
+  eq(by_module(partly)["p.b"].state, "unknown", "not every spec found: no module is green")
+  eq(by_module(partly)["p.c"].state, "red", "red stays red")
+  ok(partly.notes[1]:find("no module is green", 1, true), "and the answer says so")
+
+  -- ------------------------------------------------- documents that are refused
+
+  local function refused(path, needle, what)
+    local answer = ask(path)
+    eq(answer.available, false, what .. ": not available")
+    eq(answer.nodes, nil, what .. ": no states")
+    ok(
+      answer.reason:find(needle, 1, true),
+      what .. ": says why (" .. tostring(answer.reason) .. ")"
+    )
+  end
+
+  refused(nil, "no export file named", "no flag")
+  refused(exports .. "/none.json", "does not exist", "a missing document")
+  refused(exports, "not a regular file", "a folder")
+  refused("relative/repo.json", "absolute path", "a relative path")
+  refused(
+    put(document(function(d)
+      d.schema = "testing-export/2"
+    end)),
+    "not a testing-export/1 document",
+    "another schema"
+  )
+  refused(
+    put(document(function(d)
+      d.kind = "fleet"
+    end)),
+    "kind = repo",
+    "the fleet document"
+  )
+  refused(put("{ not json"), "not a JSON document", "broken JSON")
+  refused(put('"text"'), "not a JSON document", "a JSON string")
+
+  local cap = status.MAX_EXPORT_BYTES
+  status.MAX_EXPORT_BYTES = 64
+  refused(put(document()), "larger than 64 bytes", "an oversized document")
+  status.MAX_EXPORT_BYTES = cap
+
+  -- ------------------------------------------------- the repository cannot name the file
+
+  local good = put(document())
+  write(
+    root .. "/.docmap.json",
+    vim.json.encode({ spec_export_file = good, spec_state_file = good })
+  )
+  local opts = require("docmap.config").build(root, {})
+  eq(opts.spec_export_file, nil, ".docmap.json cannot set the export file")
+  local from_config = api.answer("testing/state", opts, good)
+  eq(from_config.available, false, "neither a key of the repository nor the route's parameter")
+  ok(from_config.reason:find("no export file named", 1, true), "the flag is the only way in")
+  vim.fn.delete(root .. "/.docmap.json")
+
+  -- ------------------------------------------------- a project without specs
+
+  local bare = tmpdir() .. "/q"
+  write(bare .. "/lua/q/init.lua", "---@module 'q'\n--- Bare.\nreturn {}\n")
+  require("docmap").generate({ root = bare, source = "lua/q", title = "q", luals = false })
+  local none = ask(good, bare)
+  eq(none.available, false, "no spec files: not '0 percent covered'")
+  ok(none.reason:find("no spec files", 1, true), "and says so")
+
+  -- ------------------------------------------------- hosts
+
+  ok(type(api.routes["testing/state"]) == "function", "listed in routes, so in --capabilities")
+  eq(api.WRITES["testing/state"], nil, "it does not write")
+
+  for _, dir in ipairs(made) do
+    vim.fn.delete(dir, "rf")
+  end
+end

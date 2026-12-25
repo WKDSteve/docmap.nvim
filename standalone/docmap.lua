@@ -295,6 +295,7 @@ local argv = {}
 local source, repo_url, branch, out_dir, api_route, api_snapshot
 local exclude, languages, trust = {}, {}, {}
 local answer_file
+local spec_export_file
 -- the options the flags of `rules/accept` and `rules/waive` fill (`rules_api.WRITE_FLAGS`), read the same way as in
 -- `standalone/rules_api.lua`
 local write_opts = {}
@@ -327,7 +328,12 @@ for i = 2, #arg do
   -- `--answer=<file>`: the model's answer `rules/validate` checks. A file, not stdin: a host that forgets to close
   -- a pipe would leave this process waiting for ever, a missing file is an answer with a reason.
   local answer = a:match("^%-%-answer=(.+)$")
-  if trusted then
+  -- `--spec-state-file=<file>`: the `testing-export/1` repository document the route `testing/state` reads. Only the
+  -- host names it: the project that is scanned has no key for it.
+  local state_file = a:match("^%-%-spec%-state%-file=(.+)$")
+  if state_file then
+    spec_export_file = state_file
+  elseif trusted then
     trust[#trust + 1] = trusted
   elseif write_flag(a) then
     local key, value = write_flag(a)
@@ -438,6 +444,7 @@ if api_route then
   end
   opts.rules_trust = trust
   opts.rules_answer_file = answer_file
+  opts.spec_export_file = spec_export_file
   for key, value in pairs(write_opts) do
     opts[key] = value
   end

@@ -183,6 +183,7 @@ for _, route in ipairs({
   "checklist",
   "checklist/items",
   "commits",
+  "testing/state",
 }) do
   probe(root, { "--api=" .. route, "--out-dir=.deps/bundle-manifest-probe" })
 end
@@ -316,6 +317,7 @@ end
 -- The routes probed here, for `manifest_rules.missing` below: each must have loaded its module.
 local probed_routes = {}
 probed_routes[#probed_routes + 1] = "--fleet"
+probed_routes[#probed_routes + 1] = "testing/state"
 if head_sha and head_sha:match("^%x%x%x%x%x%x%x+$") then
   probe(root, { "--api=commit/" .. head_sha, "--out-dir=.deps/bundle-manifest-probe" })
   probed_routes[#probed_routes + 1] = "commit/" .. head_sha

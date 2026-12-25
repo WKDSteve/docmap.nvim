@@ -74,6 +74,8 @@ return function(H)
   local used_vim, used_method = {}, {}
   local files = lua_files(root .. "/lua/docmap/core")
   ok(#files > 50, "shim contract: found the core tree to read (" .. #files .. " files)")
+  -- `docmap.testing` is in the standalone build as well (the route `testing/state`).
+  vim.list_extend(files, lua_files(root .. "/lua/docmap/testing"))
 
   for _, path in ipairs(files) do
     local fd = assert(io.open(path, "rb"))

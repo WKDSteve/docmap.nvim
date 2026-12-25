@@ -16,6 +16,7 @@ M.COMPANIONS = {
 M.ROUTE_MODULES = {
   { route = "commit/", needs = "docmap.core.history" },
   { route = "shape/", needs = "docmap.core.diff" },
+  { route = "testing/state", needs = "docmap.testing" },
   -- not a route but a mode of the entry point (`docmap --fleet <root>...`), probed the same way
   { route = "--fleet", needs = "docmap.core.fleet", probe = "--fleet" },
 }
@@ -49,6 +50,10 @@ M.ALSO = {
   { module = "docmap.core.render.badge", why = "badge = true in .docmap.json" },
   { module = "docmap.core.consumers", why = "consumers = <folder> in .docmap.json" },
   { module = "docmap.core.lang.line_header", why = "a C or Rust file that opens with a // block" },
+  {
+    module = "docmap.testing.freshness",
+    why = "named by docmap.testing, outside the route testing/state",
+  },
 }
 
 -- Modules a packed module names that are left out of the engine on purpose, each with the reason.
@@ -62,7 +67,6 @@ M.LEFT_OUT = {
   ["docmap.core.render.mdview"] = "only the Markdown view of the editor renders it",
   ["docmap.editor.registry"] = "the live map of the editor",
   ["docmap.hover"] = "the window of the editor",
-  ["docmap.testing"] = "the state of the specs, asked for under pcall",
 }
 
 ---The modules a Lua source requires by a fixed name: `require("m")`, `require "m"`, `pcall(require, "m")`. Comments

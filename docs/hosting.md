@@ -118,6 +118,7 @@ instead of generating anything. Today's routes:
 | `commit/<sha>` | One commit's diff. Not in `routes` because its name carries the sha. |
 | `shape/<sha>`, `shape/<older>/<newer>` | The shape change between the map committed at a revision and the one on disk, or between two committed maps: nodes added and removed, requires gained and lost, and the same change as text. For the Hierarchy tab's comparison. Not in `routes`, for the same reason. |
 | `blame/<line>` | With `?select=<path>`: the commit that last touched that line of a source file the map lists (sha, author, day, subject), from `git blame` of the work tree; `available: false` with a reason for a line not committed yet or a file not in the map. Behind a click on a line of a snippet. |
+| `testing/state` | With `--spec-state-file=<file>`: which specs require each Lua module and their last state, from a `testing-export/1` repository document. Reads only, runs nothing. See below. |
 | `rules/catalog` | Every rule of the project's rulesets (`.rules.json`, else the vault): id, severity, family, title, section, text, source file and line, the check type if any, the agent hint. See below. |
 | `rules/run` | The mechanical run of a selection: one result per rule, `pass`, `fail`, `error`, `manual` or `waived`, with findings. See below. |
 | `rules/judged` | What a person decided: the verdicts of `.rules-verdicts.json` and the waivers of `.rules-waivers.json`, read by `rules.nvim`'s own readers, with expired waivers and stale verdicts marked. Reads only. See below. |
@@ -136,6 +137,54 @@ where it starts.
 chosen route makes of it — a snapshot name for `telemetry`/`loaded`, a commit
 count for `commits`, unused otherwise. One flag rather than one per route,
 because exactly one route reads it at a time.
+
+### `testing/state`
+
+```bash
+docmap /path/to/project --api=testing/state --spec-state-file=/path/to/export/repos/<key>.json
+```
+
+The test state per module, for marks on modules and for coverage. A host finds it in `routes` of `--capabilities`.
+
+- `--spec-state-file=` names the repository document (`kind = repo`) of a `testing export` folder, as an absolute
+  path. **Only the host names it**: no key of `.docmap.json` and no request parameter can. It is a regular file of at
+  most 8 MiB with `schema = "testing-export/1"`; anything else is refused with a reason. Whether it is the document of
+  *this* project is the host's decision.
+- The route reads the committed map, the spec files and that document. It starts no test, no git and no other
+  program, and writes nothing. No text of the document (messages, names) is copied into the answer.
+- The answer:
+
+```json
+{
+  "version": 1,
+  "available": true,
+  "result": { "ts": "2026-12-25T12:00:00Z", "verdict": "red", "partial": false, "stale": 1,
+              "commit": "0123abc", "local_read": true, "per_spec": true },
+  "totals": { "modules": 6, "with_specs": 3, "indirect_only": 1, "without_specs": 2 },
+  "nodes": {
+    "lua/p/b.lua": { "state": "green", "spec_count": 1, "indirect_count": 0,
+                     "specs": [ { "file": "TESTS/b_spec.lua", "state": "green" } ] }
+  },
+  "notes": []
+}
+```
+
+- `nodes` holds the Lua modules of the map, keyed by node id; `totals` is the coverage (`with_specs` +
+  `indirect_only` of `modules` are reached by a spec at all). `result.ts`, `verdict`, `partial`, `stale` and `commit`
+  are absent when the document does not give them.
+- A node's `state` follows the specs that require it **directly**: `red` when one is red, `green` when it has such
+  specs and all are green, else `unknown` (also with no spec: read `spec_count` and `indirect_count`). `specs` lists
+  at most 50, red first, then unknown; `outdated: true` marks a result older than what it ran against.
+- A spec is `red` when the document lists a red case of its file. It is `green` **only on proof**: the document has
+  the capability `spec_files`, its entry for the file says `status` `pass` or `xfail`, `stale: false` and a `ts`, and
+  neither the spec file nor a module it reaches in the map is newer than that `ts`. Without that list (testing.nvim
+  does not write it yet) no spec is ever green: a file that is not among the red ones may never have run. With
+  `local_read: false` everything is `unknown`. When a spec file or a `spec_roots` entry cannot be listed or read,
+  no module is `green` (a note says so).
+- `available: false` with a `reason`: no `--spec-state-file`, a refused document, no map, no spec file at all (that
+  is "not measured", not "0 percent covered"), or a map without a Lua module.
+- The file times are those of the work tree, so after a fresh checkout a green result reads as outdated until the
+  specs run again. Changes to spec helpers outside the map are not seen.
 
 ### `rules/catalog` and `rules/run`
 
