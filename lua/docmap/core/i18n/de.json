@@ -558,7 +558,7 @@
     "health.headless.ok": "Headless-Läufe finden lib.nvim über {source}",
     "health.hover.missing": "hover.nvim nicht installiert",
     "health.hover.missing.advice": "Ohne es gibt es keine Hover-Vorschau eines Modulnamens; alles andere läuft.\nhttps://github.com/WKDSteve/hover.nvim",
-    "health.hover.ok": "hover.nvim — ein Modulname unter dem Cursor hat eine Vorschau",
+    "health.hover.ok": "hover.nvim — ein Modulname unter dem Cursor hat eine Vorschau (außer mit hover = false)",
     "health.keymaps.none-global": "Keymaps: keine global — jede Bindung ist buffer-lokal zu einem Scratch-Buffer von :DocBrowse",
     "health.language.disabled": "{language} — Dateien vorhanden, aber dieses Backend ist nicht aktiviert",
     "health.language.grammar-loaded": "{language} — Grammatik {grammar} geladen",

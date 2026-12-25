@@ -331,14 +331,14 @@ function M.check()
   end
 
   -- `docmap.hover` registers nothing without hover.nvim, and says nothing about it.
-  if soft_require.probe("hover.registry") then
+  if soft_require.installed("hover.registry", "hover.nvim") then
     h_ok(i18n.t("health.hover.ok"))
   else
     h_info(i18n.t("health.hover.missing"), advice("health.hover.missing.advice"))
   end
 
   -- `opts.mdview` without the plugin is a silent no-op (`editor.registry.ensure_mdview`).
-  if soft_require.probe("mdview.core.state") then
+  if soft_require.installed("mdview.core.state", "mdview.nvim") then
     h_ok(i18n.t("health.mdview.ok"))
   else
     h_info(i18n.t("health.mdview.missing"), advice("health.mdview.missing.advice"))

@@ -6,8 +6,17 @@ return function(H)
   local MODULES = { "hover.registry", "mdview.core.state" }
 
   ---@param present boolean
+  ---@param unloaded? boolean lazy.nvim lists both plugins and has loaded neither
   ---@return table<string, string> kinds message -> report kind
-  local function reported(present)
+  ---@return integer asked how often one of the modules was loaded
+  local function reported(present, unloaded)
+    local asked = 0
+    local saved_lazy = package.loaded["lazy.core.config"]
+    if unloaded then
+      local dir = vim.uv.cwd()
+      package.loaded["lazy.core.config"] =
+        { plugins = { ["hover.nvim"] = { dir = dir }, ["mdview.nvim"] = { dir = dir } } }
+    end
     local kinds = {}
     local function sink(kind)
       return function(message)
@@ -21,6 +30,7 @@ return function(H)
       saved[mod] = { package.loaded[mod], package.preload[mod] }
       package.loaded[mod] = nil
       package.preload[mod] = function()
+        asked = asked + 1
         assert(present, mod .. " is not installed in this spec")
         return {}
       end
@@ -38,6 +48,7 @@ return function(H)
       require("docmap.editor.health").check()
     end)
     vim.health = saved_health
+    package.loaded["lazy.core.config"] = saved_lazy
     package.loaded["docmap.editor.health"] = saved_module
     package.loaded["lib.nvim.deps.health"] = saved_deps
     for mod, s in pairs(saved) do
@@ -46,7 +57,7 @@ return function(H)
     if not ran then
       error(failure, 0)
     end
-    return kinds
+    return kinds, asked
   end
 
   ---The kind of the line that starts with `text` (an info line carries its advice below the message).
@@ -72,6 +83,16 @@ return function(H)
       kind_of(present, i18n.t("health." .. name .. ".ok")),
       "ok",
       "health_optional: with " .. name
+    )
+  end
+
+  local lazy, asked = reported(true, true)
+  H.eq(asked, 0, "health_optional: an unloaded plugin stays unloaded")
+  for _, name in ipairs({ "hover", "mdview" }) do
+    H.eq(
+      kind_of(lazy, i18n.t("health." .. name .. ".ok")),
+      "ok",
+      "health_optional: and is not reported missing: " .. name
     )
   end
 end
