@@ -11,7 +11,7 @@ actually drive the plugin — do not edit by hand. Regenerate with
 | Command | Arguments | What it is |
 |---|---|---|
 | `:DocMap` | `[all\|annotate\|at\|bindings\|check\|checklist\|churn\|consumers\|diff\|dot\|endpoints\|full\|graph\|helptags\|here\|impact\|mermaid\|open\|pick\|plugins\|serve\|tools\|untested\|why]` | Generate or verify the module map. The bare form writes artifacts. |
-| `:DocBrowse` | `[live] [history\|trail\|endpoints\|module]` | Navigate the same map inside the editor. Only ever reads. |
+| `:DocBrowse` | `[live] [history\|trail\|endpoints\|telemetry\|loaded\|rules\|traffic\|module]` | Navigate the same map inside the editor. Only ever reads. |
 | `:DocMapAll` | `` | Standalone alias for `:DocMap all` — fast-scan generate every opts.generate_all.projects entry. Registered only when that option is configured. |
 | `:DocMapAllFull` | `` | Standalone alias for `:DocMap all full` — same as `:DocMapAll`, with LuaLS enrichment for every project. Registered only when that option is configured. |
 
@@ -24,8 +24,8 @@ generating its own map) does not overwrite this one.
 | Position | Completes to |
 | --- | --- |
 | `:DocMap <action>` | every action name |
-| `:DocMap graph <module>`, `:DocMap why <module>`, `:DocMap dot <module>` | module paths, live from the scanned map |
-| after a module in `graph`/`dot` | `deps`, `calls` |
+| `:DocMap graph <kind> <module>`, `:DocMap why <module>`, `:DocMap dot <kind> <module>` | module paths, live from the scanned map |
+| `:DocMap graph <kind>`, `:DocMap dot <kind>` | `deps`, `calls` |
 | `:DocMap diff <ref>` | the repo's own named revisions: local branches, remote branches (prefixed, e.g. `origin/main`), tags — newest commit first |
 | `:DocMap churn <range>` | the same refs; after `A..` or `A...`, the right-hand side completes and the whole `A..B` token comes back |
 

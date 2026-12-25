@@ -294,7 +294,7 @@ like every other host.
 that file is data. A repository that wants its own checks has outgrown three
 lines of YAML and should copy `scripts/gen_map.lua` as described above.
 
-Pin `@v1` rather than `@main` once you care about reproducibility. The action
+Pin a commit SHA or a tag (`@v0.1.0`) rather than `@main` once you care about reproducibility. The action
 runs whichever engine ref it was resolved from, deliberately: **a generated
 map is a snapshot of the engine that wrote it**, so the engine that checks it
 has to be the engine that would write it.

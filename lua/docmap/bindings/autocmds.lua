@@ -115,7 +115,7 @@ M.usrcmds = {
   },
   {
     name = "DocBrowse",
-    args = "[live] [history|trail|endpoints|module]",
+    args = "[live] [history|trail|endpoints|telemetry|loaded|rules|traffic|module]",
     why = "Navigate the same map inside the editor. Only ever reads.",
   },
   {

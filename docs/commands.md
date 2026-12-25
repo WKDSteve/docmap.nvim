@@ -663,6 +663,10 @@ do at all: jump to the source at the line (`gd`), fill the quickfix list
 | `:DocBrowse history` | Open on the commit list. |
 | `:DocBrowse trail` | Open on the pinned positions. |
 | `:DocBrowse endpoints` | Open on the recognized routes. |
+| `:DocBrowse telemetry` | Open on the static × runtime join. |
+| `:DocBrowse loaded` | Open on the loaded list (runtime-analysis.nvim). |
+| `:DocBrowse rules` | Open on the rules.nvim gate list. |
+| `:DocBrowse traffic` | Open on the github_stats.nvim traffic digest. |
 
 ### Keys
 
@@ -677,6 +681,9 @@ do at all: jump to the source at the line (`gd`), fill the quickfix list
 | `+` / `_` | Depth |
 | `gd` | Jump to the source |
 | `gq` | Fill the quickfix list |
+| `gs` | Send a request to the route (endpoints; needs runtime-analysis.nvim) |
+| `w` | Into the detail pane |
+| `K` | Detail pane: explain the code word under the cursor |
 | `gI` | Impact — the transitive `required_by` closure |
 | `gO` | Open the HTML page at the module under the cursor (through the server while `:DocMap serve` runs) |
 | `gD` | The opened commit's diff |
@@ -688,7 +695,7 @@ do at all: jump to the source at the line (`gd`), fill the quickfix list
 | `f` | Filter this list in place (`-negate`, `"phrase"`; empty clears) |
 | `/` | Search |
 | `?` | This table, in a float, for the current mode |
-| `q` | Close |
+| `q` / `<Esc>` | Close (in the detail pane: back to the list) |
 
 **Trail** (`6`) is deliberately not the same thing as `<C-o>`/`<C-i>`. The
 history stack answers "where was I a moment ago" — automatic, ordered by time,

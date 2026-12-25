@@ -1,6 +1,6 @@
 # Configuration
 
-Every option `setup()` takes, the `.docmap.json` a repository states about
+The options most people set, the `.docmap.json` a repository states about
 itself, and the two tables people most often reach for -- `checks` and `keys`.
 
 Every option is a plain field on `Docmap.Opts`; the full list with
@@ -203,9 +203,9 @@ The action names are the `id` fields of the `KEYS` table in
 enumerated as `Docmap.Browse.KeyAction` in
 [`lua/docmap/editor/browse/@types/init.lua`](../lua/docmap/editor/browse/@types/init.lua):
 `move`, `enter`, `up`, `back`, `forward`, `dir_in`, `dir_out`, `depth_inc`,
-`depth_dec`, `goto_source`, `quickfix`, `impact`, `open_page`, `commit_diff`,
+`depth_dec`, `goto_source`, `quickfix`, `impact`, `open_page`, `send_request`, `commit_diff`,
 `pin`, `unpin`, `trail_save`, `trail_load`, `trail_delete`, `filter`, `search`,
-`help`, `close`.
+`detail`, `detail_back`, `lookup`, `help`, `close`.
 
 The mode-switch keys `1`…`11` are deliberately not rebindable: they are
 positional (`3` means "the third list") and are generated from the mode list,

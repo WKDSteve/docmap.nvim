@@ -17,7 +17,7 @@ questions of them:
 :DocMap check                    " verify without writing, findings to quickfix
 ```
 
-Twenty-one `:DocMap` actions in all, and five ways to open `:DocBrowse`:
+Twenty-four `:DocMap` actions in all, and ten ways to open `:DocBrowse`:
 [commands.md](commands.md). Inside the browser, `?` shows the keys for the
 current mode, rendered from the same table the keys are installed from, so it
 cannot drift from them.

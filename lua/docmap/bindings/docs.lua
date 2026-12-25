@@ -94,9 +94,9 @@ function M.render()
   put("| --- | --- |")
   put("| `:DocMap <action>` | every action name |")
   put(
-    "| `:DocMap graph <module>`, `:DocMap why <module>`, `:DocMap dot <module>` | module paths, live from the scanned map |"
+    "| `:DocMap graph <kind> <module>`, `:DocMap why <module>`, `:DocMap dot <kind> <module>` | module paths, live from the scanned map |"
   )
-  put("| after a module in `graph`/`dot` | `deps`, `calls` |")
+  put("| `:DocMap graph <kind>`, `:DocMap dot <kind>` | `deps`, `calls` |")
   put(
     "| `:DocMap diff <ref>` | the repo's own named revisions: local branches, remote branches (prefixed, e.g. `origin/main`), tags — newest commit first |"
   )
