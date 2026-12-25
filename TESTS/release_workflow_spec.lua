@@ -63,6 +63,14 @@ return function(H)
     "the sums never come from the existing release"
   )
 
-  local group = text:match("\nconcurrency:\n%s+group: ([^\n]+)\n%s+cancel%-in%-progress: true")
-  ok(group ~= nil, "the workflow has a concurrency group that cancels an older run")
+  -- main publishes: a newer push must not stop a run that waits for its last system; a check branch may
+  local group = text:match("[\r\n]concurrency:%s+group: ([^\r\n]+)%s+cancel%-in%-progress: ")
+  ok(
+    group ~= nil and group:find("github.ref", 1, true) ~= nil,
+    "the workflow has a concurrency group for each ref"
+  )
+  ok(
+    text:find("cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}", 1, true) ~= nil,
+    "a run on main is left to finish, an older one on another branch is cancelled"
+  )
 end
