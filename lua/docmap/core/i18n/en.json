@@ -412,6 +412,7 @@
     "editor.pick.no-file-unknown": "that has no file to open",
     "editor.pick.nothing-scanned": "nothing scanned here yet — run :{command} first",
     "editor.pick.title": "{title} › module or function",
+    "editor.pick.window-gone": "{entry} is not opened: the window it was asked in is closed or shows something else",
     "editor.plugins.none": "No lazy.nvim-shaped plugin specs found — see :help docmap-plugins for what is recognized.",
     "editor.plugins.summary.duplicates": {"one": "{count} repo declared more than once", "other": "{count} repos declared more than once"},
     "editor.plugins.summary.files": {"one": "in {count} file", "other": "in {count} files"},
