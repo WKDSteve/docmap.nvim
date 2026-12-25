@@ -3945,3 +3945,12 @@ extended then, with a case in `markup_corpus.js`.
   their specs print `n/a` there. The assembly spec needs none.
 - Calls on values and functions passed as values are dropped. Limits per language: [`languages.md`](languages.md).
 
+## Places of telemetry keys (`telemetry/keys`)
+
+- **One join, two answers** — `telemetry_join.resolve` shares its matching with `rows`, which every existing reader
+  keeps. It gives each stored key a file, a line and a name, or says why it cannot.
+- **Nothing is dropped unsaid** — keys without a module, without a node or without a function are listed with a reason,
+  and a key with several possible functions is listed with all of them. `rows` leaves the first group out and takes the
+  first of two equal names; for a place that would be a guess.
+- **Lines are the map's** — no source file is opened, so a line can be older than the file. The answer names the map it
+  read. See [`hosting.md`](hosting.md#telemetrykeys).

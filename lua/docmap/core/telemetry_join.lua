@@ -22,8 +22,10 @@
 --- `runtime-analysis.telemetry` itself already resolved to a real module path
 --- (`Data.modules`, populated by `wrap_loaded()` automatically or a plain
 --- `wrap()`'s explicit `opts.module_id`) are ever joined; every other key is
---- dropped here, not guessed at, and never surfaces as "zero calls" for a
---- function it does not actually describe.
+--- left out of `M.rows`, not guessed at, and never surfaces as "zero calls" for
+--- a function it does not actually describe. `M.resolve` names those keys and
+--- says why each has no place; `core/api.lua`'s `telemetry_keys` is the public
+--- way to ask.
 
 local i18n = require("docmap.core.i18n")
 
@@ -249,21 +251,29 @@ end
 ---attributing them to nothing.
 ---@param node Docmap.Node
 ---@param field string The telemetry key's last segment — the table field name.
----@return string? name The IR's own `fn.name`, or `nil` when nothing matches or several do.
-local function resolve_fn_name(node, field)
-  local bare_match, bare_count = nil, 0
+---@return Docmap.FunctionInfo[] exact Functions named exactly `field`
+---@return Docmap.FunctionInfo[] bare Functions whose last name segment is `field`
+local function matching_functions(node, field)
+  local exact, bare = {}, {}
   for _, fn in ipairs(node.functions or {}) do
     if fn.name == field then
-      return fn.name
-    end
-    if (fn.name:match("([%w_]+)$") or fn.name) == field then
-      bare_match, bare_count = fn.name, bare_count + 1
+      exact[#exact + 1] = fn
+    elseif (fn.name:match("([%w_]+)$") or fn.name) == field then
+      bare[#bare + 1] = fn
     end
   end
-  if bare_count == 1 then
-    return bare_match
+  return exact, bare
+end
+
+---@param node Docmap.Node
+---@param field string
+---@return string? name The IR's own `fn.name`, or `nil` when nothing matches or several do.
+local function resolve_fn_name(node, field)
+  local exact, bare = matching_functions(node, field)
+  if exact[1] then
+    return exact[1].name
   end
-  return nil
+  return #bare == 1 and bare[1].name or nil
 end
 
 ---Every function `data.modules` can resolve to a real node still present in
@@ -279,9 +289,9 @@ end
 ---story of why that needs a second index rather than a second key on the
 ---same table) — checked second. A telemetry key that matches neither (the
 ---module was renamed or removed since telemetry last ran, or a `wrap()`
----call with no `module_id` at all) is silently dropped, the same
+---call with no `module_id` at all) has no row, the same
 ---"declared but no longer real" case `history` mode already treats as "no
----longer in the map" rather than an error.
+---longer in the map" rather than an error. `M.resolve` lists those keys.
 ---@param ir Docmap.IR
 ---@param data RA.Telemetry.Data
 ---@return Docmap.TelemetryJoin.Row[]
@@ -322,6 +332,117 @@ function M.rows(ir, data)
     end
   end
   return rows
+end
+
+---@class Docmap.TelemetryJoin.Place
+---@field id string IR node id
+---@field file string? Repo-relative source file of the node
+---@field fn string Function name as the source writes it (`M.scan_full`)
+---@field line integer? First line of the definition, as the map recorded it
+---@field line_end integer? Last line of the definition, from the same map
+
+---@class Docmap.TelemetryJoin.Resolved: Docmap.TelemetryJoin.Place
+---@field key string The telemetry key
+---@field module string What telemetry recorded as the key's module
+---@field calls integer Every call ever recorded for the key
+
+---@class Docmap.TelemetryJoin.Unresolved
+---@field key string
+---@field module string? Absent with `no-module`
+---@field calls integer
+---@field reason "no-module"|"module-not-in-map"|"function-not-in-map" `no-module`: telemetry recorded no module for the key (a `wrap()` without `module_id`)
+
+---@class Docmap.TelemetryJoin.Ambiguous
+---@field key string
+---@field module string
+---@field calls integer
+---@field candidates Docmap.TelemetryJoin.Place[] Every function the key could mean, in map order
+
+---@class Docmap.TelemetryJoin.Resolution
+---@field resolved Docmap.TelemetryJoin.Resolved[]
+---@field unresolved Docmap.TelemetryJoin.Unresolved[]
+---@field ambiguous Docmap.TelemetryJoin.Ambiguous[]
+
+---Where each telemetry key's function is defined: file, line and name.
+---
+---Every key of `data` ends up in exactly one of the three lists, each sorted by
+---key, so the lengths add up to the number of keys and nothing is dropped
+---unsaid. The matching is that of `M.rows` with one difference: where `M.rows`
+---takes the first of several equal answers (two definitions of one name in a
+---file, two files that claim one module name), a *place* would be a guess, so
+---the key is `ambiguous` here.
+---
+---**A line is the map's, not the file's.** It is what the scan that made `ir`
+---saw. With a map read from disk it is as old as that map: an edit above the
+---function since then moves the function and not this number.
+---@param ir Docmap.IR
+---@param data RA.Telemetry.Data
+---@return Docmap.TelemetryJoin.Resolution
+function M.resolve(ir, data)
+  local modules, functions = data.modules or {}, data.functions or {}
+
+  local nodes_of = {}
+  for _, id in ipairs(ir.order) do
+    local node = ir.nodes[id]
+    if node.module then
+      nodes_of[node.module] = nodes_of[node.module] or {}
+      table.insert(nodes_of[node.module], node)
+    end
+  end
+
+  local keys = {}
+  for key in pairs(modules) do
+    keys[#keys + 1] = key
+  end
+  for key in pairs(functions) do
+    if modules[key] == nil then
+      keys[#keys + 1] = key
+    end
+  end
+  table.sort(keys)
+
+  ---@type Docmap.TelemetryJoin.Resolution
+  local out = { resolved = {}, unresolved = {}, ambiguous = {} }
+  for _, key in ipairs(keys) do
+    local module_id, stats = modules[key], functions[key]
+    local calls = stats and stats.calls or 0
+    local nodes = module_id
+      and (ir.nodes[module_id] and { ir.nodes[module_id] } or nodes_of[module_id])
+
+    ---@type Docmap.TelemetryJoin.Place[]
+    local places = {}
+    for _, node in ipairs(nodes or {}) do
+      local exact, bare = matching_functions(node, key:match("([^.]+)$") or key)
+      for _, fn in ipairs(exact[1] and exact or bare) do
+        places[#places + 1] = {
+          id = node.id,
+          file = node.source,
+          fn = fn.name,
+          line = fn.line,
+          line_end = fn.line_end,
+        }
+      end
+    end
+
+    if #places == 1 then
+      local place = places[1] --[[@as Docmap.TelemetryJoin.Resolved]]
+      place.key, place.module, place.calls = key, module_id, calls
+      out.resolved[#out.resolved + 1] = place
+    elseif #places > 1 then
+      out.ambiguous[#out.ambiguous + 1] =
+        { key = key, module = module_id, calls = calls, candidates = places }
+    else
+      out.unresolved[#out.unresolved + 1] = {
+        key = key,
+        module = module_id,
+        calls = calls,
+        reason = not module_id and "no-module"
+          or not nodes and "module-not-in-map"
+          or "function-not-in-map",
+      }
+    end
+  end
+  return out
 end
 
 ---`M.rows`, indexed by `ir_key` for O(1) lookup — what both the `telemetry`

@@ -177,6 +177,7 @@ probe("--fleet", { langs_root, "--json" })
 -- would leave the other's half out with nothing to say so.
 for _, route in ipairs({
   "telemetry",
+  "telemetry/keys",
   "telemetry/snapshots",
   "loaded",
   "loaded/snapshots",

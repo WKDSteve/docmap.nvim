@@ -108,6 +108,7 @@ instead of generating anything. Today's routes:
 | Route | Answers |
 |---|---|
 | `telemetry` | The telemetry join for this repository. When it cannot answer, `available` is `false` and `reason` says why: `no data` (nothing stored, or the namespace is unknown to the store), `runtime-analysis.nvim was not found`, or `runtime-analysis.nvim is installed but does not load: <one line>` (no paths). The last two also carry `reason_code` (`runtime-analysis-not-found`, `runtime-analysis-load-failed`) for a host that must not parse text; the text follows `--locale`. |
+| `telemetry/keys` | Which function each telemetry key means: file, line and name, plus the keys that have no place or more than one. See below. |
 | `telemetry/snapshots` | Which named telemetry snapshots exist. |
 | `loaded` | The loaded-versus-declared comparison. |
 | `loaded/snapshots` | Which named loaded snapshots exist. |
@@ -134,9 +135,46 @@ which. `stdout` carries exactly the JSON, so a caller does not have to find
 where it starts.
 
 `--snapshot=<value>` carries the single optional parameter, whatever the
-chosen route makes of it — a snapshot name for `telemetry`/`loaded`, a commit
+chosen route makes of it — a snapshot name for `telemetry`/`telemetry/keys`/`loaded`, a commit
 count for `commits`, unused otherwise. One flag rather than one per route,
 because exactly one route reads it at a time.
+
+### `telemetry/keys`
+
+```bash
+docmap /path/to/project --api=telemetry/keys
+```
+
+The place in the source behind each key `runtime-analysis.telemetry` stored for this project. From Lua, inside Neovim,
+the same answer is `require("docmap.core.api").telemetry_keys(opts, snapshot)`; `opts` needs `root` and the namespace
+(`telemetry_namespace`, else `title`).
+
+```json
+{
+  "available": true,
+  "namespace": "app.nvim",
+  "map": "docs/map/module_map.json",
+  "counts": { "resolved": 1, "unresolved": 1, "ambiguous": 1 },
+  "resolved": [ { "key": "app.core.read", "module": "app.core", "calls": 12, "id": "lua/app/core.lua",
+                  "file": "lua/app/core.lua", "fn": "M.read", "line": 41, "line_end": 58 } ],
+  "unresolved": [ { "key": "servers.attach", "calls": 3, "reason": "no-module" } ],
+  "ambiguous": [ { "key": "app.io.open", "module": "app.io", "calls": 2, "candidates": [
+                   { "id": "lua/app/io.lua", "file": "lua/app/io.lua", "fn": "M.open", "line": 10, "line_end": 12 },
+                   { "id": "lua/app/io.lua", "file": "lua/app/io.lua", "fn": "Stream.open", "line": 30, "line_end": 44 } ] } ]
+}
+```
+
+- **Every stored key is in exactly one list**, sorted by key. `counts` belongs beside any list made from `resolved`:
+  the other keys were called as well.
+- `reason` of an unresolved key: `no-module` (telemetry recorded no module, a `wrap()` without `module_id`),
+  `module-not-in-map` (renamed, removed, or outside `source`), `function-not-in-map` (the module is there, no function
+  of that name is: removed, or built at run time).
+- An ambiguous key names every function it could mean. None is preferred.
+- **`line` and `line_end` come from the committed map named by `map`, not from the source file.** They are as old as
+  the last `:DocMap` run, and nothing checks them against the file. Where the exact line matters, regenerate the map or
+  search the file for `fn`.
+- Without a map, a namespace, stored counts or `runtime-analysis.nvim` the answer is that of `telemetry`:
+  `available: false` with the same reasons.
 
 ### `testing/state`
 
