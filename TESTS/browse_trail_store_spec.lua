@@ -133,6 +133,23 @@ return function(H)
     eq(bytes_of(file .. ".corrupt.4"), "{third", "kept once the copy can be made")
     ok(ids(read().current):find("waiting", 1, true), "and the pin is written")
 
+    -- the copy itself fails (a full disk): the same, with the reason of the copy
+    put(file, "{fourth")
+    local real_quarantine = package.loaded[name]
+    package.loaded[name] = function(path)
+      return path .. ".corrupt.5", false, "write failed: ENOSPC"
+    end
+    local ran_full, flushed_full, why_full = pcall(change, "disk-full")
+    package.loaded[name] = real_quarantine
+    ok(ran_full, tostring(flushed_full))
+    eq(flushed_full, false, "nothing is written over a broken file whose copy failed")
+    ok(tostring(why_full):find("ENOSPC", 1, true), "the reason of the copy is given")
+    eq(bytes_of(file), "{fourth", "the broken file is untouched")
+    eq(bytes_of(file .. ".corrupt.5"), nil, "and there is no copy yet")
+    ok(store.flush())
+    eq(bytes_of(file .. ".corrupt.5"), "{fourth", "kept once there is room")
+    ok(ids(read().current):find("disk-full", 1, true), "and the pin is written")
+
     -- a file that is there but cannot be read is not replaced either
     local before_locked = bytes_of(file)
     local real_read = package.loaded["lib.nvim.fs.read"]
