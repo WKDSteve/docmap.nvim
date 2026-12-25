@@ -45,23 +45,36 @@ return function(H)
       return opener(nil)
     end
 
-    local root_a = project("a")
-    local leak = H.link(outside .. "/index.html", root_a .. "/docs/map/index.html", false)
-    ok(leak, "the leaking page link can be made")
-    eq(open_with(root_a), false, "open: a page that is a link out of the project is not opened")
-    eq(#opened, 0, "open: ...nothing was handed to the browser")
+    -- A file link needs the symlink privilege on Windows; the directory links below (junctions) do not.
+    H.write(outside .. "/probe.txt", { "x" })
+    local file_links = H.link(outside .. "/probe.txt", base .. "/probe_link", false)
     ok(
-      warned[1] and warned[1]:find("No map generated", 1, true) ~= nil,
-      "open: ...it counts as missing"
+      file_links or vim.fn.has("win32") == 1,
+      "a file link could not be made on a platform that should allow it"
     )
+    if not file_links then
+      print("n/a  open and autoload with file links: this account may not make symlinks")
+    end
 
-    local root_b = project("b")
-    H.write(root_b .. "/real_index.html", { "<html>INSIDE</html>" })
-    local inside =
-      H.link(H.canonical(root_b) .. "/real_index.html", root_b .. "/docs/map/index.html", false)
-    ok(inside, "the inside page link can be made")
-    eq(open_with(root_b), true, "open: a page that is a link inside the project is opened")
-    eq(#opened, 1, "open: ...once")
+    if file_links then
+      local root_a = project("a")
+      local leak = H.link(outside .. "/index.html", root_a .. "/docs/map/index.html", false)
+      ok(leak, "the leaking page link can be made")
+      eq(open_with(root_a), false, "open: a page that is a link out of the project is not opened")
+      eq(#opened, 0, "open: ...nothing was handed to the browser")
+      ok(
+        warned[1] and warned[1]:find("No map generated", 1, true) ~= nil,
+        "open: ...it counts as missing"
+      )
+
+      local root_b = project("b")
+      H.write(root_b .. "/real_index.html", { "<html>INSIDE</html>" })
+      local inside =
+        H.link(H.canonical(root_b) .. "/real_index.html", root_b .. "/docs/map/index.html", false)
+      ok(inside, "the inside page link can be made")
+      eq(open_with(root_b), true, "open: a page that is a link inside the project is opened")
+      eq(#opened, 1, "open: ...once")
+    end
 
     local root_c = project("c")
     H.write(root_c .. "/docs/map/index.html", { "<html>PLAIN</html>" })
@@ -69,32 +82,34 @@ return function(H)
     package.loaded["lib.nvim.cross.open_default"] = real_open
 
     -- ── generate_all autoload ────────────────────────────────────────────
-    local docmap = require("docmap")
-    local real_run = docmap.generate_all.run
-    local missing_seen
-    docmap.generate_all.run = function(missing)
-      missing_seen = missing
+    if file_links then
+      local docmap = require("docmap")
+      local real_run = docmap.generate_all.run
+      local missing_seen
+      docmap.generate_all.run = function(missing)
+        missing_seen = missing
+      end
+      local info = { info = function() end, error = function() end }
+      local ga = require("docmap.bindings.usrcmds.generate_all")
+      local leaking = project("d")
+      vim.fn.delete(leaking .. "/docs/map/module_map.json")
+      ok(
+        H.link(outside .. "/map.json", leaking .. "/docs/map/module_map.json", false),
+        "the leaking map link can be made"
+      )
+      local plain = project("e")
+      ga.autoload(
+        { projects = { { root = leaking, title = "leaking" }, { root = plain, title = "plain" } } },
+        info
+      )
+      docmap.generate_all.run = real_run
+      eq(
+        #(missing_seen or {}),
+        1,
+        "autoload: only the project whose map is a leaking link counts as missing"
+      )
+      eq(missing_seen and missing_seen[1].title, "leaking", "autoload: ...and it is that one")
     end
-    local info = { info = function() end, error = function() end }
-    local ga = require("docmap.bindings.usrcmds.generate_all")
-    local leaking = project("d")
-    vim.fn.delete(leaking .. "/docs/map/module_map.json")
-    ok(
-      H.link(outside .. "/map.json", leaking .. "/docs/map/module_map.json", false),
-      "the leaking map link can be made"
-    )
-    local plain = project("e")
-    ga.autoload(
-      { projects = { { root = leaking, title = "leaking" }, { root = plain, title = "plain" } } },
-      info
-    )
-    docmap.generate_all.run = real_run
-    eq(
-      #(missing_seen or {}),
-      1,
-      "autoload: only the project whose map is a leaking link counts as missing"
-    )
-    eq(missing_seen and missing_seen[1].title, "leaking", "autoload: ...and it is that one")
 
     -- ── health: the walkers ──────────────────────────────────────────────
     local health = require("docmap.editor.health")

@@ -227,6 +227,13 @@ return function(H)
   end
   local made_go_mod = H.link(outside .. "/payload/go.mod", leaving_root .. "/go.mod", false)
   ok(made_go_mod or is_windows, "a file link could not be made on a platform that should allow it")
+  if not made_go_mod then
+    -- Without the link `go.mod` is only a name that is not there: asking for it is no finding.
+    print("n/a  go.mod as a file link: this account may not make symlinks")
+    LINKED = vim.tbl_filter(function(name)
+      return name ~= "go.mod"
+    end, LINKED)
+  end
 
   safe_fs.forget()
   local found
@@ -331,13 +338,17 @@ return function(H)
     found = config.detect_source(nested_root)
   end)
   eq(joined(found), ".", "nested: a link below a real directory is not followed either")
+  -- the two files are links only where one can be made: else they are names that are not there
+  local nested_links = { "/src/main/java/" }
+  if made_file then
+    vim.list_extend(nested_links, { "/lib/evidence.py", "/src/pkg/__init__.py" })
+  else
+    print("n/a  file links below a real directory: this account may not make symlinks")
+  end
   for _, path in ipairs(seen) do
-    ok(
-      not path:find("/src/main/java/", 1, true)
-        and not path:find("/lib/evidence.py", 1, true)
-        and not path:find("/src/pkg/__init__.py", 1, true),
-      "nested: " .. path .. " goes through a link"
-    )
+    for _, link in ipairs(nested_links) do
+      ok(not path:find(link, 1, true), "nested: " .. path .. " goes through a link")
+    end
   end
 
   if made_file then
