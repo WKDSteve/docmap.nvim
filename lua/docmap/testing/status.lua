@@ -212,7 +212,9 @@ local function from_export(doc)
   if not out.local_read then
     return out
   end
-  local last = type(doc["local"]) == "table" and doc["local"] or nil
+  -- The last run sits under `repo` (the row of the repository); the lists of cases and spec files are top level.
+  local row = type(doc.repo) == "table" and doc.repo or nil
+  local last = row and type(row["local"]) == "table" and row["local"] or nil
   if not last then
     return out
   end

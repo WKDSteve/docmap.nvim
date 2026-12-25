@@ -81,12 +81,14 @@ return function(H)
       form = "export",
       capabilities = { "repo", "spec_files" },
       local_read = true,
-      ["local"] = {
-        ts = LATER,
-        verdict = "red",
-        partial = false,
-        stale = 1,
-        commit = vim.NIL,
+      repo = {
+        ["local"] = {
+          ts = LATER,
+          verdict = "red",
+          partial = false,
+          stale = 1,
+          commit = vim.NIL,
+        },
       },
       cases = {
         { file = "TESTS/c_spec.lua", status = "fail", message = "SECRET-MESSAGE" },
@@ -190,7 +192,7 @@ return function(H)
     d.spec_files = nil
     d.capabilities = { "repo" }
     d.cases = {}
-    d["local"].verdict, d["local"].stale = "green", 0
+    d.repo["local"].verdict, d.repo["local"].stale = "green", 0
   end)
   eq(b.state, "unknown", "a green run with no red case is no proof for a spec file")
 
@@ -233,7 +235,7 @@ return function(H)
   eq(by_module(r)["p.c"].state, "unknown", "and no red either")
 
   b, r = b_state(function(d)
-    d["local"] = vim.NIL
+    d.repo["local"] = vim.NIL
   end)
   eq(b.state, "unknown", "no result recorded: unknown")
   eq(r.result.ts, nil, "and no date")
