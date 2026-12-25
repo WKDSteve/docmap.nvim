@@ -135,6 +135,7 @@ flowchart LR
   nlua_docmap_testing_freshness_lua["docmap.testing.freshness"]
   nlua_docmap_testing_git_lua["docmap.testing.git"]
   nlua_docmap_testing_specs_lua["docmap.testing.specs"]
+  nlua_docmap_testing_status_lua["docmap.testing.status"]
   nlua_docmap_bindings_autocmds_lua --> nlua_docmap_bindings_usrcmds
   nlua_docmap_bindings_diagnostics_lua --> nlua_docmap_core_findings_lua
   nlua_docmap_bindings_docs_lua --> nlua_docmap_bindings_autocmds_lua
@@ -371,6 +372,7 @@ flowchart LR
   nlua_docmap_testing_git_lua --> nlua_docmap_core_git_read_lua
   nlua_docmap_testing_specs_lua --> nlua_docmap_core_deps_lua
   nlua_docmap_testing_specs_lua --> nlua_docmap_core_safe_fs_lua
+  nlua_docmap_testing_status_lua --> nlua_docmap_core_safe_fs_lua
 ```
 
 
