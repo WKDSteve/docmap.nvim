@@ -136,7 +136,8 @@ return [[
     { id: "event_bus", code: "E", name: "page.tint.pattern.event_bus" },
     { id: "retry_backoff", code: "B", name: "page.tint.pattern.retry_backoff" },
     { id: "state_machine", code: "S", name: "page.tint.pattern.state_machine" },
-    { id: "memoize", code: "M", name: "page.tint.pattern.memoize" }
+    { id: "memoize", code: "M", name: "page.tint.pattern.memoize" },
+    { id: "strategy", code: "T", name: "page.tint.pattern.strategy" }
   ];
   var PATTERN_LOW = 0.6;
   function patternSpec(id){

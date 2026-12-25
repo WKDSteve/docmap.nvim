@@ -41,7 +41,8 @@ return function(H)
   has(".pframe{outline:3px solid", "the frame is an outline: nothing is laid out again")
 
   -- ── The palette, as numbers ──────────────────────────────────────────────
-  local names = { "registry", "debounce", "event_bus", "retry_backoff", "state_machine", "memoize" }
+  local names =
+    { "registry", "debounce", "event_bus", "retry_backoff", "state_machine", "memoize", "strategy" }
   local function hex(h)
     h = h:gsub("^#", "")
     if #h == 3 then
@@ -181,6 +182,29 @@ return function(H)
   end
   ok(worst < math.huge, "patterns: the palette was measured")
 
+  -- ── Every name of the detector has its place in the layer ─────────────────
+  -- "strategy" is listed here too, so the check holds with a lib.nvim that does not report it yet.
+  local detected = { "strategy" }
+  local has_detect, detect = pcall(require, "lib.nvim.patterns.detect")
+  if has_detect and type(detect.patterns) == "function" then
+    for _, p in ipairs(detect.patterns()) do
+      detected[#detected + 1] = p.name
+    end
+  end
+  local catalog = require("docmap.core.i18n")
+  local en = catalog.for_page({ "page." }, { en = true })
+  local texts = vim.json.encode(en)
+  for _, n in ipairs(detected) do
+    has('{ id: "' .. n .. '", code: "', n .. " is known to the layer")
+    has("--pt-" .. n .. ":", n .. " has a colour variable")
+    has(".pf-" .. n .. "{--pf:var(--pt-" .. n .. ")}", n .. " can fill a box")
+    has(".pb-" .. n .. "{--pb:var(--pt-" .. n .. ")}", n .. " can frame a box")
+    ok(
+      texts:find('"page.tint.pattern.' .. n .. '"', 1, true) ~= nil,
+      "patterns: " .. n .. " has a translated name"
+    )
+  end
+
   -- ── The reading of a box, in node ────────────────────────────────────────
   if vim.fn.executable("node") == 0 then
     return
@@ -288,6 +312,25 @@ return function(H)
   )
   eq(got.other, "doc", "patterns: the other readings still switch")
   eq(got.mode, "patterns", "patterns: the layer is a mode of the switch")
+
+  local seventh = run(
+    '[ { id: "r", children: ["a"], patterns: [] }, { id: "a", children: [], patterns: ['
+      .. ' { pattern: "strategy", confidence: 0.85, uses_lib: false, line: 9 } ] } ]',
+    'var a = patternOf("a"), r = patternOf("r"); out.fill = a.fill.pattern; out.text = a.text; out.tip = a.tip;'
+      .. ' out.below = r.below; out.legend = patternLegend().join("|"); out.line = tintLegendText();'
+  )
+  eq(seventh.fill, "strategy", "patterns: a strategy finding fills its box")
+  eq(seventh.text, "T", "patterns: a strategy finding prints its own letter")
+  eq(seventh.below, 1, "patterns: a strategy finding counts for the folder above")
+  ok(
+    seventh.tip:find("strategy: built here, confidence 0.85, line 9", 1, true),
+    "patterns: the tooltip names a strategy finding"
+  )
+  ok(
+    seventh.legend:find('pf-strategy"></span><b class="pk">T</b>strategy', 1, true),
+    "patterns: the legend names T"
+  )
+  ok(seventh.line:find("T strategy", 1, true), "patterns: the export line names T")
 
   -- a map made without the scan: no node has the field, which is "not scanned", never "no patterns"
   local plain = run(

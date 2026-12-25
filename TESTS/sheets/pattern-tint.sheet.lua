@@ -86,8 +86,8 @@ return {
       note = "a folder counts the findings below it and has no colour of its own",
     },
     {
-      expect = "[...document.querySelectorAll('#hlegend .pk')].map(e => e.textContent).join(' ') === 'R D E B S M'",
-      note = "the legend names the six letters",
+      expect = "[...document.querySelectorAll('#hlegend .pk')].map(e => e.textContent).join(' ') === 'R D E B S M T'",
+      note = "the legend names every letter, also T for strategy (no fixture file builds one)",
     },
     { shot = "patterns-light" },
     { scheme = "dark" },

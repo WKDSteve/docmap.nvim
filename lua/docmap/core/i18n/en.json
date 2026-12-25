@@ -1437,6 +1437,7 @@
     "page.tint.pattern.registry": "registry",
     "page.tint.pattern.retry_backoff": "retry with backoff",
     "page.tint.pattern.state_machine": "state machine",
+    "page.tint.pattern.strategy": "strategy",
     "page.tint.patterns": "design patterns",
     "page.tint.share.0": "80% and more",
     "page.tint.share.1": "60–79%",
