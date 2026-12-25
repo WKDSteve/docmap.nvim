@@ -276,6 +276,131 @@ local function resolve_fn_name(node, field)
   return #bare == 1 and bare[1].name or nil
 end
 
+---@class Docmap.TelemetryJoin.Match
+---@field key string Telemetry key
+---@field id string IR node id
+---@field fn string The IR's own `fn.name`
+
+---The telemetry keys that name one function of `ir` (see `M.rows`).
+---@param ir Docmap.IR
+---@param data RA.Telemetry.Data
+---@return Docmap.TelemetryJoin.Match[]
+local function matches(ir, data)
+  local by_module = module_index(ir)
+  local out = {}
+  for key, module_id in pairs(data.modules) do
+    local field = key:match("([^.]+)$")
+    local node = field and (ir.nodes[module_id] or by_module[module_id])
+    local fn_name = node and resolve_fn_name(node, field)
+    if node and fn_name then
+      -- `node.id` (the real, file-path IR key) rather than `module_id`
+      -- verbatim: the two coincide for the direct-id convention but not for
+      -- the dotted one, and this is what `used_keys(ir)` is itself keyed by,
+      -- and what a `navigate({id=...})` call on the client side needs to
+      -- actually find the node.
+      out[#out + 1] = { key = key, id = node.id, fn = fn_name }
+    end
+  end
+  return out
+end
+
+---@param match Docmap.TelemetryJoin.Match
+---@param stats RA.Telemetry.FnStats? `nil`: wrapped and never called
+---@param recent integer
+---@param used table<string, true>
+---@return Docmap.TelemetryJoin.Row
+local function build_row(match, stats, recent, used)
+  local ir_key = match.id .. "#" .. match.fn
+  local timing = stats and stats.timing
+  local timed = type(timing) == "table" and type(timing.n) == "number" and timing.n > 0
+  return {
+    id = match.id,
+    fn = match.fn,
+    ir_key = ir_key,
+    calls = stats and stats.calls or 0,
+    calls_recent = recent,
+    has_static_caller = used[ir_key] == true,
+    errors = stats and type(stats.errors) == "number" and stats.errors or nil,
+    timed = timed and timing.n or nil,
+    mean_ms = timed and (timing.total_ms or 0) / timing.n or nil,
+    max_ms = timed and timing.max_ms or nil,
+    callers = top_of(stats and stats.callers),
+    args = top_of(stats and stats.args),
+  }
+end
+
+---One `ArgStats` for several: the counts of a value add up.
+---
+---`distinct` cannot be exact once values were evicted, because nobody knows
+---whether two tables evicted the same one. The evicted ones count as
+---different, the rule `runtime-analysis.telemetry`'s own store merges by.
+---@param list RA.Telemetry.ArgStats[]
+---@return RA.Telemetry.ArgStats? # nil when none of them measured it
+local function merge_top(list)
+  if #list == 0 then
+    return nil
+  end
+  local out = { values = {}, distinct = 0, other = 0 }
+  for _, stats in ipairs(list) do
+    local stored = 0
+    for value, n in pairs(stats.values) do
+      if type(n) == "number" then
+        stored = stored + 1
+        if not out.values[value] then
+          out.distinct = out.distinct + 1
+        end
+        out.values[value] = (out.values[value] or 0) + n
+      end
+    end
+    out.distinct = out.distinct + math.max(0, (stats.distinct or 0) - stored)
+    out.other = out.other + (stats.other or 0)
+  end
+  return out
+end
+
+---The stats of several keys that mean one function, as if one key had counted.
+---
+---Each call went through exactly one of the keys, so:
+---  * `calls`, `errors`, the number of timed calls and their total time add up.
+---    The mean follows from the last two; it is never a mean of means.
+---  * the slowest call is the largest maximum.
+---  * callers and arguments are merged from the full stored tables, before
+---    `M.TOP_N` cuts them: a value sixth in both lists can be first in the sum.
+---  * a figure no key measured stays `nil`; measured by some, it covers those.
+---@param list RA.Telemetry.FnStats[]
+---@return RA.Telemetry.FnStats?
+local function merge_stats(list)
+  if #list < 2 then
+    return list[1]
+  end
+  local out = { calls = 0 }
+  local callers, args = {}, {}
+  for _, stats in ipairs(list) do
+    out.calls = out.calls + (stats.calls or 0)
+    if type(stats.errors) == "number" then
+      out.errors = (out.errors or 0) + stats.errors
+    end
+    local timing = stats.timing
+    if type(timing) == "table" and type(timing.n) == "number" and timing.n > 0 then
+      local sum = out.timing or { n = 0, total_ms = 0 }
+      sum.n = sum.n + timing.n
+      sum.total_ms = sum.total_ms + (timing.total_ms or 0)
+      if timing.max_ms then
+        sum.max_ms = math.max(sum.max_ms or timing.max_ms, timing.max_ms)
+      end
+      out.timing = sum
+    end
+    if type(stats.callers) == "table" and type(stats.callers.values) == "table" then
+      callers[#callers + 1] = stats.callers
+    end
+    if type(stats.args) == "table" and type(stats.args.values) == "table" then
+      args[#args + 1] = stats.args
+    end
+  end
+  out.callers, out.args = merge_top(callers), merge_top(args)
+  return out
+end
+
 ---Every function `data.modules` can resolve to a real node still present in
 ---`ir`, joined against `check.used_keys(ir)` for the static half.
 ---
@@ -292,44 +417,21 @@ end
 ---call with no `module_id` at all) has no row, the same
 ---"declared but no longer real" case `history` mode already treats as "no
 ---longer in the map" rather than an error. `M.resolve` lists those keys.
+---
+---**One row per telemetry key, not per function.** Two keys can mean one
+---function (`trim` and `strings.trim` of lib.nvim), and then two rows share an
+---`ir_key`. `M.by_key` is the reading per function.
 ---@param ir Docmap.IR
 ---@param data RA.Telemetry.Data
 ---@return Docmap.TelemetryJoin.Row[]
 function M.rows(ir, data)
   local check = require("docmap.core.check")
   local used = check.used_keys(ir)
-  local by_module = module_index(ir)
 
   local rows = {}
-  for key, module_id in pairs(data.modules) do
-    local field = key:match("([^.]+)$")
-    local node = field and (ir.nodes[module_id] or by_module[module_id])
-    local fn_name = node and resolve_fn_name(node, field)
-    if node and fn_name then
-      -- `node.id` (the real, file-path IR key) rather than `module_id`
-      -- verbatim: the two coincide for the direct-id convention above but
-      -- not for the dotted one, and this is what `used_keys(ir)` is itself
-      -- keyed by, and what a `navigate({id=...})` call on the client side
-      -- needs to actually find the node.
-      local ir_key = node.id .. "#" .. fn_name
-      local stats = data.functions[key]
-      local timing = stats and stats.timing
-      local timed = type(timing) == "table" and type(timing.n) == "number" and timing.n > 0
-      rows[#rows + 1] = {
-        id = node.id,
-        fn = fn_name,
-        ir_key = ir_key,
-        calls = stats and stats.calls or 0,
-        calls_recent = recent_calls(data, key),
-        has_static_caller = used[ir_key] == true,
-        errors = stats and type(stats.errors) == "number" and stats.errors or nil,
-        timed = timed and timing.n or nil,
-        mean_ms = timed and (timing.total_ms or 0) / timing.n or nil,
-        max_ms = timed and timing.max_ms or nil,
-        callers = top_of(stats and stats.callers),
-        args = top_of(stats and stats.args),
-      }
-    end
+  for _, match in ipairs(matches(ir, data)) do
+    rows[#rows + 1] =
+      build_row(match, data.functions[match.key], recent_calls(data, match.key), used)
   end
   return rows
 end
@@ -447,16 +549,30 @@ function M.resolve(ir, data)
   return out
 end
 
----`M.rows`, indexed by `ir_key` for O(1) lookup — what both the `telemetry`
----browse mode and dead-function suppression actually want, rather than a
----linear scan of the list form per function.
+---One row per function, by `ir_key` — what both the `telemetry` browse mode
+---and dead-function suppression actually want, rather than a linear scan of
+---`M.rows` per function. Keys that mean the same function are one row here,
+---with their figures put together by `merge_stats`.
 ---@param ir Docmap.IR
 ---@param data RA.Telemetry.Data
 ---@return table<string, Docmap.TelemetryJoin.Row>
 function M.by_key(ir, data)
+  local used = require("docmap.core.check").used_keys(ir)
+  ---@type table<string, { match: Docmap.TelemetryJoin.Match, stats: RA.Telemetry.FnStats[], recent: integer }>
+  local groups = {}
+  for _, match in ipairs(matches(ir, data)) do
+    local ir_key = match.id .. "#" .. match.fn
+    local group = groups[ir_key]
+    if not group then
+      group = { match = match, stats = {}, recent = 0 }
+      groups[ir_key] = group
+    end
+    group.stats[#group.stats + 1] = data.functions[match.key]
+    group.recent = group.recent + recent_calls(data, match.key)
+  end
   local out = {}
-  for _, row in ipairs(M.rows(ir, data)) do
-    out[row.ir_key] = row
+  for ir_key, group in pairs(groups) do
+    out[ir_key] = build_row(group.match, merge_stats(group.stats), group.recent, used)
   end
   return out
 end
@@ -480,7 +596,8 @@ end
 ---@return table<string, { calls: integer, calls_recent: integer, functions: integer }> by IR node id
 function M.by_node(ir, data)
   local out = {}
-  for _, row in ipairs(M.rows(ir, data)) do
+  -- per function, not per key: `functions` would count one with two keys twice
+  for _, row in pairs(M.by_key(ir, data)) do
     local acc = out[row.id]
     if not acc then
       acc = { calls = 0, calls_recent = 0, functions = 0 }
