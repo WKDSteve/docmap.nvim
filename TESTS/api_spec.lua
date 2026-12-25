@@ -27,6 +27,7 @@ return function(H)
   ok(type(api.routes) == "table", "api: routes is a table")
   for _, name in ipairs({
     "telemetry",
+    "telemetry/keys",
     "telemetry/snapshots",
     "loaded",
     "loaded/snapshots",

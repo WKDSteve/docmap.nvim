@@ -103,6 +103,68 @@ function M.decode_param(raw)
   )
 end
 
+---What both telemetry routes read: the map on disk and the stored counts.
+---@param opts table
+---@param snapshot string|nil Already decoded.
+---@return { namespace: string, ir: Docmap.IR, data: RA.Telemetry.Data }|nil input
+---@return table|nil unavailable The route's answer when there is nothing to join.
+local function telemetry_input(opts, snapshot)
+  local telemetry_join = require("docmap.core.telemetry_join")
+
+  local namespace = telemetry_join.namespace(opts)
+  if not namespace then
+    return nil, { available = false, reason = "no namespace" }
+  end
+
+  local ir, ir_err = current_ir(opts)
+  if not ir then
+    return nil,
+      { available = false, namespace = namespace, reason = ir_err or "no map generated yet" }
+  end
+
+  -- "not installed" and "does not load" are not "no store": a host shows them differently, and the second is
+  -- the one that hid a missing `bit` in the standalone engine behind "no data" (2026-11-23)
+  local state, load_err = telemetry_join.availability()
+  if state ~= "ok" then
+    local i18n = require("docmap.core.i18n")
+    return nil,
+      {
+        available = false,
+        namespace = namespace,
+        reason_code = state == "missing" and "runtime-analysis-not-found"
+          or "runtime-analysis-load-failed",
+        reason = state == "missing" and i18n.t("cli.api.telemetry.not-found")
+          or i18n.t("cli.api.telemetry.load-failed", { error = load_err }),
+      }
+  end
+
+  local data
+  if snapshot and snapshot ~= "" then
+    local telemetry = require("docmap.core.soft_require").probe("runtime-analysis.telemetry")
+    if not telemetry then
+      return nil, { available = false, namespace = namespace, reason = "no data" }
+    end
+    local ok_load, snap = pcall(telemetry.load_snapshot, namespace, snapshot)
+    data = ok_load and snap or nil
+    if not data then
+      return nil,
+        {
+          available = false,
+          namespace = namespace,
+          snapshot = snapshot,
+          reason = "snapshot not found",
+        }
+    end
+  else
+    data = telemetry_join.load(namespace)
+    if not data then
+      return nil, { available = false, namespace = namespace, reason = "no data" }
+    end
+  end
+
+  return { namespace = namespace, ir = ir, data = data }, nil
+end
+
 ---`/api/telemetry` — the `runtime-analysis.telemetry` join for the
 ---Analysis → Telemetry panel.
 ---
@@ -115,61 +177,53 @@ end
 ---@param snapshot string|nil Already decoded.
 ---@return table
 function M.telemetry(opts, snapshot)
-  local telemetry_join = require("docmap.core.telemetry_join")
-
-  local namespace = telemetry_join.namespace(opts)
-  if not namespace then
-    return { available = false, reason = "no namespace" }
+  local input, unavailable = telemetry_input(opts, snapshot)
+  if not input then
+    return unavailable --[[@as table]]
   end
-
-  local ir, ir_err = current_ir(opts)
-  if not ir then
-    return { available = false, namespace = namespace, reason = ir_err or "no map generated yet" }
-  end
-
-  -- "not installed" and "does not load" are not "no store": a host shows them differently, and the second is
-  -- the one that hid a missing `bit` in the standalone engine behind "no data" (2026-11-23)
-  local state, load_err = telemetry_join.availability()
-  if state ~= "ok" then
-    local i18n = require("docmap.core.i18n")
-    return {
-      available = false,
-      namespace = namespace,
-      reason_code = state == "missing" and "runtime-analysis-not-found"
-        or "runtime-analysis-load-failed",
-      reason = state == "missing" and i18n.t("cli.api.telemetry.not-found")
-        or i18n.t("cli.api.telemetry.load-failed", { error = load_err }),
-    }
-  end
-
-  local data
-  if snapshot and snapshot ~= "" then
-    local telemetry = require("docmap.core.soft_require").probe("runtime-analysis.telemetry")
-    if not telemetry then
-      return { available = false, namespace = namespace, reason = "no data" }
-    end
-    local ok_load, snap = pcall(telemetry.load_snapshot, namespace, snapshot)
-    data = ok_load and snap or nil
-    if not data then
-      return {
-        available = false,
-        namespace = namespace,
-        snapshot = snapshot,
-        reason = "snapshot not found",
-      }
-    end
-  else
-    data = telemetry_join.load(namespace)
-    if not data then
-      return { available = false, namespace = namespace, reason = "no data" }
-    end
-  end
-
   return {
     available = true,
-    namespace = namespace,
+    namespace = input.namespace,
     snapshot = snapshot,
-    rows = telemetry_join.rows(ir, data),
+    rows = require("docmap.core.telemetry_join").rows(input.ir, input.data),
+  }
+end
+
+---`/api/telemetry/keys` — which function each telemetry key means: file, line
+---and name (`telemetry_join.resolve`). For a caller that holds telemetry keys
+---and wants places in the source.
+---
+---Every stored key is in exactly one of `resolved`, `unresolved` (with a
+---`reason`) and `ambiguous` (with its `candidates`); `counts` holds the length
+---of each. A caller that shows `resolved` alone should show the other two
+---counts beside it: they are calls that happened and are not in that list.
+---
+---**The lines come from the map on disk, `map`, not from the source files.**
+---They are as old as the last `:DocMap` run; no file is opened to check them.
+---Regenerate the map, or look the function up by its name, where the exact line
+---matters.
+---@param opts table Needs `root` and a namespace (`telemetry_namespace` or `title`), optionally `out_dir`.
+---@param snapshot string|nil A named telemetry snapshot, already decoded; the latest counts without one.
+---@return table
+function M.telemetry_keys(opts, snapshot)
+  local input, unavailable = telemetry_input(opts, snapshot)
+  if not input then
+    return unavailable --[[@as table]]
+  end
+  local found = require("docmap.core.telemetry_join").resolve(input.ir, input.data)
+  return {
+    available = true,
+    namespace = input.namespace,
+    snapshot = snapshot,
+    map = (opts.out_dir or "docs/map") .. "/module_map.json",
+    counts = {
+      resolved = #found.resolved,
+      unresolved = #found.unresolved,
+      ambiguous = #found.ambiguous,
+    },
+    resolved = found.resolved,
+    unresolved = found.unresolved,
+    ambiguous = found.ambiguous,
   }
 end
 
@@ -664,6 +718,7 @@ end
 ---@type table<string, fun(opts: table, param: string|nil): table>
 M.routes = {
   telemetry = M.telemetry,
+  ["telemetry/keys"] = M.telemetry_keys,
   ["telemetry/snapshots"] = M.telemetry_snapshots,
   loaded = M.loaded,
   ["loaded/snapshots"] = M.loaded_snapshots,
