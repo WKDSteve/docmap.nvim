@@ -162,6 +162,8 @@ return [[
   // inputs, is the only version that cannot drift.
   function applyTreeFilter(){
     var v = (q.value || "").toLowerCase().trim();
+    // A text matches function rows too and opens every group below.
+    if(v) buildAllFunctionRows();
     treeEl.querySelectorAll(".row").forEach(function(r){
       var hit;
       if(r.dataset.fn){

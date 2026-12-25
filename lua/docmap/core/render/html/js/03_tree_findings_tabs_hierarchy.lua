@@ -27,7 +27,23 @@ return [[
   // ~1500 function rows into the always-expanded default would bury the
   // module structure the tree exists to show. One extra row per node, opened
   // on demand, costs nothing until asked for.
-  function renderFunctionGroup(n){
+  //
+  // The rows of a group are built when something first shows them, not with
+  // the tree: on a map of thousands of files they were three quarters of the
+  // elements of the page, all of them behind closed groups. So whoever takes
+  // `hide` off a `.fnkids` list builds its rows first: the group's own click,
+  // `focusFunction`, "Expand all" and the text filter.
+  var fnRowsPending = Object.create(null); // node id -> builds the rows of its group
+
+  function buildFunctionRows(id){
+    var build = fnRowsPending[id];
+    if(!build) return;
+    delete fnRowsPending[id];
+    build();
+  }
+  function buildAllFunctionRows(){ Object.keys(fnRowsPending).forEach(buildFunctionRows); }
+
+  function renderFunctionGroup(n, nodeRow){
     var group = document.createElement("div");
 
     var head = document.createElement("div");
@@ -38,23 +54,31 @@ return [[
     var list = document.createElement("div");
     list.className = "kids fnkids hide";
 
-    n.functions.forEach(function(fn){
-      var key = fnKey(n.id, fn.name);
-      var r = document.createElement("div");
-      r.className = "row k-fn";
-      r.dataset.fn = key;
-      r.dataset.id = n.id;
-      setMarkup(r, '<span class="tw"></span>' +
-        '<span class="nm">' + esc(fn.signature) + '</span>' +
-        '<span class="sm">' + prose(fn.summary || "") + '</span>');
-      r.addEventListener("click", function(){
-        navigate({ tab: "tree", id: n.id, fn: key });
+    fnRowsPending[n.id] = function(){
+      // The filters write `style.display` on the rows there are. A pass that
+      // left these rows unbuilt had no text (that one builds them all), so what
+      // it decided for them, by language, is what the node's own row shows.
+      var shown = nodeRow.style.display;
+      n.functions.forEach(function(fn){
+        var key = fnKey(n.id, fn.name);
+        var r = document.createElement("div");
+        r.className = "row k-fn";
+        r.dataset.fn = key;
+        r.dataset.id = n.id;
+        setMarkup(r, '<span class="tw"></span>' +
+          '<span class="nm">' + esc(fn.signature) + '</span>' +
+          '<span class="sm">' + prose(fn.summary || "") + '</span>');
+        r.addEventListener("click", function(){
+          navigate({ tab: "tree", id: n.id, fn: key });
+        });
+        r.style.display = shown;
+        list.appendChild(r);
       });
-      list.appendChild(r);
-    });
+    };
 
     head.addEventListener("click", function(ev){
       ev.stopPropagation();
+      buildFunctionRows(n.id);
       list.classList.toggle("hide");
       head.querySelector(".tw").textContent = list.classList.contains("hide") ? "▸" : "▾";
     });
@@ -83,7 +107,7 @@ return [[
       var kidsEl = document.createElement("div");
       kidsEl.className = "kids";
       kids.forEach(function(k){ kidsEl.appendChild(renderNode(k)); });
-      if(hasFns) kidsEl.appendChild(renderFunctionGroup(n));
+      if(hasFns) kidsEl.appendChild(renderFunctionGroup(n, row));
       box.appendChild(kidsEl);
       row.querySelector(".tw").addEventListener("click", function(ev){
         ev.stopPropagation();
@@ -130,6 +154,7 @@ return [[
     treeEl.querySelectorAll(".row.k-fn.sel").forEach(function(r){ r.classList.remove("sel"); });
     detailEl.querySelectorAll(".fn.focus").forEach(function(b){ b.classList.remove("focus"); });
     if(!key || !fnByKey[key]) return;
+    if(own(fnByKey, key)) buildFunctionRows(fnByKey[key].node.id);
     var row = treeEl.querySelector('.row.k-fn[data-fn="' + CSS.escape(key) + '"]');
     if(row){
       var list = row.parentNode;
@@ -452,6 +477,7 @@ return [[
   treeEl.appendChild(renderNode(byId[IR.root]));
 
   document.getElementById("expand").addEventListener("click", function(){
+    buildAllFunctionRows();
     treeEl.querySelectorAll(".kids").forEach(function(k){ k.classList.remove("hide"); });
     treeEl.querySelectorAll(".tw").forEach(function(t){ if(t.textContent) t.textContent = "▾"; });
   });

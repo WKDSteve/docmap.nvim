@@ -1469,7 +1469,10 @@ They also appear in the Tree tab, behind a per-node collapsed `ƒ N functions`
 group rather than mixed into `children`: `children` is IR structure and
 functions are not part of it, and this tree renders eagerly — folding ~1500
 function rows into the always-expanded default would bury the module structure
-the tree exists to show.
+the tree exists to show. The rows of a group are built when something first
+shows them (a click, the keyboard, an address with `&fn=`, "Expand all", the
+filter), not with the tree: on a large map they were three quarters of the
+elements made at load.
 
 ### Right-click
 
