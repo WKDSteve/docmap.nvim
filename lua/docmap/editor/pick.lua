@@ -95,7 +95,9 @@ end
 ---Open `file` and put the cursor on `line`.
 ---@param entry { file: string?, line: integer?, text: string }
 ---@param notify table
-local function jump(entry, notify)
+---@param asked { win: integer, buf: integer } Where the list was opened. It stays open while another window is
+---entered, and that one's buffer is not to be replaced.
+local function jump(entry, notify, asked)
   if not entry or not entry.file then
     notify.warn(
       entry and i18n.t("editor.pick.no-file", { entry = entry.text })
@@ -103,6 +105,12 @@ local function jump(entry, notify)
     )
     return
   end
+  local api = vim.api
+  if not (api.nvim_win_is_valid(asked.win) and api.nvim_win_get_buf(asked.win) == asked.buf) then
+    notify.warn(i18n.t("editor.pick.window-gone", { entry = entry.text }))
+    return
+  end
+  api.nvim_set_current_win(asked.win)
   require("lib.nvim.buffer.open_literal")(entry.file)
   if entry.line then
     pcall(vim.api.nvim_win_set_cursor, 0, { entry.line, 0 })
@@ -137,9 +145,10 @@ function M.run(ctx)
   for _, item in ipairs(items) do
     by_text[item.text] = item
   end
+  local asked = { win = vim.api.nvim_get_current_win(), buf = vim.api.nvim_get_current_buf() }
   local function chosen(selected)
     local entry = type(selected) == "table" and selected or by_text[tostring(selected)]
-    jump(entry, ctx.notify)
+    jump(entry, ctx.notify, asked)
   end
 
   local prompt = i18n.t("editor.pick.title", { title = ctx.cfg.title or "map" })
