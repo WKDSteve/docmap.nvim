@@ -84,6 +84,68 @@ return function(H)
     ok(store.flush())
     ok(read().saved.kept, "the named trail is in the file")
     ok(not ids(read().current):find("b", 1, true), "the removed pin is not")
+
+    -- a broken file is kept beside itself, and a later broken version does not take the place of the first
+    local function put(path, bytes)
+      local fd = assert(io.open(path, "wb"))
+      fd:write(bytes)
+      fd:close()
+    end
+    local function bytes_of(path)
+      local fd = io.open(path, "rb")
+      local bytes = fd and fd:read("*a")
+      if fd then
+        fd:close()
+      end
+      return bytes
+    end
+    local function change(id)
+      trail.toggle(root, pin(id))
+      store.schedule(root)
+      return store.flush()
+    end
+    put(file, "{first")
+    ok(change("after-first"))
+    ok(read().current, "a fresh file replaced the first broken one")
+    put(file, "{second")
+    ok(change("after-second"))
+    eq(bytes_of(file .. ".corrupt"), "{first", "the first broken version is kept")
+    eq(bytes_of(file .. ".corrupt.2"), "{second", "and so is the second")
+    put(file, "[1,2]")
+    ok(change("after-list"))
+    eq(bytes_of(file .. ".corrupt.3"), "[1,2]", "valid JSON that is no store is kept as well")
+
+    -- a lib.nvim without fs.quarantine copies nothing: the broken file stays, the pin waits
+    local name = "lib.nvim.fs.quarantine"
+    local loaded, preload = package.loaded[name], package.preload[name]
+    package.loaded[name] = nil
+    package.preload[name] = function()
+      error("no such module")
+    end
+    put(file, "{third")
+    local ran, flushed, why = pcall(change, "waiting")
+    package.loaded[name], package.preload[name] = loaded, preload
+    ok(ran, tostring(flushed))
+    eq(flushed, false, "nothing is written over a broken file without a copy")
+    ok(tostring(why):find("update lib.nvim", 1, true), "the reason is given")
+    eq(bytes_of(file), "{third", "the broken file is untouched")
+    ok(store.flush())
+    eq(bytes_of(file .. ".corrupt.4"), "{third", "kept once the copy can be made")
+    ok(ids(read().current):find("waiting", 1, true), "and the pin is written")
+
+    -- a file that is there but cannot be read is not replaced either
+    local before_locked = bytes_of(file)
+    local real_read = package.loaded["lib.nvim.fs.read"]
+    package.loaded["lib.nvim.fs.read"] = function()
+      return nil, "open failed: EBUSY"
+    end
+    local ran_locked, flushed_locked = pcall(change, "locked")
+    package.loaded["lib.nvim.fs.read"] = real_read
+    ok(ran_locked, tostring(flushed_locked))
+    eq(flushed_locked, false, "an unreadable file is not replaced")
+    eq(bytes_of(file), before_locked)
+    ok(store.flush())
+    ok(ids(read().current):find("locked", 1, true), "the pin is written once it can be read")
   end)
 
   store.reset()

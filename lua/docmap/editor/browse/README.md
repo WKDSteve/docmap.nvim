@@ -426,7 +426,10 @@ Hydration happens once per root, at `browse.open()`. Re-reading on every open
 would discard whatever was pinned since — the newest pins, which is the worst
 half to lose. A malformed or truncated file costs that root its pins and never
 raises: this lives in the user's state directory, where a full disk or an
-older version of this plugin can leave anything behind.
+older version of this plugin can leave anything behind. Its bytes are kept
+beside it before a fresh file replaces it (`trails.json.corrupt`, then
+`.corrupt.2`, …, one per broken version). While that copy cannot be made, or
+the file cannot be read, it is not written and the pins stay in memory.
 
 ## History mode
 

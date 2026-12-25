@@ -220,8 +220,8 @@ local read_disk
 ---through to an empty `db` here means the next pin made in *any* repository
 ---silently replaces the corrupt file with a fresh one — taking every other
 ---root's saved trails down with it, not just the one that happened to trigger
----the write. The original bytes are backed up once, so "the file was briefly
----unreadable" never turns into "the file's contents are gone with no trace".
+---the write. `read_disk` keeps the original bytes beside the file first, and
+---`M.flush` writes nothing over a file whose bytes are not safe.
 ---@return table
 local function load()
   if not db then
@@ -230,21 +230,38 @@ local function load()
   return db
 end
 
+---Keep the bytes of a broken store beside it: `<path>.corrupt`, then `.corrupt.2`, …, one per broken version.
+---@param path string
+---@param raw string
+---@return boolean ok
+---@return string? err
+local function keep_broken(path, raw)
+  local found, quarantine = pcall(require, "lib.nvim.fs.quarantine")
+  if not found then
+    return false, "lib.nvim.fs.quarantine is missing, update lib.nvim"
+  end
+  local _, ok, err = quarantine(path, raw)
+  return ok, err
+end
+
 ---The file as it is now.
 ---@return table
+---@return string? err Set when the file must not be replaced: it cannot be read, or it is broken and has no copy.
 read_disk = function()
-  local raw = require("lib.nvim.fs.read")(M.path())
-  if not raw or raw == "" then
+  local path = M.path()
+  local raw, read_err = require("lib.nvim.fs.read")(path)
+  if not raw then
+    local _, _, code = (vim.uv or vim.loop).fs_lstat(path)
+    return {}, code ~= "ENOENT" and tostring(read_err) or nil
+  end
+  if raw == "" then
     return {}
   end
   local ok, decoded = pcall(vim.json.decode, raw, { luanil = { object = true, array = true } })
-  if not ok then
-    local fd = io.open(M.path() .. ".corrupt", "wb")
-    if fd then
-      fd:write(raw)
-      fd:close()
-    end
-    return {}
+  -- a number or a list decodes too, but is no store: writing one over it loses it just the same
+  if not ok or type(decoded) ~= "table" or (next(decoded) ~= nil and vim.islist(decoded)) then
+    local kept, keep_err = keep_broken(path, raw)
+    return {}, not kept and tostring(keep_err) or nil
   end
   return normalize(decoded)
 end
@@ -271,8 +288,10 @@ end
 ---nothing in memory: a write that fails must leave all of it for the next one.
 ---@return table store
 ---@return table<string, table<string, true>> now   # `known` of the written roots, once the write succeeded
+---@return string? err   # set when the file must not be replaced (`read_disk`)
 local function merged()
-  local store, now = read_disk(), {}
+  local store, err = read_disk()
+  local now = {}
   for root in pairs(dirty) do
     local mine = entry(root)
     local theirs = store[root] or { current = {}, saved = {} }
@@ -291,13 +310,14 @@ local function merged()
     end
     store[root] = { current = current, saved = saved }
   end
-  return store, now
+  return store, now, err
 end
 
 ---Write the store now.
 ---
 ---The file is read again first, so what another Neovim instance wrote in between stays (`merged`); the write goes to
----a temp file that is renamed over the old one, so a crash leaves the previous file.
+---a temp file that is renamed over the old one, so a crash leaves the previous file. A file that cannot be read, or
+---that is broken and could not be copied, stays as it is; the changes are kept for the next flush.
 ---@return boolean ok
 ---@return string? err
 function M.flush()
@@ -309,9 +329,12 @@ function M.flush()
     return true
   end
 
-  local store, now = merged()
-
+  local store, now, unsafe = merged()
   local path = M.path()
+  if unsafe then
+    return false, ("%s stays as it is: %s"):format(path, unsafe)
+  end
+
   local ok_dir, derr = mkdirp(vim.fs.dirname(path))
   if not ok_dir then
     return false, derr
