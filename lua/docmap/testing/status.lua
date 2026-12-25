@@ -212,7 +212,9 @@ local function from_export(doc)
   if not out.local_read then
     return out
   end
-  local last = type(doc["local"]) == "table" and doc["local"] or nil
+  -- The local result sits in the `repo` object of the document, beside the key and the head.
+  local repo = type(doc.repo) == "table" and doc.repo or {}
+  local last = type(repo["local"]) == "table" and repo["local"] or nil
   if not last then
     return out
   end

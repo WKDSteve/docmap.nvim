@@ -81,12 +81,14 @@ return function(H)
       form = "export",
       capabilities = { "repo", "spec_files" },
       local_read = true,
-      ["local"] = {
-        ts = LATER,
-        verdict = "red",
-        partial = false,
-        stale = 1,
-        commit = vim.NIL,
+      repo = {
+        ["local"] = {
+          ts = LATER,
+          verdict = "red",
+          partial = false,
+          stale = 1,
+          commit = vim.NIL,
+        },
       },
       cases = {
         { file = "TESTS/c_spec.lua", status = "fail", message = "SECRET-MESSAGE" },
@@ -190,7 +192,7 @@ return function(H)
     d.spec_files = nil
     d.capabilities = { "repo" }
     d.cases = {}
-    d["local"].verdict, d["local"].stale = "green", 0
+    d.repo["local"].verdict, d.repo["local"].stale = "green", 0
   end)
   eq(b.state, "unknown", "a green run with no red case is no proof for a spec file")
 
@@ -233,7 +235,7 @@ return function(H)
   eq(by_module(r)["p.c"].state, "unknown", "and no red either")
 
   b, r = b_state(function(d)
-    d["local"] = vim.NIL
+    d.repo["local"] = vim.NIL
   end)
   eq(b.state, "unknown", "no result recorded: unknown")
   eq(r.result.ts, nil, "and no date")
@@ -309,6 +311,41 @@ return function(H)
     eq(b_state().state, "green", "green again without the link")
   else
     print("n/a  no link can be made here (the link below the spec root)")
+  end
+
+  -- ------------------------------------------------- a document testing.nvim wrote
+
+  -- `fixtures/testing_export/repo.json` is the unchanged repository document of `testing export` (testing.nvim
+  -- 3ad2dc32) for an invented repository with one module and one spec that passed. The invented documents above
+  -- have only the shape this file says they have; this one is the proof of the shape.
+  do
+    local demo = tmpdir() .. "/demo"
+    write(demo .. "/lua/demo/init.lua", "---@module 'demo'\n--- The demo.\nreturn {}\n")
+    write(demo .. "/lua/demo/a.lua", "---@module 'demo.a'\n--- Module a.\nlocal M = {}\nreturn M\n")
+    write(demo .. "/TESTS/a_spec.lua", "local a = require('demo.a')\nreturn a\n")
+    require("docmap").generate({ root = demo, source = "lua/demo", title = "demo", luals = false })
+    -- the sources are older than the run of the document
+    local before = 946684800
+    for _, rel in ipairs({ "lua/demo/init.lua", "lua/demo/a.lua", "TESTS/a_spec.lua" }) do
+      assert((vim.uv or vim.loop).fs_utime(demo .. "/" .. rel, before, before))
+    end
+    local real = vim.fs.joinpath(
+      vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h"),
+      "fixtures",
+      "testing_export",
+      "repo.json"
+    )
+    local answer = ask((real:gsub("\\", "/")), demo)
+    eq(answer.available, true, "the written document is usable")
+    eq(answer.result.per_spec, true, "it has the per-spec list")
+    eq(answer.result.verdict, "green", "its verdict is read")
+    eq(answer.result.ts, "2026-12-25T22:31:25Z", "and the time of its run")
+    local ir = require("docmap.core.artifact").load({ root = demo, out_dir = "docs/map" })
+    local states = {}
+    for id, node in pairs(answer.nodes) do
+      states[ir.nodes[id].module] = node.state
+    end
+    eq(states["demo.a"], "green", "a module whose spec passed is green")
   end
 
   -- ------------------------------------------------- documents that are refused

@@ -1,0 +1,157 @@
+{
+  "capabilities": [
+    "ci_commit",
+    "data_classes",
+    "findings",
+    "fleet",
+    "fleet_metrics",
+    "manifest",
+    "metrics",
+    "repo",
+    "spec_files"
+  ],
+  "cases": [],
+  "cases_omitted": 0,
+  "cases_red": 0,
+  "digest": "sha256:00e974b7b63cc9af",
+  "engine": {
+    "git": "3ad2dc32",
+    "nvim": "0.12.2+v0.12.2",
+    "version": "0.1.0-dev"
+  },
+  "findings": {
+    "fps": [],
+    "omitted": 0
+  },
+  "form": "export",
+  "generated_at": "2026-12-25T22:31:30Z",
+  "history": {
+    "runs": [
+      {
+        "dirty": null,
+        "kind": "run",
+        "ms": 1693.265,
+        "profile": null,
+        "red": [],
+        "red_more": 0,
+        "run": "2026-12-25T22:31:24Z-b2e7",
+        "scope": "full",
+        "sha": "dc58841",
+        "slowest": [
+          {
+            "id": "TESTS/a_spec.lua::a::counts",
+            "ms": 22
+          }
+        ],
+        "ts": "2026-12-25T22:31:26Z",
+        "verdict": "green"
+      },
+      {
+        "dirty": null,
+        "kind": "run",
+        "ms": 1869.912,
+        "profile": null,
+        "red": [],
+        "red_more": 0,
+        "run": "2026-12-25T22:30:21Z-b2e7",
+        "scope": "full",
+        "sha": "f73420b",
+        "slowest": [
+          {
+            "id": "TESTS/a_spec.lua::a::counts",
+            "ms": 1
+          }
+        ],
+        "ts": "2026-12-25T22:30:23Z",
+        "verdict": "green"
+      }
+    ],
+    "runs_omitted": 0,
+    "stats": {
+      "days": [
+        {
+          "day": "2026-12-25",
+          "green": 2,
+          "n": 2,
+          "red": 0
+        }
+      ],
+      "flaky": [],
+      "green": 2,
+      "ms_median": 1693.265,
+      "ms_p90": 1869.912,
+      "n": 2,
+      "period_days": 30,
+      "previous": {
+        "green": 0,
+        "n": 0,
+        "red": 0
+      },
+      "red": 0,
+      "red_since": null,
+      "red_top": []
+    }
+  },
+  "kind": "repo",
+  "local_read": true,
+  "metrics": null,
+  "notes": [],
+  "plugin": "testing.nvim",
+  "remote": {
+    "asked": false,
+    "error": null
+  },
+  "repo": {
+    "ci_commit": null,
+    "ci_local": null,
+    "ci_proof": null,
+    "ci_remote": null,
+    "counts": {
+      "fail": 0,
+      "flaky": 0
+    },
+    "head": {
+      "branch": "master",
+      "dirty": false,
+      "sha": "dc58841104dd66abc19c41eec8f20177327fcd59"
+    },
+    "key": "demo.nvim-4372f333bb6d",
+    "last_green": {
+      "run_id": "2026-12-25T22:31:24Z-b2e7",
+      "sha": "dc58841",
+      "ts": "2026-12-25T22:31:26Z"
+    },
+    "local": {
+      "cases": 1,
+      "commit": "dc58841",
+      "files": 1,
+      "partial": false,
+      "run_id": "2026-12-25T22:31:24Z-b2e7",
+      "stale": 0,
+      "summary": {
+        "crash": 0,
+        "error": 0,
+        "fail": 0,
+        "pass": 1,
+        "skip": 0,
+        "timeout": 0,
+        "xfail": 0,
+        "xpass": 0
+      },
+      "ts": "2026-12-25T22:31:25Z",
+      "verdict": "green"
+    },
+    "name": "demo.nvim"
+  },
+  "rev": "rev:d23728",
+  "schema": "testing-export/1",
+  "spec_files": [
+    {
+      "file": "TESTS/a_spec.lua",
+      "stale": false,
+      "status": "pass",
+      "ts": "2026-12-25T22:31:23Z"
+    }
+  ],
+  "spec_files_omitted": 0
+}
