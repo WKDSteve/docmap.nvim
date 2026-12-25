@@ -251,6 +251,7 @@ return function(H)
     upper = "lua",
     -- Lua file handles, from `io.open`.
     close = "lua",
+    flush = "lua",
     lines = "lua",
     read = "lua",
     write = "lua",
