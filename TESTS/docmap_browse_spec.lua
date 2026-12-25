@@ -1338,6 +1338,49 @@ return function(H)
       press("X")
       eq(wins(), in_empty_trail, "browse: L/X with nothing saved open no picker")
 
+      -- `X` when the file cannot be written: a warning with the reason, never
+      -- "deleted" about a trail that is still in there.
+      do
+        local tstore = require("docmap.editor.browse.trail_store")
+        local real_path, real_select, real_notify = tstore.path, vim.ui.select, vim.notify
+        local real_read = package.loaded["lib.nvim.fs.read"]
+        local tfile, notes = H.tmpfile(".json"), {}
+        tstore.path = function()
+          return tfile
+        end
+        -- a select of the user's own is asked for the name: no float to drive
+        vim.ui.select = function(items, _, on_choice)
+          on_choice(items[1], 1)
+        end
+        vim.notify = function(msg, level)
+          notes[#notes + 1] = { msg = tostring(msg), level = level }
+        end
+        local ran, err = pcall(function()
+          trail.toggle(root, { mode = "structure", id = "lua/x", label = "x" })
+          ok(tstore.save_named(root, "kept"), "browse: a trail to delete")
+          package.loaded["lib.nvim.fs.read"] = function()
+            return nil, "open failed: EBUSY"
+          end
+          press("X")
+          eq(#notes, 1, "browse: X says once that the trail is still saved")
+          eq(notes[1].level, vim.log.levels.WARN, "browse: as a warning")
+          ok(notes[1].msg:find("EBUSY", 1, true) ~= nil, "browse: with the reason")
+
+          package.loaded["lib.nvim.fs.read"] = real_read
+          ok(tstore.save_named(root, "kept"), "browse: the trail again, now writable")
+          press("X")
+          eq(#notes, 2, "browse: X answers a delete that worked too")
+          eq(notes[2].level, vim.log.levels.INFO, "browse: and that is no warning")
+          eq(#tstore.names(root), 0, "browse: the trail is gone")
+        end)
+        package.loaded["lib.nvim.fs.read"] = real_read
+        trail.clear(root)
+        tstore.path, vim.ui.select, vim.notify = real_path, real_select, real_notify
+        if not ran then
+          error(err, 0)
+        end
+      end
+
       -- `f` is the counter-example that keeps the three assertions above accurate:
       -- they pass just as well on a key that is not bound at all. This one has
       -- to open something, in a mode where the trail keys refuse to.
