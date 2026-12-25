@@ -33,7 +33,7 @@ return function(H)
       -- `open` as the end of two names, and no function of exactly that name
       fn("M.open", 30, 31),
       fn("Stream.open", 40, 41),
-      -- the exact name beats the tail
+      -- a local function beside the exported one that calls it
       fn("close", 50, 51),
       fn("M.close", 60, 61),
       -- one name, defined twice (two branches of an `if`)
@@ -109,7 +109,6 @@ return function(H)
   }, "resolve: file, line and name of a key")
   eq(resolved["core.helper"].line, 20, "resolve: a module given as node id")
   eq(resolved["core.helper"].calls, 0, "resolve: wrapped and never called is a zero")
-  eq(resolved["core.close"].line, 50, "resolve: the exact name wins over the tail")
   eq(resolved["same.only_a"].file, "lua/app/a.lua", "resolve: one of two files has the function")
 
   -- ---------------------------------------------------------- unresolved
@@ -129,6 +128,7 @@ return function(H)
     end, (ambiguous[key] or {}).candidates or {})
   end
   eq(lines("core.open"), { 30, 40 }, "resolve: two tails of one name are both named")
+  eq(lines("core.close"), { 50, 60 }, "resolve: a local function and the export of its name")
   eq(lines("core.path"), { 70, 80 }, "resolve: two definitions of one name, no line is picked")
   eq(lines("core.twice"), { 90, 95 }, "resolve: also when the name matches exactly")
   eq(lines("same.run"), { 1, 3 }, "resolve: two files of one module name are both named")

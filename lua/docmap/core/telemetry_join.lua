@@ -356,7 +356,7 @@ end
 ---@field key string
 ---@field module string
 ---@field calls integer
----@field candidates Docmap.TelemetryJoin.Place[] Every function the key could mean, in map order
+---@field candidates Docmap.TelemetryJoin.Place[] Every function the key could mean
 
 ---@class Docmap.TelemetryJoin.Resolution
 ---@field resolved Docmap.TelemetryJoin.Resolved[]
@@ -368,9 +368,11 @@ end
 ---Every key of `data` ends up in exactly one of the three lists, each sorted by
 ---key, so the lengths add up to the number of keys and nothing is dropped
 ---unsaid. The matching is that of `M.rows` with one difference: where `M.rows`
----takes the first of several equal answers (two definitions of one name in a
----file, two files that claim one module name), a *place* would be a guess, so
----the key is `ambiguous` here.
+---settles on one of several answers, a *place* would be a guess, so the key is
+---`ambiguous` here. That is two definitions of one name in a file, two files
+---that claim one module name, and a local function beside an exported one of the
+---same name (`forget` and `M.forget`): telemetry wraps what the module's table
+---holds, and the name alone does not say which of the two that is.
 ---
 ---**A line is the map's, not the file's.** It is what the scan that made `ir`
 ---saw. With a map read from disk it is as old as that map: an edit above the
@@ -413,7 +415,7 @@ function M.resolve(ir, data)
     local places = {}
     for _, node in ipairs(nodes or {}) do
       local exact, bare = matching_functions(node, key:match("([^.]+)$") or key)
-      for _, fn in ipairs(exact[1] and exact or bare) do
+      for _, fn in ipairs(vim.list_extend(exact, bare)) do
         places[#places + 1] = {
           id = node.id,
           file = node.source,
