@@ -697,6 +697,18 @@ M.routes = {
   ["rules/attach"] = function(opts, param)
     return require("docmap.core.rules_api").attach(opts, param)
   end,
+  -- which specs require each module and their last state, from a `testing-export/1` repository document the host
+  -- names (`opts.spec_export_file`, the standalone flag `--spec-state-file=`; never a key of `.docmap.json`, never
+  -- the route's parameter). Read-only, runs nothing (`docmap.testing.export_state`).
+  ["testing/state"] = function(opts)
+    return require("docmap.testing").export_state({
+      root = opts.root,
+      export_file = opts.spec_export_file,
+      out_dir = opts.out_dir,
+      tests_dir = opts.tests_dir,
+      spec_roots = opts.spec_roots,
+    })
+  end,
   -- The two routes that write into the project (`docs/hosting.md`, "rules/accept and rules/waive"): a verdict
   -- accepted from one proposal (`rules.engine.verdicts.accept`) and a waiver (`rules.ops`, `:Rules waive`'s code).
   -- `param` the rule id. Listed in `M.WRITES` as well: a host that serves routes to a page must not offer them.
