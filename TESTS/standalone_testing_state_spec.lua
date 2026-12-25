@@ -55,7 +55,7 @@ return function(H)
       form = "export",
       capabilities = { "repo", "spec_files" },
       local_read = true,
-      ["local"] = { ts = LATER, verdict = "red", partial = false, stale = 0 },
+      repo = { ["local"] = { ts = LATER, verdict = "red", partial = false, stale = 0 } },
       cases = { { file = "TESTS/unit/c_spec.lua", status = "fail" } },
       cases_omitted = 0,
       spec_files = {
