@@ -175,7 +175,8 @@ The test state per module, for marks on modules and for coverage. A host finds i
   are absent when the document does not give them.
 - A node's `source` is the file of the module, repository-relative with forward slashes, as the committed map has it
   (the id of an `init.lua` module is its directory, `source` is the `init.lua`). A host uses it instead of deriving a
-  path from the id. It is never absolute: a map value that is absolute or leaves the repository is left out.
+  path from the id. It is never absolute: a map value that is absolute, leaves the repository or holds a control
+  character is left out, so a node can lack `source`. Whether the file still exists is not checked.
 - A node's `state` follows the specs that require it **directly**: `red` when one is red, `green` when it has such
   specs and all are green, else `unknown` (also with no spec: read `spec_count` and `indirect_count`). `specs` lists
   at most 50, red first, then unknown; `outdated: true` marks a result older than what it ran against.
