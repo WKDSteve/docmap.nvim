@@ -432,7 +432,6 @@ end
 ---@return Docmap.Testing.CrossRepo[]
 ---@return string|nil note
 local function cross_repo(root, affected_modules, consumers_dir)
-  local uv = vim.uv or vim.loop
   if consumers_dir == nil then
     return {}, nil
   end
@@ -440,16 +439,12 @@ local function cross_repo(root, affected_modules, consumers_dir)
   if not dir or vim.fn.isdirectory(dir) == 0 then
     return {}, "the consumers directory does not exist: no consumer was looked at"
   end
-  local entries, count = {}, 0
-  for name, kind in vim.fs.dir(dir) do
-    count = count + 1
-    if count > 500 then
-      break
-    end
-    local cand = dir .. "/" .. name
-    local st = (kind == "directory" or kind == "link") and uv.fs_stat(cand) or nil
-    if name:sub(1, 1) ~= "." and st and st.type == "directory" and not same_path(cand, root) then
-      local repo = { repo = name }
+  local entries = {}
+  local folders, left_out = require("docmap.testing.checkouts").list(dir)
+  for _, folder in ipairs(folders) do
+    local cand = folder.root
+    if not same_path(cand, root) then
+      local repo = { repo = folder.name }
       local cfg = repo_options(cand)
       local ir, err, map_rel, map_abs = load_ir(cand, cfg.out_dir)
       if not ir then
@@ -548,7 +543,7 @@ local function cross_repo(root, affected_modules, consumers_dir)
   table.sort(entries, function(a, b)
     return a.repo < b.repo
   end)
-  return entries, nil
+  return entries, left_out
 end
 
 ---Modules of the graph that load others by a computed name and are not

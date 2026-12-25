@@ -140,7 +140,9 @@ the same question is asked of every checkout that has a Lua tree:
   `reason`. **Not measured is not "not affected".** A consumer that is not in
   the directory at all is invisible by definition.
 
-The consumer's `specs` are relative to the consumer's own root.
+The consumer's `specs` are relative to the consumer's own root. At most 500
+folders are looked at, by name; hidden ones do not count. When there are more,
+`graph.cross_repo_note` says so.
 
 ## Specs in the map
 

@@ -22,7 +22,7 @@
 ---@field stale boolean The code changed after the map was written (or the age cannot be established).
 ---@field stale_reason? string Why `stale` is true.
 ---@field verified? boolean true when `stale` was settled by a rescan (`verify = true`): the graph of the map equals the graph of a scan of the tree as it is now.
----@field cross_repo_note? string Set when a consumers directory was given but could not be looked at.
+---@field cross_repo_note? string Set when a consumers directory was given but could not be looked at, or not all of its folders were.
 ---@field dirty boolean The source tree has uncommitted changes (informational: the map cannot know them).
 ---@field gaps Docmap.Testing.Gap[] Same list as `Result.gaps`.
 
