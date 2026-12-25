@@ -434,11 +434,16 @@ return function(H)
       git_read.args = function(args)
         return args
       end
-      -- These only print a file of a commit, which starts none of the programs of this fixture.
-      local PRINTS_A_FILE =
-        { [":DocMap diff"] = true, ["--breaking"] = true, ["serve shape"] = true }
+      -- These only print a file of a commit, or the names of the files two commits differ in, which starts none of the
+      -- programs of this fixture.
+      local STARTS_NOTHING = {
+        [":DocMap diff"] = true,
+        ["--breaking"] = true,
+        ["serve shape"] = true,
+        ["testing changed_since_time"] = true,
+      }
       run_all("control", function(name, what, programs)
-        ok(PRINTS_A_FILE[name] or programs ~= "", what .. ": without the switches a program runs")
+        ok(STARTS_NOTHING[name] or programs ~= "", what .. ": without the switches a program runs")
       end)
     end)
     git_read.args = real_args
