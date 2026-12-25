@@ -146,6 +146,53 @@ return function(H)
     eq(bytes_of(file), before_locked)
     ok(store.flush())
     ok(ids(read().current):find("locked", 1, true), "the pin is written once it can be read")
+
+    -- a refusal is said: by `delete_named` to its caller, by the writes nobody waits for in a notice, once per cause
+    ok(store.save_named(root, "gone"))
+    local notes, runs = {}, 0
+    local real_notify, real_flush = vim.notify, store.flush
+    vim.notify = function(msg)
+      notes[#notes + 1] = msg
+    end
+    store.flush = function()
+      runs = runs + 1
+      return real_flush()
+    end
+    package.loaded["lib.nvim.fs.read"] = function()
+      return nil, "open failed: EBUSY"
+    end
+    local told, tell_err = pcall(function()
+      local deleted, delete_err = store.delete_named(root, "gone")
+      eq(deleted, false, "a trail that is still in the file is not reported as deleted")
+      ok(tostring(delete_err):find("EBUSY", 1, true), "with the reason")
+      eq(#notes, 0, "the caller has it, no notice")
+
+      for n = 1, 2 do
+        local earlier = runs
+        store.schedule(root)
+        ok(
+          vim.wait(5000, function()
+            return runs > earlier
+          end, 10),
+          "the debounced write ran"
+        )
+        eq(#notes, 1, "debounced write " .. n .. ": one notice for one cause")
+      end
+      ok(notes[1]:find("EBUSY", 1, true), "naming the reason")
+
+      store.reset()
+      store.attach()
+      trail.toggle(root, pin("last"))
+      vim.api.nvim_exec_autocmds("VimLeavePre", { group = "docmap.trail_store" })
+      eq(#notes, 2, "the write on exit says it too")
+    end)
+    package.loaded["lib.nvim.fs.read"] = real_read
+    vim.notify, store.flush = real_notify, real_flush
+    if not told then
+      error(tell_err, 0)
+    end
+    ok(store.flush())
+    ok(ids(read().current):find("last", 1, true), "the pin is written once it can be")
   end)
 
   store.reset()
