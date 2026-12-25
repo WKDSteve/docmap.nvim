@@ -330,6 +330,20 @@ function M.check()
     h_info(i18n.t("health.color-my-ascii.missing"), advice("health.color-my-ascii.missing.advice"))
   end
 
+  -- `docmap.hover` registers nothing without hover.nvim, and says nothing about it.
+  if soft_require.probe("hover.registry") then
+    h_ok(i18n.t("health.hover.ok"))
+  else
+    h_info(i18n.t("health.hover.missing"), advice("health.hover.missing.advice"))
+  end
+
+  -- `opts.mdview` without the plugin is a silent no-op (`editor.registry.ensure_mdview`).
+  if soft_require.probe("mdview.core.state") then
+    h_ok(i18n.t("health.mdview.ok"))
+  else
+    h_info(i18n.t("health.mdview.missing"), advice("health.mdview.missing.advice"))
+  end
+
   -- No external dependency to probe, unlike pdfport above — call hierarchy
   -- is built entirely on Neovim's own LSP client (`vim.lsp.start()` with a
   -- function `cmd`, no external process) and `handle.callers`/`callees`,
