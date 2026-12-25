@@ -439,15 +439,35 @@ be a leak.
 ## Large trees
 
 A tree of about **5000 source files** is the largest size the single-page map is
-supported for. Measured on 5000 Lua files (33000 functions): the scan takes a
-few minutes and about 1.2 GB of memory, `index.html` is about 56 MB (9 MB
-gzipped), `module_map.json` about 53 MB, and the page loads in under two seconds
-on an eight-core desktop. Larger trees are not refused, just not measured. The
-map is not split: it stays one file that opens from disk.
+supported for. Larger trees are not refused, just not measured. The map is not
+split: it stays one file that opens from disk.
+
+Measured on a generated tree of 5000 Lua files with 43000 functions, whose files
+take their shape (functions, parameters, requires, length of the comments) from
+four real plugins, on a four-core machine:
+
+| | 1000 files | 2000 files | 5000 files |
+|---|---|---|---|
+| `index.html` (gzipped) | 16 MB (4 MB) | 32 MB (7 MB) | 80 MB (18 MB) |
+| `module_map.json` (gzipped) | 15 MB (4 MB) | 32 MB (7 MB) | 80 MB (19 MB) |
+| First run | 24 s | 50 s | 130 s |
+| Next run, files unchanged | 4 s | 9 s | 25 s |
+| Peak memory of the first run | 0.4 GB | 0.9 GB | 2.0 GB |
+
+Size and time grow in step with the number of files. How much a file adds depends
+on the code: the four plugins themselves come to 11 to 21 KB of
+`module_map.json` per file, which is 56 to 105 MB for 5000 files.
+
+**`docmap-desktop` has limits of its own.** It reads a `module_map.json` of up to
+32 MiB and serves an `index.html` of up to 64 MiB. Above the first, its search,
+its dependency view and opening a file at its place in the map have no data;
+above the second, it does not show the map. In the tree measured here that is
+about 2100 and 4100 files. A browser that opens `index.html` from disk has
+neither limit.
 
 The largest share of both files is the source snippets (up to 40 lines per
-function). `snippet_max_lines` lowers that cap; 12 takes about 8 MB off a tree
-of this size:
+function). `snippet_max_lines` lowers that cap; 12 takes about 12 MB off the page
+of the 5000 files:
 
 ```json
 { "snippet_max_lines": 12 }
