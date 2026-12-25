@@ -35,6 +35,19 @@ function M.probe(modname)
   return nil
 end
 
+---Whether an optional plugin is installed, asked without loading it: `probe` runs the `config` of a plugin
+---lazy.nvim has not loaded yet, and a report must not start plugins.
+---@param modname string
+---@param repo string The name lazy.nvim lists the plugin under.
+---@return boolean
+function M.installed(modname, repo)
+  local req = require("lib.nvim.require")
+  if type(req.installed) == "function" then
+    return req.installed(modname, { repo = repo })
+  end
+  return M.probe(modname) ~= nil
+end
+
 ---One line of a load failure that is safe to show: the first line of the message, without the `file:line:` prefix
 ---Lua puts in front of it, and with every path (the user's home included) replaced by `<path>`.
 ---@param message any
