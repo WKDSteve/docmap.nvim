@@ -139,6 +139,26 @@ chosen route makes of it — a snapshot name for `telemetry`/`telemetry/keys`/`l
 count for `commits`, unused otherwise. One flag rather than one per route,
 because exactly one route reads it at a time.
 
+### `telemetry`
+
+```json
+{
+  "available": true,
+  "namespace": "app.nvim",
+  "rows": [ { "ir_key": "lua/app/core.lua#M.trim", "id": "lua/app/core.lua", "fn": "M.trim", "calls": 30, "calls_recent": 6, "has_static_caller": true },
+            { "ir_key": "lua/app/core.lua#M.trim", "id": "lua/app/core.lua", "fn": "M.trim", "calls": 10, "calls_recent": 4, "has_static_caller": true } ],
+  "functions": [ { "ir_key": "lua/app/core.lua#M.trim", "id": "lua/app/core.lua", "fn": "M.trim", "calls": 40, "calls_recent": 10, "has_static_caller": true } ]
+}
+```
+
+- `rows` has one row per telemetry key, in no order. Several keys can mean one function (one wrapped under two names),
+  and then its `ir_key` is there several times.
+- **`functions` has one row per function, sorted by `ir_key`** (byte order), with the figures of all its keys: `calls`,
+  `calls_recent`, `errors` and `timed` added up, `mean_ms` over all timed calls, `max_ms` the largest, `callers` and
+  `args` added per value. The fields are those of `rows`; one that is missing was not measured.
+- Read one of the two, never both: they are the same calls. A host that may meet an older engine reads `rows` when
+  `functions` is missing.
+
 ### `telemetry/keys`
 
 ```bash

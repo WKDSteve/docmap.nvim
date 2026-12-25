@@ -45,6 +45,10 @@ return [[
     });
   }
 
+  // The rows of an answer, one per function. Several telemetry keys can mean one function: `functions` has them
+  // added up, `rows` has one row per key. A host from before `functions` answers `rows` alone.
+  function telRows(d){ return d.functions || d.rows || []; }
+
   function drawAnalysisTelemetry(){
     var host = document.getElementById("anbody");
     if(!historyAvailable()){
@@ -173,8 +177,8 @@ return [[
       // Single-capture view — unchanged from before the picker existed,
       // just fed by whichever capture is currently selected instead of
       // always the live aggregate.
-      var totalRows = (dA.rows || []).length;
-      var rows = anFilter((dA.rows || []).map(function(r){
+      var totalRows = telRows(dA).length;
+      var rows = anFilter(telRows(dA).map(function(r){
         return {
           id: r.id, fn: r.fn, ir_key: r.ir_key, calls: r.calls,
           has_static_caller: r.has_static_caller,
@@ -232,8 +236,8 @@ return [[
     // it either did not exist yet, or was never called, at the other
     // point in time, which is itself the answer to "what changed".
     var byKeyA = {}, byKeyB = {};
-    (dA.rows || []).forEach(function(r){ byKeyA[r.ir_key] = r; });
-    (dB.rows || []).forEach(function(r){ byKeyB[r.ir_key] = r; });
+    telRows(dA).forEach(function(r){ byKeyA[r.ir_key] = r; });
+    telRows(dB).forEach(function(r){ byKeyB[r.ir_key] = r; });
     var allKeys = Object.keys(byKeyA);
     Object.keys(byKeyB).forEach(function(k){ if(!(k in byKeyA)) allKeys.push(k); });
 

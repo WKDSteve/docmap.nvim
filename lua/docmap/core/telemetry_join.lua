@@ -577,6 +577,22 @@ function M.by_key(ir, data)
   return out
 end
 
+---`M.by_key` as a list sorted by `ir_key`, for an answer that has to have an
+---order (the `functions` of the route `telemetry`).
+---@param ir Docmap.IR
+---@param data RA.Telemetry.Data
+---@return Docmap.TelemetryJoin.Row[]
+function M.by_function(ir, data)
+  local out = {}
+  for _, row in pairs(M.by_key(ir, data)) do
+    out[#out + 1] = row
+  end
+  table.sort(out, function(a, b)
+    return a.ir_key < b.ir_key
+  end)
+  return out
+end
+
 ---Per-module call totals, for a ranking that already has its own rows.
 ---
 ---**The third axis `churn.lua` says it is missing.** That module ranks by
