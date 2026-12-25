@@ -103,7 +103,11 @@ return function(H)
       end
       return real_system(cmd, o, cb)
     end
+    -- with `$GIT_CONFIG_GLOBAL` set (TESTS/isolate.lua) the reader asks git: not for the call that is counted
+    local global = vim.env.GIT_CONFIG_GLOBAL
+    vim.env.GIT_CONFIG_GLOBAL = nil
     local okc, err = pcall(fn)
+    vim.env.GIT_CONFIG_GLOBAL = global
     vim.system = real_system
     assert(okc, err)
     return git_starts
