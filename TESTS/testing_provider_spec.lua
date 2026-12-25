@@ -721,7 +721,12 @@ local e = require("x.dialect." .. name)
   eq(specs.clean_rel("../a"), nil, "clean_rel refuses a climb out")
   eq(specs.clean_rel("a/../../b"), nil, "clean_rel refuses a late climb out")
   eq(specs.clean_rel("C:/a"), nil, "clean_rel refuses a drive path")
+  eq(specs.clean_rel("C:a"), nil, "clean_rel refuses a drive-relative path")
+  eq(specs.clean_rel("./C:/a"), nil, "clean_rel refuses a drive path behind a `.`")
+  eq(specs.clean_rel("a/../C:/b"), nil, "clean_rel refuses a drive path behind a resolved `..`")
+  eq(specs.clean_rel("a\\..\\C:b"), nil, "clean_rel refuses it with backslashes, drive-relative")
   eq(specs.clean_rel("/a"), nil, "clean_rel refuses an absolute path")
+  eq(specs.clean_rel("\\\\host\\share\\a"), nil, "clean_rel refuses a network share")
   eq(specs.clean_rel("a\0b"), nil, "clean_rel refuses a NUL byte")
 
   -- `gitq` from the status block above

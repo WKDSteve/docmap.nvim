@@ -413,18 +413,27 @@ return function(H)
       end
     end
     write(map_path, vim.json.encode(map))
-    for _, node in pairs(ask(good).nodes) do
-      -- Only b has exactly this spec file as its one spec.
-      if node.spec_count == 1 and node.specs[1].file == "TESTS/b_spec.lua" then
-        return node.source
-      end
-    end
-    error("the node of p.b is not in the answer")
+    local node = ask(good).nodes["lua/p/b.lua"]
+    return node and node.source, node
   end
   eq(source_of_b("lua\\p\\b.lua"), "lua/p/b.lua", "forward slashes")
-  eq(source_of_b("/etc/lua/p/b.lua"), nil, "an absolute path is not passed on")
-  eq(source_of_b("C:/x/lua/p/b.lua"), nil, "a drive path is not passed on")
-  eq(source_of_b("../outside/b.lua"), nil, "a path out of the repository is not passed on")
+  for what, value in pairs({
+    ["an absolute path"] = "/etc/lua/p/b.lua",
+    ["a rooted path with backslashes"] = "\\etc\\b.lua",
+    ["a drive path"] = "C:/x/lua/p/b.lua",
+    ["a drive-relative path"] = "C:b.lua",
+    ["a drive path behind a resolved `..`"] = "lua/../C:/x/b.lua",
+    ["a network share"] = "\\\\host\\share\\b.lua",
+    ["a path out of the repository"] = "../outside/b.lua",
+    ["a late climb out"] = "lua\\..\\..\\b.lua",
+    ["a control character"] = "lua/p/\nb.lua",
+  }) do
+    local source, node = source_of_b(value)
+    ok(node, what .. ": the module stays in the answer")
+    eq(source, nil, what .. " is not passed on")
+  end
+  local _, sourceless = source_of_b(5)
+  eq(sourceless, nil, "a source that is no string: no Lua module, not in the answer")
   write(map_path, map_text)
 
   -- ------------------------------------------------- hosts

@@ -56,7 +56,8 @@ function M.clean_rel(p)
       parts[#parts + 1] = seg
     end
   end
-  if #parts == 0 then
+  -- Again after resolving: `./C:/x` and `a/../C:/x` only become a drive path here.
+  if #parts == 0 or parts[1]:match("^%a:") then
     return nil
   end
   return table.concat(parts, "/")
