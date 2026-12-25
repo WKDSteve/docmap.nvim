@@ -668,7 +668,7 @@ do at all: jump to the source at the line (`gd`), fill the quickfix list
 
 | Key | Does |
 |---|---|
-| `1`…`11` | Switch mode: structure · deps · calls · types · history · trail · endpoints · telemetry · loaded · rules · traffic |
+| `1`…`11` | Switch mode: structure · deps · calls · types · history · trail · endpoints · telemetry · loaded · rules · traffic (`1` waits for `'timeoutlen'` because of `10`/`11`) |
 | `j` / `k` | Move |
 | `<CR>` | Descend |
 | `-` / `<BS>` | Up |

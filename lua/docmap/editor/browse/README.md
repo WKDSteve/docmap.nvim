@@ -80,7 +80,7 @@ place, keeping its subscribers.
 
 | Key | Effect |
 | --- | --- |
-| `1` … `9` | Structure / Deps / Calls / Types / History / Trail / Endpoints / Telemetry / Loaded |
+| `1` … `11` | Structure / Deps / Calls / Types / History / Trail / Endpoints / Telemetry / Loaded / Rules / Traffic (`1` waits for `'timeoutlen'` because of `10`/`11`) |
 | `j` `k` | Move; the detail pane follows |
 | `<CR>` | Descend a level (Structure) or follow the edge (Deps/Calls) |
 | `-` / `<BS>` | Up a level |

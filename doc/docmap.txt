@@ -383,9 +383,11 @@ The action names are the `id` fields of the `KEYS` table in
     unpin          trail_save     trail_load     trail_delete   filter
     search         help           close
 
-The mode keys `1`…`6` are deliberately not rebindable: they are positional
+The mode keys `1`…`11` are deliberately not rebindable: they are positional
 (`3` means "the third list") and generated from the mode list, so renumbering
-them individually would desynchronise them from the status line.
+them individually would desynchronise them from the status line. Because of
+`10` and `11`, `1` switches only after 'timeoutlen'; `2` to `9` switch at once.
+Every digit is a mode key, so no count can be typed before another key.
 
                                                         *docmap-which-key*
 `which_key` (default true) registers those bindings with which-key when it is
