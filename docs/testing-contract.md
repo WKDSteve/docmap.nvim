@@ -132,7 +132,7 @@ With `consumers` set to a directory of sibling checkouts (the same option the
 `consumer-require-missing` check uses; it can also come from `.docmap.json`),
 the same question is asked of every checkout that has a Lua tree:
 
-- a checkout with a readable committed map: every module that requires an
+- a checkout with a readable map, committed or local: every module that requires an
   affected module is affected, so are its dependents, and so are the checkout's
   specs that cover them or require the affected module directly. It is listed
   only when something is affected (`measured = true`, `specs`, `modules`,
@@ -145,6 +145,30 @@ the same question is asked of every checkout that has a Lua tree:
 The consumer's `specs` are relative to the consumer's own root. At most 500
 folders are looked at, by name; hidden ones do not count. When there are more,
 `graph.cross_repo_note` says so.
+
+A repository need not commit its map for this. Where `docs/map/` is in
+`.gitignore`, the map lies in the checkout only, nothing renews it, and
+`stale` says when it is old. This writes the old ones again:
+
+```sh
+nvim -n -i NONE --headless -u NONE -l scripts/refresh_maps.lua --dir=.. --dry-run
+nvim -n -i NONE --headless -u NONE -l scripts/refresh_maps.lua --dir=..
+```
+
+| Option | Meaning |
+|---|---|
+| `--dir=<folder>` | the folder of the checkouts |
+| `--only=<name>,...` | only these folders of it |
+| `--create` | also write a map where there is none |
+| `--all` | also write the maps that are current |
+| `--dry-run` | say what would be written, write nothing |
+
+It writes only where git ignores the map: a committed one belongs to its
+repository, and one that git would list as a new file is left out. The new map
+covers the directories and keeps the title of the old one. One checkout after
+the other is scanned, a large one can take a minute or more. Exit code 0 when
+done, 1 when a map could not be written or a name of `--only` was not found, 2
+for wrong arguments.
 
 ## Specs in the map
 

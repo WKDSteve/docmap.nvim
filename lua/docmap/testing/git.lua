@@ -174,7 +174,7 @@ end
 ---@return boolean|nil changed `nil` when git cannot tell (no reflog).
 function M.changed_since_time(root, time, pathspecs)
   local at = os.date("!HEAD@{%Y-%m-%dT%H:%M:%SZ}", math.floor(time)) --[[@as string]]
-  local args = { "diff", "--name-only", "--no-ext-diff", "--no-renames", at, "HEAD", "--" }
+  local args = { "diff", "--name-only", "--no-renames", at, "HEAD", "--" }
   local out = M.run(root, vim.list_extend(args, vim.deepcopy(pathspecs)))
   if out == nil then
     return nil

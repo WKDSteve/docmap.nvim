@@ -232,6 +232,16 @@ return function(H)
       ["testing last_commit"] = function()
         eq(testing_git.last_commit(root, { SOURCE }), head, "testing: last_commit")
       end,
+      ["testing last_write"] = function()
+        eq(testing_git.last_write(root, SOURCE), head, "testing: last_write")
+      end,
+      ["testing changed_since_time"] = function()
+        eq(
+          testing_git.changed_since_time(root, os.time() + 60, { SOURCE }),
+          false,
+          "testing: changed_since_time"
+        )
+      end,
       ["testing changed_since"] = function()
         ok(
           vim.tbl_contains(testing_git.changed_since(root, "HEAD~1", false) or {}, SOURCE),

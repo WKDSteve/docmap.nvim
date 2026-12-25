@@ -450,10 +450,10 @@ local function cross_repo(root, affected_modules, consumers_dir)
       if not ir then
         if looks_like_checkout(cand) then
           repo.measured = false
-          repo.reason = err and err:match("absent") and "no committed module map"
+          repo.reason = err and err:match("absent") and "no module map"
             or ("the module map is not usable: " .. tostring(err))
           if err and err:find("no module map at", 1, true) then
-            repo.reason = "no committed module map"
+            repo.reason = "no module map"
           end
           entries[#entries + 1] = repo
         end

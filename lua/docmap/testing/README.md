@@ -9,7 +9,9 @@ the map of the code.
 |---|---|
 | [`init.lua`](init.lua) | `affected_specs(opts)`, `spec_state(opts)` and `export_state(opts)` (the route `testing/state`); loads and sanitises the map, builds the spec coverage, the gaps, the cross-repository section. |
 | [`specs.lua`](specs.lua) | Finds spec files (`TESTS/**/*_spec.lua` plus `spec_roots`, path-validated) and reads which modules each one requires, including computed requires. |
-| [`freshness.lua`](freshness.lua) | `generated_at`, `commit`, `stale`: read from git, because the map itself carries no timestamp. |
+| [`freshness.lua`](freshness.lua) | `generated_at`, `commit`, `stale`: read from git, because the map itself carries no timestamp; for a map that is not committed, from its file and the reflog. |
+| [`checkouts.lua`](checkouts.lua) | The folders of a directory of sibling checkouts, with a limit that is said when it cuts. |
+| [`refresh.lua`](refresh.lua) | `scripts/refresh_maps.lua`: writes the local maps of the checkouts again where they are stale, only where git ignores them. |
 | [`git.lua`](git.lua) | The few read-only git queries, argv only, revisions validated. |
 | [`status.lua`](status.lua) | The last run of the specs (a testing.nvim Result-IR, run history or `testing-export/1` repository document), read as untrusted input. |
 | [`@types/`](@types/init.lua) | The shapes of the answer. |
