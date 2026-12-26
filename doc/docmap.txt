@@ -101,18 +101,17 @@ function-level data; `lua-language-server` buys `@class`/`@alias` detail in
 Lua. Those are the only two external dependencies, and neither is a linter.
 
 `:checkhealth docmap` verifies all of the above and, more usefully,
-prints the configuration a `:DocMap` issued right now would act on: the
-resolved root, the auto-detected source directory, how many `.lua` files are
+prints the configuration as it resolves for the current working directory: the
+root, the auto-detected source directory, how many `.lua` files are
 actually under it, and whether the committed map is older than the newest
 source file.
 
-That last part is what the check is really for. With no `root` set, `:DocMap`
-resolves one from the current buffer (see |docmap-root|), so "it mapped
-the wrong repository" and "it says my tree has one module" are the same
-mistake seen from two angles. The command's own report names the repository it
-acted on, and this check shows the same answer before anything is written. The
-staleness answer here is an mtime comparison, not a regeneration -- `:DocMap
-check` is the authoritative one and costs a full scan.
+With no `root` set, `:DocMap` resolves one from the current buffer (see
+|docmap-root|), while this check reads the working directory and does not see
+your plugin spec's `opts`, so the two can differ; the command's own report
+names the repository it acted on. The staleness answer here is an mtime
+comparison, not a regeneration -- `:DocMap check` is the authoritative one and
+costs a full scan.
 
 ==============================================================================
 3. INSTALLATION                                     *docmap-installation*
@@ -379,9 +378,10 @@ The action names are the `id` fields of the `KEYS` table in
 
     move           enter          up             back           forward
     dir_in         dir_out        depth_inc      depth_dec      goto_source
-    quickfix       impact         open_page      commit_diff    pin
-    unpin          trail_save     trail_load     trail_delete   filter
-    search         help           close
+    quickfix       impact         open_page      send_request   commit_diff
+    pin            unpin          trail_save     trail_load     trail_delete
+    filter         search         detail         detail_back    lookup
+    help           close
 
 The mode keys `1`…`11` are deliberately not rebindable: they are positional
 (`3` means "the third list") and generated from the mode list, so renumbering
@@ -630,9 +630,9 @@ key and then regretted.
                         shape.
 
                         File-based routing (Next.js App/Pages Router,
-                        SvelteKit, Nuxt, Remix) is a separate, unbuilt concept
-                        -- its route structure comes from directory nesting,
-                        which belongs in the Hierarchy view, not a flat list.
+                        SvelteKit, Nuxt, Remix) is not listed here -- its
+                        route structure comes from directory nesting, and the
+                        page's Hierarchy shows it in the Routes view.
 
 :DocMap serve           Start the local map server, which is what enables the
                         History tab in the browser. A `file://` page gets an
@@ -715,6 +715,14 @@ key and then regretted.
                         on the project than a jumplist has, and committing it
                         would put one reader's path into every checkout.
 
+:DocBrowse telemetry    Open on the runtime-analysis.nvim call counts
+:DocBrowse loaded       or loaded-module list.
+
+:DocBrowse rules        Open on the rules.nvim gate results (needs
+                        opts.rules_gate).
+
+:DocBrowse traffic      Open on the github_stats.nvim traffic digest.
+
 Endpoints mode lists every call-based route registration across the whole
 tree (not centered on any one node, the same reason Trail is not) — see
 `core/endpoints.lua` for what is recognized. `gs`, in this mode only, sends
@@ -735,7 +743,8 @@ quickfix list, and be live.
 
 Keys, once open:
 
-    1 .. 7        structure/deps/calls/types/history/trail/endpoints
+    1 .. 11       structure/deps/calls/types/history/trail/endpoints/
+                  telemetry/loaded/rules/traffic
     j k           move; the detail pane follows
     <CR>          descend a level, or follow the edge
     - <BS>        up a level

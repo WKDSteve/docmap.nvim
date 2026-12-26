@@ -9,8 +9,8 @@ dependency list.
 
 Checks the dependencies (a missing ui.nvim is a warning: only `:DocBrowse` and
 the fallback list of `:DocMap pick` need it) and the treesitter Lua parser, and
-then the part worth running it for: the configuration a `:DocMap` issued right
-now would act on — the resolved root, the auto-detected `source`, how many `.lua` files are
+then the part worth running it for: the configuration as it resolves for the
+current working directory — the root, the auto-detected `source`, how many `.lua` files are
 actually under it, and whether the committed map has fallen behind the sources.
 
 It closes with the external tools declared in
@@ -24,7 +24,7 @@ time `setup()` runs after installing; `vim.g.lib_nvim_deps_disable_first_run =
 true` (every plugin) or `vim.g.lib_nvim_deps_disabled_plugins = {
 "docmap.nvim" }` (just this one) turns it off.
 
-With no `root` set, `:DocMap` resolves one from the current buffer, so "it
-mapped the wrong repository" and "it says my tree has one module" are the same
-mistake seen from two angles. The command's report names the repository it
-acted on; this check shows the same answer before anything is written.
+With no `root` set, `:DocMap` resolves one from the current buffer, while this
+check reads the working directory (it does not see your plugin spec's `opts`
+either). The two can differ; the command's report names the repository it
+acted on.

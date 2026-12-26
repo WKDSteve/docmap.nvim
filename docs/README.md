@@ -28,7 +28,7 @@ were lifted out of it into the pages below rather than kept in two places.
 |---|---|
 | [`tabs.md`](tabs.md) | The generated page, tab by tab: what each one shows and why it shows it that way — including the two the published copy answers on demand rather than from the artifact. |
 | [`api.md`](api.md) | `generate()` versus `install()`: the live `Docmap.Handle`, rescan-on-write, native call hierarchy, and drift findings as diagnostics. |
-| [`commands.md`](commands.md) | `:DocMap` and `:DocBrowse`, subcommand by subcommand — all twenty-one actions, what each writes, and why the read-only browser is a separate command rather than `:DocMap browse`. |
+| [`commands.md`](commands.md) | `:DocMap` and `:DocBrowse`, subcommand by subcommand — all twenty-four actions, what each writes, and why the read-only browser is a separate command rather than `:DocMap browse`. |
 | [`WORKFLOW.md`](WORKFLOW.md) | Day to day: which panel answers which question, how to read the Telemetry join's badges correctly, Trail vs filter vs fuzzy jump. The one document about *combining* features rather than describing them. |
 | [`BINDINGS.md`](BINDINGS.md) | Every key, user command and autocommand this plugin installs. **Generated** from the tables that drive the plugin — do not edit by hand. |
 | [`call_hierarchy.md`](call_hierarchy.md) | Incoming/outgoing calls in Neovim's native LSP UI, alongside LuaLS (which has none): setup, keymaps, and how to tell an unattached client from a function with no callers. |

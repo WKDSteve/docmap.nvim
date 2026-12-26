@@ -204,8 +204,8 @@ enumerated as `Docmap.Browse.KeyAction` in
 [`lua/docmap/editor/browse/@types/init.lua`](../lua/docmap/editor/browse/@types/init.lua):
 `move`, `enter`, `up`, `back`, `forward`, `dir_in`, `dir_out`, `depth_inc`,
 `depth_dec`, `goto_source`, `quickfix`, `impact`, `open_page`, `commit_diff`,
-`pin`, `unpin`, `trail_save`, `trail_load`, `trail_delete`, `filter`, `search`,
-`help`, `close`.
+`send_request`, `pin`, `unpin`, `trail_save`, `trail_load`, `trail_delete`,
+`filter`, `search`, `detail`, `detail_back`, `lookup`, `help`, `close`.
 
 The mode-switch keys `1`…`11` are deliberately not rebindable: they are
 positional (`3` means "the third list") and are generated from the mode list,
