@@ -597,7 +597,7 @@ saying what a schema bump is allowed to do to you. This section is both.
   LuaLS: `id` (`<module>#<name>`), `name`, `kind` (`class`, `object`, `type`, `module`), `reason` (`annotation`,
   `index`, `factory`, `user`), `constructor`, `methods`, `fields`, `extends`, `line`, `line_end`, and `patterns`
   when the map was made with them. A comment line `-- docmap: class` or `-- docmap: table` above the table or the
-  factory overrides the detection. Absent means "not read for this language", `[]` "read, none found". The field
+  factory overrides the detection. `null` or missing means "not read for this language", `[]` "read, none found". The field
   is additive and did not bump `meta.schema`.
 
 ### What a schema bump may do to you

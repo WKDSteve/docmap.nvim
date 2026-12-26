@@ -274,6 +274,14 @@ function M.scan_source(src, rel)
     functions[#functions + 1] = { name = f.name, node = f.node, line = first, line_end = last }
   end
 
+  -- `function T.__index(t, k)` says the same as `T.__index = function`
+  for _, f in ipairs(functions) do
+    local owner = f.name:match("^([%a_][%w_.]*)%.__index$")
+    if owner then
+      index[owner] = true
+    end
+  end
+
   -- which function makes instances of which table
   for _, f in ipairs(src:find("setmetatable", 1, true) and functions or {}) do
     local body = text(f.node, src)

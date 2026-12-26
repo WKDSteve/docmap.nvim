@@ -88,6 +88,15 @@ return function(H)
     "a folder called lua inside the module path stays"
   )
 
+  found = scan({
+    "local D = {}",
+    "function D.__index(self, key)",
+    "  return rawget(D, key)",
+    "end",
+    "return D",
+  })
+  eq(found.D and found.D.kind, "class", "__index as a function declaration: class")
+
   -- 3. counterexamples
   found = scan({ "---@class P.Health", "local M = {}", "function M.check() end", "return M" })
   eq(found["P.Health"].kind, "module", "annotated module with dot functions stays a module")
