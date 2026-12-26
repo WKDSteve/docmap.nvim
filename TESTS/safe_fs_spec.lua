@@ -488,6 +488,29 @@ return function(H)
     "folds_case: a host that errors is not folding, and the question does not raise"
   )
 
+  -- Above 2^53 a file number is rounded, and two folders can show the same one: the listing says how many there are.
+  for _, ino in ipairs({ 2 ^ 55, -(2 ^ 55) }) do
+    local stat = { type = "directory", ino = ino, dev = 1 }
+    eq(
+      folds({ ["/p/proj"] = stat, ["/p/proJ"] = stat }, "/p/proj"),
+      false,
+      "folds_case: two folders with one rounded number " .. ino .. " are two"
+    )
+    local one = fake_host({ ["/p/proj"] = stat }, false)
+    eq(
+      folds_on(
+        vim.tbl_extend("force", {}, one, {
+          stat = function()
+            return stat
+          end,
+        }),
+        "/p/proj"
+      ),
+      true,
+      "folds_case: one folder under both spellings, rounded number " .. ino
+    )
+  end
+
   -- ---------------------------------------------------------------------
   -- 2b. A file system that does not answer: nothing is followed, and it says so.
   -- ---------------------------------------------------------------------

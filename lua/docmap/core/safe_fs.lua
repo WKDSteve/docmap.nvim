@@ -588,6 +588,32 @@ local function lettered_below(dir)
   end
 end
 
+---From here on a number may stand for several file numbers (those of an NTFS drive seen from WSL often do).
+local EXACT = 2 ^ 53
+
+---Whether the folder of the last part of `path` that has a letter lists that name once, in whichever case. A
+---folder that knows the case lists both spellings; false also when it cannot be listed.
+---@param path string
+---@return boolean
+local function listed_once(path)
+  local parent, name = path:match("^(.*/)([^/]*%a[^/]*)")
+  if not parent then
+    parent, name = ".", path:match("^[^/]*")
+  end
+  local handle = M.host.scandir(parent == "/" and parent or (parent:gsub("/$", "")))
+  local wanted, found = name:lower(), 0
+  while handle do
+    local entry = M.host.scandir_next(handle)
+    if not entry then
+      break
+    end
+    if entry:lower() == wanted then
+      found = found + 1
+    end
+  end
+  return found == 1
+end
+
 ---Whether the file system `root` lies on folds case. Windows does, macOS
 ---usually does and Linux usually does not, but a volume can differ from its
 ---host, so the disk is asked: if it folds, `root` spelled with the last letter
@@ -595,7 +621,8 @@ end
 ---letter to change (`.`, `..`), as the standalone build is given, is asked
 ---through a name in it. The standalone build's `stat` answers `ino` and `dev` as well (from LuaFileSystem). A host
 ---that cannot say which directory it found has no numbers to tell two apart, and is taken at its word that the
----other spelling is there.
+---other spelling is there. A number too large to be exact proves nothing either: two folders can show the same one,
+---so there the folder is listed.
 ---@param root string
 ---@return boolean
 function M.folds_case(root)
@@ -610,7 +637,14 @@ function M.folds_case(root)
     local head, letter, tail = path:match("^(.*)(%a)([^%a]*)$")
     local flipped = head .. (letter == letter:lower() and letter:upper() or letter:lower()) .. tail
     local own, other = M.host.stat(path), M.host.stat(flipped)
-    return own ~= nil and other ~= nil and other.ino == own.ino and other.dev == own.dev
+    if not (own and other and other.ino == own.ino and other.dev == own.dev) then
+      return false
+    end
+    -- negative: the highest bit of the number is set (NTFS)
+    if own.ino and math.abs(own.ino) >= EXACT then
+      return listed_once(path)
+    end
+    return true
   end)
   return ran and folds or false
 end
