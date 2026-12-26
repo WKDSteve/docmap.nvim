@@ -291,9 +291,9 @@ end
 ---exact "wrote to the wrong tree" bug this function exists to fix. A `.git`
 ---file (worktrees) matches the marker the same as a `.git` directory.
 ---@param markers string[]
+---@param name string The buffer's file name, "" when there is none.
 ---@return string
-local function buffer_root(markers)
-  local name = vim.api.nvim_buf_get_name(0)
+local function buffer_root(markers, name)
   -- No file behind the buffer (`:DocBrowse`'s own scratch buffer, a dashboard,
   -- a fresh `nvim`): there is nothing to walk up from, and the working
   -- directory is the only remaining statement about where the user is.
@@ -304,6 +304,17 @@ local function buffer_root(markers)
     end
   end
   return norm(vim.fn.getcwd())
+end
+
+-- What the last `setup` said about roots, for `M.root_for`.
+local last_pinned ---@type string?
+local last_markers = { ".git" }
+
+---The root a command issued in the buffer `name` would act on.
+---@param name string The buffer's file name, "" when there is none.
+---@return string
+function M.root_for(name)
+  return last_pinned or buffer_root(last_markers, name)
 end
 
 ---@param opts Docmap.Opts?
@@ -319,10 +330,11 @@ function M.setup(opts)
   -- `:DocMap`-in-whatever-repo-I-am-in case — resolves per invocation.
   local pinned_root = opts and opts.root and norm(opts.root) or nil
   local markers = (opts and opts.root_markers) or { ".git" }
+  last_pinned, last_markers = pinned_root, markers
 
   ---@return string
   local function resolve_root()
-    return pinned_root or buffer_root(markers)
+    return pinned_root or buffer_root(markers, vim.api.nvim_buf_get_name(0))
   end
 
   ---Everything the actions read, for one repository.

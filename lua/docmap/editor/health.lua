@@ -8,8 +8,8 @@
 --- treesitter Lua parser, and a map generated for a directory the user did
 --- not mean.
 ---
---- That last one is the reason this exists at all. `:DocMap` defaults its root
---- to the **current working directory**, so "it mapped the wrong repository"
+--- That last one is the reason this exists at all. `:DocMap` takes its root
+--- from the **current buffer's file** (the working directory only without one), so "it mapped the wrong repository"
 --- and "it says my tree has one module" are the same bug seen from two
 --- angles, and neither is visible from the output. The configuration section
 --- prints the resolved options and what is actually on disk under them.
@@ -449,8 +449,17 @@ function M.check()
     end,
   }
 
+  -- `:checkhealth` runs the check inside its own `health://` buffer; the buffer
+  -- the user came from is the alternate one.
+  local user_file = vim.api.nvim_buf_get_name(0)
+  if vim.startswith(user_file, "health://") or user_file:find("[/\\]health://$") then
+    local alternate = vim.fn.bufnr("#")
+    user_file = alternate > 0 and vim.api.nvim_buf_get_name(alternate) or ""
+  end
+
   local ok_cfg, cfg = pcall(function()
-    return require("docmap.config").build(vim.fn.getcwd(), nil, notify)
+    local root = require("docmap.bindings.usrcmds").root_for(user_file)
+    return require("docmap.config").build(root, nil, notify)
   end)
   if not ok_cfg then
     h_error(i18n.t("health.config.load-failed", { error = tostring(cfg) }))
