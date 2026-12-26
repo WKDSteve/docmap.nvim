@@ -3,7 +3,7 @@
 > **Generated** by `docmap`. Do not edit by hand — run `:DocMap`
 > (or `nvim --headless -l scripts/gen_map.lua`) to regenerate.
 
-**8 modules** · 8 namespaces · 180 helper files
+**8 modules** · 8 namespaces · 181 helper files
 
 The [interactive map](index.html) has filtering, full descriptions and
 source links; this page is the version the code host renders directly.
@@ -86,6 +86,7 @@ flowchart LR
   nlua_docmap_core_fleet_lua["docmap.core.fleet"]
   nlua_docmap_core_fleet_ignore_lua["docmap.core.fleet_ignore"]
   nlua_docmap_core_functions_lua["docmap.core.functions"]
+  nlua_docmap_core_generator_lua["docmap.core.generator"]
   nlua_docmap_core_git_read_lua["docmap.core.git_read"]
   nlua_docmap_core_history_lua["docmap.core.history"]
   nlua_docmap_core_i18n["docmap.core.i18n"]
@@ -214,6 +215,7 @@ flowchart LR
   nlua_docmap_core_cli_lua --> nlua_docmap_core_doccoverage_lua
   nlua_docmap_core_cli_lua --> nlua_docmap_core_find_lua
   nlua_docmap_core_cli_lua --> nlua_docmap_core_findings_lua
+  nlua_docmap_core_cli_lua --> nlua_docmap_core_generator_lua
   nlua_docmap_core_cli_lua --> nlua_docmap_core_git_read_lua
   nlua_docmap_core_cli_lua --> nlua_docmap_core_history_lua
   nlua_docmap_core_cli_lua --> nlua_docmap_core_i18n
