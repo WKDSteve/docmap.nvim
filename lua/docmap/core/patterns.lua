@@ -49,6 +49,23 @@ function M.attach(ir, findings)
       end
       return a.pattern < b.pattern
     end)
+    -- A mark on the class whose declaration or function holds the finding; it decides nothing about the kind.
+    for _, class in ipairs(node.classes or {}) do
+      local found = {}
+      for _, f in ipairs(node.patterns) do
+        local inside = f.line >= class.line and f.line <= class.line_end
+        if class.kind == "class" then
+          inside = f.line == class.line
+          for _, m in ipairs(class.methods) do
+            inside = inside or (f.line >= m.line and f.line <= m.line_end)
+          end
+        end
+        if inside then
+          found[#found + 1] = f
+        end
+      end
+      class.patterns = #found > 0 and found or nil
+    end
   end
 end
 

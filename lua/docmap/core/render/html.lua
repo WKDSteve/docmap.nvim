@@ -146,6 +146,18 @@ function M.render(ir, findings, opts)
           functions[i] = copy
         end
         node[field] = functions
+      elseif field == "classes" then
+        -- The page shows names, fields and parents; the method lists are the functions it already has.
+        local list = {}
+        for i, class in ipairs(value) do
+          list[i] = {
+            name = class.name,
+            kind = class.kind,
+            fields = class.fields,
+            extends = class.extends,
+          }
+        end
+        node[field] = list
       elseif field ~= "requires_raw" and field ~= "calls_raw" then
         node[field] = value
       end

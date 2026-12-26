@@ -593,6 +593,12 @@ saying what a schema bump is allowed to do to you. This section is both.
   `types_detail` is the sharpest case: `nil` means LuaLS enrichment never
   ran, `{}` means it ran and found nothing. Collapsing those two produces a
   confidently wrong report.
+- **`classes` on a node** (Lua files only) lists the classes and objects read from the source alone, without
+  LuaLS: `id` (`<module>#<name>`), `name`, `kind` (`class`, `object`, `type`, `module`), `reason` (`annotation`,
+  `index`, `factory`, `user`), `constructor`, `methods`, `fields`, `extends`, `line`, `line_end`, and `patterns`
+  when the map was made with them. A comment line `-- docmap: class` or `-- docmap: table` above the table or the
+  factory overrides the detection. Absent means "not read for this language", `[]` "read, none found". The field
+  is additive and did not bump `meta.schema`.
 
 ### What a schema bump may do to you
 

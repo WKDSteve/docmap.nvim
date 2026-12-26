@@ -190,6 +190,24 @@ return [[
   // className -> { info: Docmap.TypeInfo, nodeId: owning node id }. Built
   // once so the Types hierarchy view and any class lookup can go straight to
   // a class by name instead of re-scanning every node's types_detail.
+  // Classes read from the code (`node.classes`, core/classes.lua). A map without LuaLS enrichment has no
+  // `types_detail` for them, so they are added to the node's list: every view that reads the list then shows them.
+  // `codeClasses` is kept for their `extends` edges, which only LuaLS writes into the map.
+  var mapHasDetail = IR.nodes.some(function(n){ return !!(n.types_detail && n.types_detail.length); });
+  var codeClasses = [];
+  var declared = Object.create(null);
+  IR.nodes.forEach(function(n){ (n.types_detail || []).forEach(function(t){ declared[t.name] = true; }); });
+  IR.nodes.forEach(function(n){
+    var add = (n.classes || []).filter(function(c){ return c.kind !== "module" && !declared[c.name]; })
+      .map(function(c){
+        declared[c.name] = true;
+        return { kind: c.kind, name: c.name, fields: c.fields || [], extends: c.extends || [], file: n.source };
+      });
+    if(!add.length) return;
+    n.types_detail = (n.types_detail || []).concat(add);
+    codeClasses = codeClasses.concat(add);
+  });
+
   var classByName = {};
   IR.nodes.forEach(function(n){
     (n.types_detail || []).forEach(function(t){ classByName[t.name] = { info: t, nodeId: n.id }; });
@@ -508,6 +526,16 @@ return [[
   // isolated box in a view that exists to show relationships, and most nodes
   // declare several of those — they would crowd out the handful of boxes that
   // actually connect.
+  codeClasses.forEach(function(c){
+    c.extends.forEach(function(parent){
+      if(!declared[parent]) return;
+      var e = { kind: "extends", from_class: c.name, to_class: parent };
+      extendsEdges.push(e);
+      push(extUp, e.from_class, e);
+      push(extDown, e.to_class, e);
+    });
+  });
+
   var inInheritance = {};
   extendsEdges.forEach(function(e){
     inInheritance[e.from_class] = true;
@@ -794,7 +822,7 @@ return [[
   var mapHasTypes = null;
   function hasTypeDetail(){
     if(mapHasTypes === null){
-      mapHasTypes = IR.nodes.some(function(n){ return !!(n.types_detail && n.types_detail.length); });
+      mapHasTypes = mapHasDetail;
     }
     return mapHasTypes;
   }

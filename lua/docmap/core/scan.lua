@@ -482,6 +482,22 @@ local function file_markers(cache, backend, abs)
   return marker_scan.scan_file(abs, backend)
 end
 
+---The classes and objects of a Lua file (`core/classes.lua`); every other language has none yet, and no field.
+---@param cache Docmap.ScanCache?
+---@param backend Docmap.LangBackend
+---@param abs string
+---@param rel string
+---@return Docmap.ClassInfo[]|nil
+local function file_classes(cache, backend, abs, rel)
+  if backend.name ~= "lua" then
+    return nil
+  end
+  if cache then
+    return cache:classes(backend, abs, rel)
+  end
+  return require("docmap.core.classes").scan_file(abs, rel)
+end
+
 ---@param opts Docmap.Opts
 ---@return Docmap.IR
 function M.scan(opts)
@@ -817,6 +833,12 @@ function M.scan(opts)
       depth = depth,
       children = {},
       functions = fns,
+      classes = module_backend and file_classes(
+        cache,
+        module_backend,
+        module_abs,
+        rel .. "/" .. module_backend.module_file
+      ) or nil,
       symbols = syms,
       plugins = plugins,
       endpoints = endpoints,
@@ -918,6 +940,7 @@ function M.scan(opts)
           depth = depth + 1,
           children = {},
           functions = leaf_fns,
+          classes = file_classes(cache, leaf_backend, child_abs, child_rel),
           symbols = leaf_syms,
           plugins = leaf_plugins,
           endpoints = leaf_endpoints,

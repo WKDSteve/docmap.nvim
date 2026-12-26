@@ -450,6 +450,29 @@ function Cache:markers(backend, path)
   return out
 end
 
+---`classes.scan_file`, through the cache. The ids hold the file's path, the key does not: it goes into the kind.
+---@param backend Docmap.LangBackend
+---@param path string
+---@param rel string
+---@return Docmap.ClassInfo[]
+function Cache:classes(backend, path, rel)
+  local classes = require("docmap.core.classes")
+  local key = self:key("classes:" .. rel, backend, path)
+  if key then
+    local d = self:read(key)
+    if d and type(d.classes) == "table" then
+      self.hits = self.hits + 1
+      return d.classes
+    end
+  end
+  local out = classes.scan_file(path, rel)
+  if key then
+    self.misses = self.misses + 1
+    self:write(key, { classes = out })
+  end
+  return out
+end
+
 ---Whether a decoded entry has the shape of `Docmap.SpecFacts` down to the values `coverage` and `check` use.
 ---@param d table
 ---@return boolean

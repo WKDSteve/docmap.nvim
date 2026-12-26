@@ -505,6 +505,8 @@ function M.to_json(ir)
       '"types": ' .. json.encode(n.types),
       '"types_detail": ' .. (n.types_detail and json.encode(n.types_detail) or "null"),
       '"functions": ' .. json.encode(n.functions),
+      -- Lua files only (core/classes.lua): absent means "not read for this language", `[]` "read, none found".
+      '"classes": ' .. (n.classes and (#n.classes > 0 and json.encode(n.classes) or "[]") or "null"),
       '"plugins": ' .. json.encode(n.plugins),
       -- Emitted unconditionally, like `plugins` above rather than like the
       -- `#x > 0 and ... or "[]"` fields below: a cold consumer has to be able

@@ -237,6 +237,7 @@
 ---@field types_detail Docmap.TypeInfo[]? `@class`/`@alias` detail for this node's `types` files, from `lua-language-server --doc`. `nil` when LuaLS enrichment did not run; `{}` is a real "ran, found nothing here" result.
 ---@field markers Docmap.MarkerNote[] Marker comments (`-- TODO:`, `// FIXME:`) found in this node's own source file, in line order. Always an array. Empty for a namespace with no module file of any language, and for a backend that declares no comment syntax — see `Docmap.LangBackend.line_comments`. Absent throughout an artifact of schema < 4.
 ---@field patterns Docmap.PatternFinding[]? Design patterns `lib.nvim.patterns.detect` found in this node's source file, in line order, as the detector reported them (`core/patterns.lua`). Absent when `opts.patterns` was off or the detector was unavailable; an empty array means "scanned, none found".
+---@field classes? Docmap.ClassInfo[] The classes and objects of this node's source file (`core/classes.lua`), Lua only; `nil` for another language.
 ---@field functions Docmap.FunctionInfo[] Documented functions found in this node's own source file (not its `@types/` files). Always an array, never nil — unlike `types_detail`, this runs unconditionally as part of `scan()`, no LuaLS required.
 ---@field plugins Docmap.PluginSpec[] Plugin-manager (lazy.nvim-shaped) spec entries found in this node's own source — see `core/plugins.lua`. Always an array, empty for a source file that is not a plugin-spec file, which is nearly all of them; runs unconditionally as part of `scan()`, no configuration required.
 ---@field bindings Docmap.BindingSpec[] Keymaps, user commands and autocmds registered in this node's own source — see `core/bindings.lua`. Always an array. The `vim.*` APIs are recognized unconditionally; a config registering through its own wrapper (`map(...)`, the common case) needs `opts.bindings.wrappers` to declare it, which is why this can legitimately be empty for a file that visibly binds keys.
@@ -974,3 +975,25 @@ return {}
 ---@field author string? From the `KEYWORD(author):` form. `nil` for the plain form.
 ---@field text string The rest of the line after the colon, trimmed. May be empty — a bare `-- TODO:` is a real marker and dropping it would undercount.
 ---@field line integer 1-based line number within the file it was found in.
+
+---@class Docmap.ClassMethod
+---@field id string `<module>#<name>`, the id `testing call targets` uses.
+---@field name string As written (`R:get`, `M.new`).
+---@field line integer
+---@field line_end integer
+---@field params string[]
+---@field self boolean A `:` function, or a dot function whose first parameter is `self`.
+
+---@class Docmap.ClassInfo
+---@field id string `<module>#<name>`, with `:<line>` when a file has a name twice.
+---@field name string The `---@class` name, else the variable; for an object the `---@return` type, else the factory.
+---@field var? string The table's name in the code.
+---@field kind "class"|"object"|"type"|"module"
+---@field reason "annotation"|"index"|"factory"|"user"
+---@field constructor? string Id of the function that makes one.
+---@field methods Docmap.ClassMethod[]
+---@field fields { name: string, view: string, desc: string }[]
+---@field extends string[]
+---@field patterns? Docmap.PatternFinding[] Findings inside its functions; only when the map was made with `opts.patterns`.
+---@field line integer
+---@field line_end integer
