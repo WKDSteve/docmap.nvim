@@ -22,6 +22,7 @@ end
 
 return {
   id = "docmap.at",
+  task = "docmap.nvim/abnahme-runde-docmap-nvim-im-echten-editor",
   title = ":DocMap at opens the page at a node or function key and names the half that is stale",
   fakes = { "xdg-open" },
   steps = {

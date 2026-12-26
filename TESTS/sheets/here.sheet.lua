@@ -25,6 +25,7 @@ end
 
 return {
   id = "docmap.here",
+  task = "docmap.nvim/abnahme-runde-docmap-nvim-im-echten-editor",
   title = ":DocMap here opens the page at the function under the cursor, a selection or the module",
   fakes = { "xdg-open" },
   prompts = "real",

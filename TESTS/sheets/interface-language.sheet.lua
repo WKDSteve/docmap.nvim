@@ -15,7 +15,7 @@ end
 return {
   id = "interface-language",
   title = "The page in English and in German: chrome, findings, link, picker",
-  task = "docmap.nvim/i18n-generated-page",
+  task = "docmap.nvim/i18n-locale-de",
   engine = "browser",
   steps = {
     { open = "TESTS/sheets/out/maps-page.html" },

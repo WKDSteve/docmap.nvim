@@ -44,6 +44,7 @@ end
 
 return {
   id = "pattern-tint",
+  task = "docmap.nvim/abnahme-runde-docmap-nvim-im-echten-editor",
   title = "Hierarchy: the design patterns of the files, own code filled, lib.nvim framed",
   engine = "browser",
   -- wide enough for all fifteen files side by side in the pictures

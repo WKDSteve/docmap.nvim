@@ -3,6 +3,7 @@
 -- (the opener is a stand-in, as in open.sheet.lua), and `:DocMap serve stop` closes it.
 return {
   id = "docmap.serve",
+  task = "docmap.nvim/abnahme-runde-docmap-nvim-im-echten-editor",
   title = ":DocMap serve answers the page's history from git and opens through the server",
   feature = "docmap.serve",
   fakes = { "xdg-open" },

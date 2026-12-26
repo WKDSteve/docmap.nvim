@@ -10,6 +10,7 @@ end
 
 return {
   id = "docmap.german-browse",
+  task = "docmap.nvim/abnahme-runde-docmap-nvim-im-echten-editor",
   title = "In German: :DocBrowse says the map is old, and its floats are titled in German",
   prompts = "real",
   sizes = { { rows = 30, cols = 140 } },

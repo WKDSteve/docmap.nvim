@@ -20,6 +20,7 @@ end
 
 return {
   id = "docmap.opened-addresses",
+  task = "docmap.nvim/abnahme-runde-docmap-nvim-im-echten-editor",
   title = "The address :DocMap open and gO hand to the browser: the file, the server, the place in the fragment",
   fakes = { "xdg-open" },
   steps = {

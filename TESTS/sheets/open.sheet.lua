@@ -3,6 +3,7 @@
 -- `pretend_linux`); the sheet checks what would be opened. Opening through a running server: serve.sheet.lua.
 return {
   id = "docmap.open",
+  task = "docmap.nvim/abnahme-runde-docmap-nvim-im-echten-editor",
   title = ":DocMap open hands the generated page to the system's opener",
   feature = "docmap.open",
   fakes = { "xdg-open" },

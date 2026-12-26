@@ -36,7 +36,7 @@ local OLD = "lua/look/store.lua#M.old_load"
 return {
   id = "served-runtime-detail",
   title = "A served page shows runtime data in the function detail",
-  task = "docmap.nvim/sheet-gediente-karte-laufzeitdetail-aus-api-telemetry-fixture",
+  task = "docmap.nvim/abnahme-runde-docmap-nvim-im-echten-editor",
   engine = "browser",
   app = "telemetry-host",
   steps = {

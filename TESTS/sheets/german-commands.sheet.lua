@@ -14,6 +14,7 @@ end
 
 return {
   id = "docmap.german-commands",
+  task = "docmap.nvim/abnahme-runde-docmap-nvim-im-echten-editor",
   title = "In German: the offer to make the map, annotate, churn and impact with their quickfix lists",
   fakes = { "xdg-open" },
   prompts = "real",
