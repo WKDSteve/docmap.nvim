@@ -8,7 +8,7 @@
 -- command came back first" is something to look at, not a timing.
 
 return function(H)
-  H.with_restore({ groups = { "docmap.revisions.", "LibDocmap" } }, function()
+  H.with_restore({ groups = { "docmap.revisions.", "docmap.unwritten", "LibDocmap" } }, function()
     local eq, ok = H.eq, H.ok
     local registry = require("docmap.editor.registry")
 

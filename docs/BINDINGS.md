@@ -148,6 +148,13 @@ Flush pinned trails to `stdpath('state')`. Never into the repository — a trail
 
 ### `VimLeavePre` — global
 
+**Owner:** `docmap.bindings.unwritten`  
+**Lifetime:** Created by the first run that writes in the background; lives for the session.
+
+Note under `stdpath('state')` that a map was not written because Neovim was quit during its run; the next `:DocMap` in that project says so. Writes nothing when no run is open.
+
+### `VimLeavePre` — global
+
 **Owner:** `docmap.editor.serve`  
 **Lifetime:** Created by `lib.nvim.net.server` when `start()` first runs it (one hook for every server of the session); the socket itself is closed by `stop()`.
 
