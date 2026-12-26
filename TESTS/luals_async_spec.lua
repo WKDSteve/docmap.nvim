@@ -232,6 +232,8 @@ return function(H)
     end)
 
     registry.uninstall(root)
+    -- `setup({ root = ... })` pins that root in the module, and `:checkhealth` asks it later
+    package.loaded["docmap.bindings.usrcmds"] = nil
     package.loaded[SPAWN], package.loaded[LUALS] = saved_spawn, saved_luals
     vim.fn.executable, vim.api.nvim_list_uis = real_executable, real_uis
     vim.fn.setqflist({}, "f")
