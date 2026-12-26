@@ -238,7 +238,10 @@ return {
       -- `standalone` is in the list because it was not: the parser-less build sat outside the only gate that reads
       -- Lua for unused locals and undefined globals.
       luacheck = { preset = "luacheck", args = { "lua", "TESTS", "scripts", "standalone" } },
-      map = { run = { "nvim", "--headless", "-l", "scripts/gen_map.lua", "--check" } },
+      map = {
+        run = { "nvim", "--headless", "-l", "scripts/gen_map.lua", "--check" },
+        before_land = true,
+      },
       -- the standalone build under a PUC Lua (not LuaJIT). Without lfs and dkjson (or without the rules.nvim engine
       -- where that part is optional) it skips itself and exits 77: the step is `skipped`, the run partial, no proof
       standalone = {
