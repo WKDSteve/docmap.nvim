@@ -20,7 +20,7 @@ local i18n = require("docmap.core.i18n")
 
 local M = {}
 
----@type table<string, { opts: Docmap.Opts, ir: Docmap.IR, findings: Docmap.Finding[], watchers: fun(ir: Docmap.IR, findings: Docmap.Finding[])[], augroup: integer?, debounce: Lib.Debounce.Handle?, ch_augroup: integer?, diag_augroup: integer?, diag_unsub: (fun())?, mdview_wired: boolean?, handle: Docmap.Handle, rescan_fn: (fun(opts?: table): Docmap.IR, Docmap.Finding[]), watch_fn: fun(), saved_meanwhile: boolean? }>
+---@type table<string, { opts: Docmap.Opts, ir: Docmap.IR, findings: Docmap.Finding[], watchers: fun(ir: Docmap.IR, findings: Docmap.Finding[])[], augroup: integer?, debounce: Lib.Debounce.Handle?, ch_augroup: integer?, diag_augroup: integer?, diag_unsub: (fun())?, mdview_wired: boolean?, handle: Docmap.Handle, rescan_fn: (fun(opts?: table): Docmap.IR, Docmap.Finding[]), watch_fn: fun(), saved_meanwhile: boolean?, scan_follows: boolean? }>
 local registry = {}
 
 ---@param root string
@@ -309,7 +309,11 @@ function M.ensure_diagnostics(root)
   end
   local diagnostics = require("docmap.bindings.diagnostics")
 
-  diagnostics.publish(root, entry.handle)
+  -- A caller that scans right after the install tells the subscribers then. Reading the findings here would be
+  -- a scan of its own, waiting for LuaLS with `opts.luals`.
+  if entry.ir or not entry.scan_follows then
+    diagnostics.publish(root, entry.handle)
+  end
   entry.diag_unsub = entry.handle.on_change(function()
     diagnostics.publish(root, entry.handle)
   end)
@@ -389,7 +393,10 @@ function M.ensure_mdview(root)
     require("mdview.adapter.ws_client").send_markdown(path, markdown, { immediate = true })
   end
 
-  publish()
+  -- As in `ensure_diagnostics`: no scan of its own when one follows the install.
+  if entry.ir or not entry.scan_follows then
+    publish()
+  end
   entry.handle.on_change(publish)
   entry.mdview_wired = true
   return true
@@ -405,9 +412,11 @@ end
 ---the handle (`ir()`, `findings()`, a graph query, `node()`) or the first
 ---`rescan()`: `setup()` registers commands and must not scan the tree (and
 ---spawn git for it) before anybody asked a question. A failing lazy scan
----raises at that first read instead of at install.
+---raises at that first read instead of at install. `install_opts.scan_follows`
+---says the caller rescans right away: `opts.diagnostics` and `opts.mdview` then
+---publish from that rescan instead of scanning for themselves first.
 ---@param opts Docmap.Opts
----@param install_opts { lazy: boolean? }?
+---@param install_opts { lazy: boolean?, scan_follows: boolean? }?
 ---@return Docmap.Handle
 function M.install(opts, install_opts)
   assert(
@@ -426,7 +435,8 @@ function M.install(opts, install_opts)
   end
 
   local docmap = require("docmap")
-  local entry = { opts = opts, watchers = {} }
+  local entry =
+    { opts = opts, watchers = {}, scan_follows = install_opts and install_opts.scan_follows }
   registry[root] = entry
 
   local function rescan(rescan_opts)

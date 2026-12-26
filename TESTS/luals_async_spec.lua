@@ -136,6 +136,49 @@ return function(H)
       runs[1]()
       ok(vim.fn.getqflist({ id = 0 }).id ~= list, "check: the answer fills the quickfix list")
 
+      -- ── :DocMap open on a tree no handle was made for yet ────────────────
+      fresh()
+      setup({ luals = true })
+      fresh()
+
+      local ask = require("docmap.ask")
+      local open_cmd = require("docmap.bindings.usrcmds.open")
+      local real_confirm, real_show = ask.confirm, open_cmd.show
+      local accept
+      local shown = 0
+      ask.confirm = function(_, _, cb)
+        accept = cb
+      end
+      open_cmd.show = function()
+        shown = shown + 1
+      end
+      local opened, open_failure = pcall(function()
+        vim.cmd("DocMapAsyncSpec open")
+        eq(#runs, 0, "open: no scan on the way to the question")
+        assert(accept, "open: a missing map is asked about")(true)
+        eq(#runs, 1, "open: accepted, one run")
+        eq(shown, 0, "open: not before the map is written")
+        runs[1]()
+        eq(shown, 1, "open: the page is opened once the answer is there")
+      end)
+      ask.confirm, open_cmd.show = real_confirm, real_show
+      if not opened then
+        error(open_failure, 0)
+      end
+
+      -- ── diagnostics on a tree no handle was made for yet ─────────────────
+      fresh()
+      answer_at_once = true -- `setup()` itself publishes, from a scan of its own
+      setup({ luals = true, diagnostics = true })
+      answer_at_once = false
+      fresh()
+
+      vim.cmd("DocMapAsyncSpec")
+      eq(#runs, 1, "diagnostics: no scan of their own on install before the command's")
+      eq(map(), nil, "diagnostics: the command returns first")
+      runs[1]()
+      ok((map() or ""):find("Demo.Thing", 1, true), "diagnostics: the map is written")
+
       -- ── no UI: nobody to keep typing, and `+qa` must not cut the run off ──
       fresh()
       with_ui(false)

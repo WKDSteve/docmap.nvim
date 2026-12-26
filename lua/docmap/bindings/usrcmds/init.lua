@@ -346,16 +346,16 @@ function M.setup(opts)
   ---which is the work the user asked for by naming a new tree.
   ---@param root string
   ---@param range integer[]?
-  ---@param rescans boolean? The action scans anew itself, so a handle made here does not scan on install: that
-  ---would be the same scan twice, and with `luals` two LuaLS runs.
+  ---@param install_opts { lazy: boolean?, scan_follows: boolean? }? How to make the handle, if there is none yet
+  ---(`registry.install`).
   ---@return Docmap.Bindings.Ctx
-  local function ctx_for(root, range, rescans)
+  local function ctx_for(root, range, install_opts)
     -- Always through `config.build`: a caller passing a partial table (the
     -- common case from a plugin spec's `opts`) would otherwise arrive here with
     -- no `out_dir`, no `command_name` and no `source`, and every downstream
     -- `cfg.x or default` would have to repeat the default list.
     local cfg = require("docmap.config").build(root, opts)
-    local handle = registry.get(cfg.root) or registry.install(cfg, { lazy = rescans })
+    local handle = registry.get(cfg.root) or registry.install(cfg, install_opts)
     ---@type Docmap.Bindings.Ctx
     local ctx
     ctx = {
@@ -449,7 +449,12 @@ function M.setup(opts)
       end
     end
 
-    local ctx = ctx_for(resolve_root(), range, action == "" or verb == "full" or verb == "check")
+    -- A handle made here must not scan on install for an action that scans anew itself (that would be the same
+    -- scan twice, and with `luals` two LuaLS runs, the first of them waited for), nor for `open`, which only
+    -- reads the written page.
+    local rescans = action == "" or verb == "full" or verb == "check"
+    local ctx =
+      ctx_for(resolve_root(), range, { lazy = rescans or verb == "open", scan_follows = rescans })
 
     -- Empty, and only empty, is the generate action. Anything typed that is
     -- not a known verb is a mistake, and saying so beats writing files.
