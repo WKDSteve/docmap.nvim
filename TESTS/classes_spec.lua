@@ -183,6 +183,32 @@ return function(H)
   eq(found["M.opts"], nil, "parameters in a table are no methods")
   eq(found["M.outer"], nil, "functions of the module are not those of the factory")
 
+  found = scan({
+    "local M = {}",
+    "function M.quoted(k)",
+    "  local function a() end",
+    "  local b = function() end",
+    "  return { ['a'] = a, [\"x\"] = b, [k] = a }",
+    "end",
+    "function M.nested()",
+    "  local function call()",
+    "    local function stop() end",
+    "  end",
+    "  local function flush() end",
+    "  return { call = call, stop = stop, flush = flush }",
+    "end",
+  })
+  same(
+    ids(found["M.quoted"].methods),
+    { "p.x#M.quoted.a", "p.x#M.quoted.x" },
+    "a key written as a string has no quotes, a computed one is left out"
+  )
+  same(
+    ids(found["M.nested"].methods),
+    { "p.x#M.nested.call", "p.x#M.nested.flush" },
+    "a local of an inner function is no method"
+  )
+
   -- 5. types: fields only, above a table or on their own
   found = scan({
     "---@class P.Opts",
