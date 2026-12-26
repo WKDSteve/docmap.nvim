@@ -88,6 +88,13 @@ M.list = {
   },
   {
     events = { "VimLeavePre" },
+    owner = "docmap.bindings.unwritten",
+    scope = "global",
+    lifetime = "Created by the first run that writes in the background; lives for the session.",
+    why = "Note under `stdpath('state')` that a map was not written because Neovim was quit during its run; the next `:DocMap` in that project says so. Writes nothing when no run is open.",
+  },
+  {
+    events = { "VimLeavePre" },
     owner = "docmap.editor.serve",
     scope = "global",
     lifetime = "Created by `lib.nvim.net.server` when `start()` first runs it (one hook for every server of the session); the socket itself is closed by `stop()`.",

@@ -116,6 +116,10 @@ instead of starting another language server. The same holds for `:DocMap`,
 (`--headless`, for example `+"DocMap full" +qa`) the command waits as before, so
 the map is written when it returns.
 
+Quitting Neovim before the "wrote" report loses that run: nothing is written and
+quitting is not held up. A message at exit would leave the terminal with
+Neovim's screen, so the next `:DocMap` in that project says it instead, once.
+
 Without it the Hierarchy tab still works off plain parent/child structure; the
 Types and Inheritance views say so explicitly rather than rendering blank.
 

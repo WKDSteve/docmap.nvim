@@ -455,6 +455,7 @@ function M.setup(opts)
     local rescans = action == "" or verb == "full" or verb == "check"
     local ctx =
       ctx_for(resolve_root(), range, { lazy = rescans or verb == "open", scan_follows = rescans })
+    require("docmap.bindings.unwritten").report(ctx)
 
     -- Empty, and only empty, is the generate action. Anything typed that is
     -- not a known verb is a mistake, and saying so beats writing files.

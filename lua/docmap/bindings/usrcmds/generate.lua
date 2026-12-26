@@ -65,6 +65,7 @@ end
 local function write(ctx, luals, progress, ir, findings)
   local docmap = require("docmap")
   local written = docmap.write_artifacts(ir, findings, ctx.cfg)
+  require("docmap.bindings.unwritten").clear(ctx.cfg.root)
   local tally = docmap.tally(findings)
 
   if progress then
@@ -135,10 +136,15 @@ function M.run(ctx, opts)
   -- problem: `lua-language-server --doc` over a whole tree is tens of seconds.
   -- It is visible because nothing here holds the main loop for that long
   -- (see bindings/progress.lua).
-  local progress = require("docmap.bindings.progress").create(
-    ctx,
-    luals and i18n.t("editor.progress.scanning-luals") or i18n.t("editor.progress.scanning")
-  )
+  local background = in_background(ctx, luals)
+  local text = i18n.t("editor.progress.scanning")
+  if background then
+    -- quitting before "wrote" loses the run, so the start says it
+    text = i18n.t("editor.progress.scanning-luals-write")
+  elseif luals then
+    text = i18n.t("editor.progress.scanning-luals")
+  end
+  local progress = require("docmap.bindings.progress").create(ctx, text)
 
   local function failed()
     if progress then
@@ -146,19 +152,30 @@ function M.run(ctx, opts)
     end
   end
 
-  if in_background(ctx, luals) then
-    ctx.handle.rescan_async(rescan_opts, function(ir, findings, err)
-      local ok, failure = false, err
-      if not err then
-        ok, failure = pcall(write, ctx, luals, progress, ir, findings)
+  if background then
+    local ended = require("docmap.bindings.unwritten").begin(ctx.cfg.root)
+    local started, start_err = pcall(
+      ctx.handle.rescan_async,
+      rescan_opts,
+      function(ir, findings, err)
+        ended()
+        local ok, failure = false, err
+        if not err then
+          ok, failure = pcall(write, ctx, luals, progress, ir, findings)
+        end
+        if not ok then
+          failed()
+          ctx.notify.error(tostring(failure))
+        elseif on_done then
+          on_done()
+        end
       end
-      if not ok then
-        failed()
-        ctx.notify.error(tostring(failure))
-      elseif on_done then
-        on_done()
-      end
-    end)
+    )
+    if not started then
+      ended()
+      failed()
+      error(start_err, 0)
+    end
     return
   end
 
