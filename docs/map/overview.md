@@ -3,7 +3,7 @@
 > **Generated** by `docmap`. Do not edit by hand — run `:DocMap`
 > (or `nvim --headless -l scripts/gen_map.lua`) to regenerate.
 
-**8 modules** · 8 namespaces · 178 helper files
+**8 modules** · 8 namespaces · 179 helper files
 
 The [interactive map](index.html) has filtering, full descriptions and
 source links; this page is the version the code host renders directly.
@@ -54,6 +54,7 @@ flowchart LR
   nlua_docmap_bindings_docs_lua["docmap.bindings.docs"]
   nlua_docmap_bindings_keymaps_lua["docmap.bindings.keymaps"]
   nlua_docmap_bindings_progress_lua["docmap.bindings.progress"]
+  nlua_docmap_bindings_unwritten_lua["docmap.bindings.unwritten"]
   nlua_docmap_bindings_usrcmds["docmap.bindings.usrcmds"]
   nlua_docmap_config_DEFAULTS_lua["docmap.config.DEFAULTS"]
   nlua_docmap_config_file_lua["docmap.config.file"]
@@ -144,7 +145,9 @@ flowchart LR
   nlua_docmap_bindings_docs_lua --> nlua_docmap_editor_browse
   nlua_docmap_bindings_keymaps_lua --> nlua_docmap_core_i18n
   nlua_docmap_bindings_progress_lua --> nlua_docmap_core_soft_require_lua
+  nlua_docmap_bindings_unwritten_lua --> nlua_docmap_core_i18n
   nlua_docmap_bindings_usrcmds --> nlua_docmap_bindings_progress_lua
+  nlua_docmap_bindings_usrcmds --> nlua_docmap_bindings_unwritten_lua
   nlua_docmap_bindings_usrcmds --> nlua_docmap_config_DEFAULTS_lua
   nlua_docmap_bindings_usrcmds --> nlua_docmap_core_annotate_lua
   nlua_docmap_bindings_usrcmds --> nlua_docmap_core_calls_lua
