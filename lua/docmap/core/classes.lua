@@ -160,6 +160,41 @@ local function span(node)
   return first + 1, last + 1
 end
 
+---The name a table field gives its value: `a =`, `["a"] =` or `['a'] =`. nil for a computed key (`[k] =`).
+---@param field TSNode
+---@param src string
+---@return string|nil
+local function key_of(field, src)
+  local name = field:field("name")[1]
+  if not name then
+    return nil
+  end
+  if name:type() == "string" then
+    local content = name:field("content")[1]
+    return content and text(content, src) or nil
+  end
+  return not text(field, src):find("^%[") and text(name, src) or nil
+end
+
+---Whether a function stands among the statements of `body` itself. A local of a function or block further in has no
+---name any more where the table is returned.
+---@param node TSNode
+---@param body TSNode
+---@return boolean
+local function on_top(node, body)
+  local stmt = node
+  if stmt:type() == "function_definition" then
+    stmt = stmt:parent():parent()
+  end
+  local parent = stmt:parent()
+  if parent:type() == "variable_declaration" then
+    parent = parent:parent()
+  end
+  local _, _, at = parent:start()
+  local _, _, top = body:start()
+  return parent:type() == body:type() and at == top
+end
+
 ---The functions the body of `all[i]` puts into a table that it returns: written in the table, defined on a local
 ---table, or a local function of that body named as a value (`return { call = call }`).
 ---@param all { name: string, node: TSNode, line: integer, line_end: integer }[]  every named function, in file order
@@ -196,7 +231,7 @@ local function built(all, i, src)
         members[owner],
         { name = name, node = f.node, line = f.line, line_end = f.line_end }
       )
-    elseif f.name:match("^[%a_][%w_]*$") then
+    elseif f.name:match("^[%a_][%w_]*$") and on_top(f.node, body) then
       inner[f.name] = f
     end
   end
@@ -213,14 +248,13 @@ local function built(all, i, src)
         local found = {}
         for field in value:iter_children() do
           local v = field:type() == "field" and field:field("value")[1]
-          local key = v and field:field("name")[1]
+          local key = v and key_of(field, src)
           if key and v:type() == "function_definition" then
             local first, last = span(v)
-            found[#found + 1] = { name = text(key, src), node = v, line = first, line_end = last }
+            found[#found + 1] = { name = key, node = v, line = first, line_end = last }
           elseif key and v:type() == "identifier" and inner[text(v, src)] then
             local f = inner[text(v, src)]
-            found[#found + 1] =
-              { name = text(key, src), node = f.node, line = f.line, line_end = f.line_end }
+            found[#found + 1] = { name = key, node = f.node, line = f.line, line_end = f.line_end }
           end
         end
         return found
