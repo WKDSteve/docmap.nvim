@@ -600,7 +600,8 @@ saying what a schema bump is allowed to do to you. This section is both.
 - **`classes` on a node** (Lua files only) lists the classes and objects read from the source alone, without
   LuaLS: `id` (`<module>#<name>`), `name`, `kind` (`class`, `object`, `type`, `module`), `reason` (`annotation`,
   `index`, `factory`, `user`), `constructor`, `methods`, `fields`, `extends`, `line`, `line_end`, and `patterns`
-  when the map was made with them. A comment line `-- docmap: class` or `-- docmap: table` above the table or the
+  when the map was made with them. An object's `methods` are the functions of the table its factory returns, also
+  local ones named there (`{ call = call }`). A comment line `-- docmap: class` or `-- docmap: table` above the table or the
   factory overrides the detection. `null` or missing means "not read for this language", `[]` "read, none found". The field
   is additive and did not bump `meta.schema`.
 

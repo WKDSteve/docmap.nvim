@@ -160,18 +160,19 @@ local function span(node)
   return first + 1, last + 1
 end
 
----How many functions the body of `all[i]` puts into a table that it returns.
----@param all { name: string, node: TSNode }[]  every named function of the file, in file order
+---The functions the body of `all[i]` puts into a table that it returns: written in the table, defined on a local
+---table, or a local function of that body named as a value (`return { call = call }`).
+---@param all { name: string, node: TSNode, line: integer, line_end: integer }[]  every named function, in file order
 ---@param i integer
 ---@param src string
----@return integer count, string|nil var
+---@return { name: string, node: TSNode, line: integer, line_end: integer }[] members, string|nil var
 local function built(all, i, src)
   local fn = all[i].node
   local body = fn:field("body")[1]
   if not body then
-    return 0
+    return {}
   end
-  local locals, members = {}, {}
+  local locals, members, inner = {}, {}, {}
   for stmt in body:iter_children() do
     if stmt:type() == "variable_declaration" then
       local var = text(stmt, src):match("^local%s+([%a_][%w_]*)[^=\n]-=%s*{")
@@ -180,18 +181,23 @@ local function built(all, i, src)
       end
     end
   end
-  if next(locals) then
-    -- the functions written inside this one follow it in the file's list
-    local _, _, stop = fn:end_()
-    for j = i + 1, #all do
-      local _, _, start = all[j].node:start()
-      if start >= stop then
-        break
-      end
-      local owner = all[j].name:match("^([%a_][%w_]*)[.:][%a_][%w_]*$")
-      if owner and locals[owner] then
-        members[owner] = (members[owner] or 0) + 1
-      end
+  -- the functions written inside this one follow it in the file's list
+  local _, _, stop = fn:end_()
+  for j = i + 1, #all do
+    local f = all[j]
+    local _, _, start = f.node:start()
+    if start >= stop then
+      break
+    end
+    local owner, name = f.name:match("^([%a_][%w_]*)[.:]([%a_][%w_]*)$")
+    if owner and locals[owner] then
+      members[owner] = members[owner] or {}
+      table.insert(
+        members[owner],
+        { name = name, node = f.node, line = f.line, line_end = f.line_end }
+      )
+    elseif f.name:match("^[%a_][%w_]*$") then
+      inner[f.name] = f
     end
   end
   for stmt in body:iter_children() do
@@ -200,22 +206,28 @@ local function built(all, i, src)
       local value = list and list:named_child_count() == 1 and list:named_child(0)
       if value and value:type() == "identifier" then
         local var = text(value, src)
-        if (members[var] or 0) > 0 then
+        if members[var] then
           return members[var], var
         end
       elseif value and value:type() == "table_constructor" then
-        local count = 0
+        local found = {}
         for field in value:iter_children() do
           local v = field:type() == "field" and field:field("value")[1]
-          if v and v:type() == "function_definition" and field:field("name")[1] then
-            count = count + 1
+          local key = v and field:field("name")[1]
+          if key and v:type() == "function_definition" then
+            local first, last = span(v)
+            found[#found + 1] = { name = text(key, src), node = v, line = first, line_end = last }
+          elseif key and v:type() == "identifier" and inner[text(v, src)] then
+            local f = inner[text(v, src)]
+            found[#found + 1] =
+              { name = text(key, src), node = f.node, line = f.line, line_end = f.line_end }
           end
         end
-        return count
+        return found
       end
     end
   end
-  return 0
+  return {}
 end
 
 ---@param src string  the file's content
@@ -379,24 +391,35 @@ function M.scan_source(src, rel)
   for i, f in ipairs(functions) do
     local doc = read_doc(doc_above(lines, f.line))
     -- an object needs a table and a `return`: most functions are ruled out without looking at their tree
-    local count, var = 0, nil
+    local members, var = {}, nil
     if text(f.node, src):find("{", 1, true) then
-      count, var = built(functions, i, src)
+      members, var = built(functions, i, src)
     end
-    local is_object = count >= 2 and not constructors[f]
+    local is_object = #members >= 2 and not constructors[f]
     if doc.user == "class" and not constructors[f] then
       is_object = true
     elseif doc.user == "table" then
       is_object = false
     end
     if is_object then
+      local name, methods = doc.returns or f.name, {}
+      for _, m in ipairs(members) do
+        methods[#methods + 1] = {
+          id = module .. "#" .. name .. "." .. m.name,
+          name = m.name,
+          line = m.line,
+          line_end = m.line_end,
+          params = params(m.node, src),
+          self = params(m.node, src)[1] == "self",
+        }
+      end
       add({
-        name = doc.returns or f.name,
+        name = name,
         var = var,
         kind = "object",
         reason = doc.user and "user" or "factory",
         constructor = module .. "#" .. f.name,
-        methods = {},
+        methods = methods,
         fields = {},
         extends = {},
         line = f.line,

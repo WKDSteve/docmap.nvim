@@ -153,6 +153,36 @@ return function(H)
   })
   ok(found["M.io"] ~= nil, "factory written on one line: object")
 
+  -- the shape of lib.nvim's throttle.new: local functions of the factory, returned by name
+  found = scan({
+    "local M = {}",
+    "---@return P.Handle",
+    "function M.new(fn)",
+    "  local start",
+    "  start = function() end",
+    "  local function call() start() end",
+    "  local function cancel() end",
+    "  return { call = call, stop = cancel }",
+    "end",
+    "function M.opts(name, fn)",
+    "  return { name = name, fn = fn }",
+    "end",
+    "local function a() end",
+    "local function b() end",
+    "function M.outer()",
+    "  return { a = a, b = b }",
+    "end",
+    "return { a = a, b = b }",
+  })
+  eq(found["P.Handle"].kind, "object", "named local functions: object")
+  same(
+    ids(found["P.Handle"].methods),
+    { "p.x#P.Handle.call", "p.x#P.Handle.stop" },
+    "named local functions: the methods, under the names of the table"
+  )
+  eq(found["M.opts"], nil, "parameters in a table are no methods")
+  eq(found["M.outer"], nil, "functions of the module are not those of the factory")
+
   -- 5. types: fields only, above a table or on their own
   found = scan({
     "---@class P.Opts",
