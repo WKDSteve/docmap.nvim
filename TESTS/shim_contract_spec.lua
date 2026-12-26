@@ -257,6 +257,9 @@ return function(H)
     lines = "lua",
     read = "lua",
     write = "lua",
+    -- The uv timer that bounds `core/luals.lua`'s run_async, which the standalone build never reaches (no --full).
+    is_closing = "nvim_only",
+    stop = "nvim_only",
     -- The methods of `lib.nvim.registry` (core/lang_registry.lua): a plain
     -- Lua object, nothing the shim has to provide. `find` is listed above.
     all = "lua_object",
