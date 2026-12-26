@@ -188,7 +188,7 @@ end
 ---Defensive on purpose: this file lives in the user's state directory, where
 ---it can be edited, truncated by a full disk, or written by an older version
 ---of this plugin. A malformed entry must cost that root its pins, never an
----error on `:DocBrowse`.
+---error on `:DocBrowse`. What is dropped here is copied aside first (`read_disk`).
 ---@param raw any
 ---@return table
 local function normalize(raw)
@@ -249,9 +249,26 @@ local function keep_broken(path, raw)
   return ok, err
 end
 
----The file as it is now.
+---Whether everything `was` holds is still in `is`; what only `is` has (the defaults `normalize` adds) does not count.
+---@param was any
+---@param is any
+---@return boolean
+local function kept_all(was, is)
+  if type(was) ~= "table" or type(is) ~= "table" then
+    return was == is
+  end
+  for key, value in pairs(was) do
+    if not kept_all(value, is[key]) then
+      return false
+    end
+  end
+  return true
+end
+
+---The file as it is now. One that loses something on the way through `normalize` (an entry or a value of the wrong
+---shape, pins over the cap) is copied like a broken one, since the next write holds only what is left.
 ---@return table
----@return string? err Set when the file must not be replaced: it cannot be read, or it is broken and has no copy.
+---@return string? err Set when the file must not be replaced: it cannot be read, or it needs a copy and has none.
 read_disk = function()
   local path = M.path()
   local raw, read_err = require("lib.nvim.fs.read")(path)
@@ -264,11 +281,15 @@ read_disk = function()
   end
   local ok, decoded = pcall(vim.json.decode, raw, { luanil = { object = true, array = true } })
   -- a number or a list decodes too, but is no store: writing one over it loses it just the same
-  if not ok or type(decoded) ~= "table" or (next(decoded) ~= nil and vim.islist(decoded)) then
-    local kept, keep_err = keep_broken(path, raw)
-    return {}, not kept and tostring(keep_err) or nil
+  local store = {}
+  if ok and type(decoded) == "table" and (next(decoded) == nil or not vim.islist(decoded)) then
+    store = normalize(decoded)
+    if kept_all(decoded, store) then
+      return store
+    end
   end
-  return normalize(decoded)
+  local kept, keep_err = keep_broken(path, raw)
+  return store, not kept and tostring(keep_err) or nil
 end
 
 ---@param root string

@@ -133,11 +133,45 @@ return function(H)
     eq(bytes_of(file .. ".corrupt.4"), "{third", "kept once the copy can be made")
     ok(ids(read().current):find("waiting", 1, true), "and the pin is written")
 
+    -- single entries of the wrong shape are dropped by the next write: the file is copied first
+    local function wrong_entry(id)
+      return vim.json.encode({
+        [root] = { current = { pin(id), { mode = "call" } }, saved = { odd = "not a list" } },
+        ["other-root"] = "not an entry",
+      })
+    end
+    local partly = wrong_entry("partly")
+    put(file, partly)
+    ok(change("after-partly"))
+    eq(
+      bytes_of(file .. ".corrupt.5"),
+      partly,
+      "a store with single wrong entries is kept as it was"
+    )
+    ok(ids(read().current):find("partly", 1, true), "the good pins stay")
+    ok(change("after-clean"))
+    eq(bytes_of(file .. ".corrupt.6"), nil, "a store that loses nothing is not copied")
+
+    -- without the function, or without a copy, such a file is not replaced
+    local partly_locked = wrong_entry("partly-locked")
+    put(file, partly_locked)
+    local had = package.loaded[name]
+    package.loaded[name] = function(path)
+      return path .. ".corrupt.6", false, "write failed: ENOSPC"
+    end
+    local ran_partly, flushed_partly = pcall(change, "partly-full")
+    package.loaded[name] = had
+    ok(ran_partly, tostring(flushed_partly))
+    eq(flushed_partly, false, "nothing is dropped from a file whose copy failed")
+    eq(bytes_of(file), partly_locked, "the file is untouched")
+    ok(store.flush())
+    eq(bytes_of(file .. ".corrupt.6"), partly_locked, "kept once there is room")
+
     -- the copy itself fails (a full disk): the same, with the reason of the copy
     put(file, "{fourth")
     local real_quarantine = package.loaded[name]
     package.loaded[name] = function(path)
-      return path .. ".corrupt.5", false, "write failed: ENOSPC"
+      return path .. ".corrupt.7", false, "write failed: ENOSPC"
     end
     local ran_full, flushed_full, why_full = pcall(change, "disk-full")
     package.loaded[name] = real_quarantine
@@ -145,9 +179,9 @@ return function(H)
     eq(flushed_full, false, "nothing is written over a broken file whose copy failed")
     ok(tostring(why_full):find("ENOSPC", 1, true), "the reason of the copy is given")
     eq(bytes_of(file), "{fourth", "the broken file is untouched")
-    eq(bytes_of(file .. ".corrupt.5"), nil, "and there is no copy yet")
+    eq(bytes_of(file .. ".corrupt.7"), nil, "and there is no copy yet")
     ok(store.flush())
-    eq(bytes_of(file .. ".corrupt.5"), "{fourth", "kept once there is room")
+    eq(bytes_of(file .. ".corrupt.7"), "{fourth", "kept once there is room")
     ok(ids(read().current):find("disk-full", 1, true), "and the pin is written")
 
     -- a file that is there but cannot be read is not replaced either
