@@ -706,6 +706,11 @@ function M.write_artifacts(ir, findings, opts)
   return written
 end
 
+---The exports on their way, by the file they write: two pandoc runs on one file would write over each other. A
+---call that comes while one runs is kept (the newest one wins, every caller is answered) and runs after it.
+---@type table<string, { next: { ir: Docmap.IR, findings: Docmap.Finding[], opts: Docmap.Opts, callbacks: function[] }? }>
+local pdf_running = {}
+
 ---Writes `overview.pdf` via pdfport.nvim (github.com/WKDSteve/
 ---pdfport.nvim, optional dependency, soft-required) -- byte-for-byte the
 ---same content `overview.md` gets, just handed to pdfport as text instead of
@@ -752,19 +757,53 @@ function M.write_pdf_artifact(ir, findings, opts, callback)
   end
   local rel = out_dir .. "/overview.pdf"
 
-  pdfport.create({
-    text = M.render.markdown(ir, findings, opts),
-    from = "markdown",
-    output = root .. "/" .. rel,
-    on_conflict = "overwrite",
-    __callback = function(result)
-      if result.status == "ok" then
-        callback(true, rel)
-      else
-        callback(false, result.error or "pdfport export failed")
-      end
-    end,
-  })
+  local output = root .. "/" .. rel
+  local running = pdf_running[output]
+  if running then
+    local callbacks = running.next and running.next.callbacks or {}
+    callbacks[#callbacks + 1] = callback
+    running.next = { ir = ir, findings = findings, opts = opts, callbacks = callbacks }
+    return
+  end
+  local job = {}
+  pdf_running[output] = job
+
+  ---@param done boolean
+  ---@param answer string
+  local function settle(done, answer)
+    if pdf_running[output] ~= job then
+      return
+    end
+    pdf_running[output] = nil
+    local after = job.next
+    if after then
+      M.write_pdf_artifact(after.ir, after.findings, after.opts, function(is_ok, msg)
+        for _, cb in ipairs(after.callbacks) do
+          cb(is_ok, msg)
+        end
+      end)
+    end
+    callback(done, answer)
+  end
+
+  local started, start_err = pcall(function()
+    pdfport.create({
+      text = M.render.markdown(ir, findings, opts),
+      from = "markdown",
+      output = output,
+      on_conflict = "overwrite",
+      __callback = function(result)
+        if result.status == "ok" then
+          settle(true, rel)
+        else
+          settle(false, result.error or "pdfport export failed")
+        end
+      end,
+    })
+  end)
+  if not started then
+    settle(false, tostring(start_err))
+  end
 end
 
 ---Scan, check and render everything into `opts.out_dir`.

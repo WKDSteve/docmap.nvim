@@ -82,5 +82,49 @@ return function(H)
     ok(create_opts.text:find("module map"), "pdfport.create() gets the rendered overview as text")
   end
 
+  -- ------------------------------------------- one file, one run at a time
+  do
+    reset_pdfport()
+    local started = {}
+    package.loaded["pdfport"] = {
+      can_create = function()
+        return true
+      end,
+      create = function(create_call_opts)
+        started[#started + 1] = create_call_opts
+      end,
+    }
+    local answers = {}
+    for i = 1, 3 do
+      docmap.write_pdf_artifact(ir, findings, opts, function(is_ok)
+        answers[#answers + 1] = { i, is_ok }
+      end)
+    end
+    eq(#started, 1, "a second export of the same file waits for the first")
+    started[1].__callback({ status = "ok" })
+    eq(#started, 2, "what came meanwhile runs once, after it")
+    eq(#answers, 1, "only the first is answered so far")
+    started[2].__callback({ status = "ok" })
+    eq(#started, 2, "nothing is left")
+    eq(#answers, 3, "every caller is answered")
+
+    -- a create that raises does not leave the file taken
+    package.loaded["pdfport"].create = function()
+      error("boom")
+    end
+    local got
+    docmap.write_pdf_artifact(ir, findings, opts, function(is_ok, msg)
+      got = { is_ok, msg }
+    end)
+    eq(got[1], false, "a raising create is reported")
+    package.loaded["pdfport"].create = function(create_call_opts)
+      create_call_opts.__callback({ status = "ok" })
+    end
+    docmap.write_pdf_artifact(ir, findings, opts, function(is_ok)
+      got = { is_ok }
+    end)
+    eq(got[1], true, "and the next export runs")
+  end
+
   reset_pdfport()
 end
