@@ -271,6 +271,7 @@ return function(H)
     -- `core/scan_cache.lua`: the object `scan_cache.open` returns, a plain Lua table with a metatable.
     file = "lua_object",
     key = "lua_object",
+    classes = "lua_object",
     markers = "lua_object",
     parser = "lua_object",
     prune = "lua_object",

@@ -822,7 +822,8 @@ return [[
   var mapHasTypes = null;
   function hasTypeDetail(){
     if(mapHasTypes === null){
-      mapHasTypes = mapHasDetail;
+      mapHasTypes = typeof mapHasDetail === "boolean" ? mapHasDetail
+        : IR.nodes.some(function(n){ return !!(n.types_detail && n.types_detail.length); });
     }
     return mapHasTypes;
   }
