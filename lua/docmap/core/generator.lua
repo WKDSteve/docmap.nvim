@@ -33,13 +33,14 @@ function M.stamp(dir)
     -- only a checkout of its own: an install inside another repository must not take that one's time.
     -- `--git-dir` also wins over the `GIT_DIR` a git hook sets.
     if (vim.uv or vim.loop).fs_stat(git_dir) then
-      local ok, result = pcall(function()
-        return vim
-          .system({ "git", "--git-dir=" .. git_dir, "log", "-1", "--format=%ct" }, { text = true })
-          :wait(5000)
+      local ok, out = pcall(function()
+        local git_read = require("docmap.core.git_read")
+        local text =
+          vim.fn.system(git_read.cmd({ "--git-dir=" .. git_dir, "log", "-1", "--format=%ct" }, dir))
+        return vim.v.shell_error == 0 and text or nil
       end)
-      if ok and result and result.code == 0 then
-        known[dir] = tonumber((result.stdout or ""):match("%d+")) or false
+      if ok and out then
+        known[dir] = tonumber(out:match("%d+")) or false
       end
     end
   end

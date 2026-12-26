@@ -78,10 +78,10 @@ return function(H)
         said[#said + 1] = text
       end,
     }
-    io.stderr, io.stdout = sink, sink
+    io.stderr, io.stdout = sink, sink -- luacheck: ignore 122
     local done, code =
       pcall(require("docmap.core.cli").run, require("docmap.config").build(root), { "--check" })
-    io.stderr, io.stdout = stderr, stdout
+    io.stderr, io.stdout = stderr, stdout -- luacheck: ignore 122
     assert(done, code)
     return code, table.concat(said)
   end

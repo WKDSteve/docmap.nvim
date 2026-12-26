@@ -257,6 +257,7 @@ flowchart LR
   nlua_docmap_core_functions_lua --> nlua_docmap_core_snippet_lua
   nlua_docmap_core_functions_lua --> nlua_docmap_core_symbols_lua
   nlua_docmap_core_functions_lua --> nlua_docmap_core_ts_parse_lua
+  nlua_docmap_core_generator_lua --> nlua_docmap_core_git_read_lua
   nlua_docmap_core_history_lua --> nlua_docmap_core_deps_lua
   nlua_docmap_core_history_lua --> nlua_docmap_core_i18n
   nlua_docmap_core_history_lua --> nlua_docmap_core_telemetry_join_lua
