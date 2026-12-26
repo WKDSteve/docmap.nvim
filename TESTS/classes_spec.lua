@@ -138,6 +138,12 @@ return function(H)
   eq(found["M.pair"].kind, "object", "factory with a literal table: object")
   eq(found["M.pair"].reason, "factory", "factory: reason")
 
+  found = scan({
+    "local M = {}",
+    "function M.io() return { open = function() end, close = function() end } end",
+  })
+  ok(found["M.io"] ~= nil, "factory written on one line: object")
+
   -- 5. types: fields only, above a table or on their own
   found = scan({
     "---@class P.Opts",

@@ -372,7 +372,7 @@ function M.scan_source(src, rel)
     local doc = read_doc(doc_above(lines, f.line))
     -- an object needs a table and a `return`: most functions are ruled out without looking at their tree
     local count, var = 0, nil
-    if f.node:end_() - f.node:start() > 0 and text(f.node, src):find("{", 1, true) then
+    if text(f.node, src):find("{", 1, true) then
       count, var = built(functions, i, src)
     end
     local is_object = count >= 2 and not constructors[f]
