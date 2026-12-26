@@ -46,36 +46,24 @@ local function report_timing(ctx, ir)
   ctx.notify.info(i18n.t("editor.generate.timing", { lines = table.concat(lines, "\n") }))
 end
 
----Rescan and write. `opts.luals` is the `full` variant.
+---Whether this scan goes on in the background. Only a LuaLS pass is worth it, and only where somebody is there
+---to keep typing: without a UI, `+"DocMap full" +qa` would quit before anything is written.
 ---@param ctx Docmap.Bindings.Ctx
----@param opts { luals: boolean? }?
----@raises string Re-raised from `ctx.handle.rescan` when the scan itself fails (e.g. `opts.root` gone missing under the handle); the progress indicator is closed first so a failed scan doesn't leave it stuck.
-function M.run(ctx, opts)
+---@param luals boolean? Asked for on this call (`:DocMap full`); the handle's own `opts.luals` counts too.
+---@return boolean
+local function in_background(ctx, luals)
+  local configured = (ctx.handle.cfg or ctx.cfg).luals
+  return (luals or configured) and #vim.api.nvim_list_uis() > 0 or false
+end
+
+---What `run` does with a finished scan: write the artifacts and report.
+---@param ctx Docmap.Bindings.Ctx
+---@param luals boolean
+---@param progress table?
+---@param ir Docmap.IR
+---@param findings Docmap.Finding[]
+local function write(ctx, luals, progress, ir, findings)
   local docmap = require("docmap")
-  local luals = opts and opts.luals or false
-
-  -- Indeterminate rather than counted: `rescan` hands back a finished IR, so
-  -- there is no per-module tick to report without threading a callback through
-  -- the whole pipeline — and that pipeline must not know about the UI. What the
-  -- user actually needs here is "still working", which is the `full` variant's
-  -- problem: `lua-language-server --doc` over a whole tree is tens of seconds,
-  -- and it only becomes visible at all because `core/luals.lua` waits with
-  -- `vim.wait` (see bindings/progress.lua).
-  local progress = require("docmap.bindings.progress").create(
-    ctx,
-    luals and i18n.t("editor.progress.scanning-luals") or i18n.t("editor.progress.scanning")
-  )
-
-  local ok_rescan, ir, findings = pcall(ctx.handle.rescan, luals and { luals = true } or nil)
-  if not ok_rescan then
-    -- Close the indicator before re-raising, or a failed scan leaves it stuck
-    -- in the statusline for the rest of the session.
-    if progress then
-      progress:finish(i18n.t("editor.progress.scan-failed"))
-    end
-    error(ir, 0)
-  end
-
   local written = docmap.write_artifacts(ir, findings, ctx.cfg)
   local tally = docmap.tally(findings)
 
@@ -128,11 +116,72 @@ function M.run(ctx, opts)
   end
 end
 
----Rescan and report, writing nothing. What the pre-commit hook runs.
+---Rescan and write. `opts.luals` is the `full` variant.
+---
+---With LuaLS in a running editor this returns before the map is written (`in_background`); what has to happen
+---after the writing goes into `opts.on_done`, which is called in both cases and only when the writing worked.
 ---@param ctx Docmap.Bindings.Ctx
-function M.check(ctx)
+---@param opts { luals: boolean?, on_done: fun()? }?
+---@raises string Re-raised from `ctx.handle.rescan` when the scan itself fails (e.g. `opts.root` gone missing under the handle); the progress indicator is closed first so a failed scan doesn't leave it stuck. A run in the background reports the failure instead.
+function M.run(ctx, opts)
+  local luals = opts and opts.luals or false
+  local on_done = opts and opts.on_done
+  local rescan_opts = luals and { luals = true } or nil
+
+  -- Indeterminate rather than counted: `rescan` hands back a finished IR, so
+  -- there is no per-module tick to report without threading a callback through
+  -- the whole pipeline — and that pipeline must not know about the UI. What the
+  -- user actually needs here is "still working", which is the `full` variant's
+  -- problem: `lua-language-server --doc` over a whole tree is tens of seconds.
+  -- It is visible because nothing here holds the main loop for that long
+  -- (see bindings/progress.lua).
+  local progress = require("docmap.bindings.progress").create(
+    ctx,
+    luals and i18n.t("editor.progress.scanning-luals") or i18n.t("editor.progress.scanning")
+  )
+
+  local function failed()
+    if progress then
+      progress:finish(i18n.t("editor.progress.scan-failed"))
+    end
+  end
+
+  if in_background(ctx, luals) then
+    ctx.handle.rescan_async(rescan_opts, function(ir, findings, err)
+      local ok, failure = false, err
+      if not err then
+        ok, failure = pcall(write, ctx, luals, progress, ir, findings)
+      end
+      if not ok then
+        failed()
+        ctx.notify.error(tostring(failure))
+      elseif on_done then
+        on_done()
+      end
+    end)
+    return
+  end
+
+  local ok_rescan, ir, findings = pcall(ctx.handle.rescan, rescan_opts)
+  if not ok_rescan then
+    -- Close the indicator before re-raising, or a failed scan leaves it stuck
+    -- in the statusline for the rest of the session.
+    failed()
+    error(ir, 0)
+  end
+
+  write(ctx, luals, progress, ir, findings)
+  if on_done then
+    on_done()
+  end
+end
+
+---What `check` does with a finished scan.
+---@param ctx Docmap.Bindings.Ctx
+---@param findings Docmap.Finding[]
+---@param later boolean The command returned long ago: the quickfix window must not take the cursor.
+local function report_check(ctx, findings, later)
   local docmap = require("docmap")
-  local _, findings = ctx.handle.rescan()
   report_unmatched_excludes(ctx)
   local tally = docmap.tally(findings)
   local counts = {
@@ -170,7 +219,39 @@ function M.check(ctx)
       }
     end
   end
-  list.qf(items, i18n.t("editor.qf.drift"), { open = "auto" })
+  local focus
+  if later then
+    focus = "source"
+  end
+  list.qf(items, i18n.t("editor.qf.drift"), { open = "auto", focus = focus })
+end
+
+---Rescan and report, writing nothing. What the pre-commit hook runs.
+---
+---With LuaLS configured, a running editor gets the report when it is ready, like `run`.
+---@param ctx Docmap.Bindings.Ctx
+function M.check(ctx)
+  if in_background(ctx) then
+    local progress =
+      require("docmap.bindings.progress").create(ctx, i18n.t("editor.progress.scanning-luals"))
+    ctx.handle.rescan_async(nil, function(_, findings, err)
+      if err then
+        if progress then
+          progress:finish(i18n.t("editor.progress.scan-failed"))
+        end
+        ctx.notify.error(err)
+        return
+      end
+      if progress then
+        progress:finish()
+      end
+      report_check(ctx, findings, true)
+    end)
+    return
+  end
+
+  local _, findings = ctx.handle.rescan()
+  report_check(ctx, findings, false)
 end
 
 return M

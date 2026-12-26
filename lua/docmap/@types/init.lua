@@ -944,6 +944,7 @@
 ---@field callers fun(fn_key: string): Docmap.Edge[] Call edges into a function, same key scheme.
 ---@field scanned fun(): boolean Has the tree been scanned yet? False only for a lazy install (what `setup()` registers) that nothing has read: `ir()`, `findings()`, the graph queries and `node()` scan on first use, so a cheap caller such as completion asks this first instead of paying for the scan.
 ---@field rescan fun(opts?: { luals?: boolean }): Docmap.IR, Docmap.Finding[] Force a rescan now; notifies `on_change` subscribers same as a watch-triggered one.
+---@field rescan_async fun(opts?: { luals?: boolean }, on_done?: fun(ir: Docmap.IR?, findings: Docmap.Finding[]?, err: string?)): boolean `rescan` without the wait for lua-language-server (`scan_full_async`): returns at once, then notifies the subscribers and calls `on_done`. A call while a run of the same kind (with LuaLS or without) is on its way joins it and returns false.
 ---@field on_change fun(cb: fun(ir: Docmap.IR, findings: Docmap.Finding[])): fun() Subscribe; returns an unsubscribe function.
 ---@field uninstall fun() Equivalent to `docmap.uninstall(handle)`.
 
@@ -951,6 +952,7 @@
 ---@field scan fun(opts: Docmap.Opts): Docmap.IR
 ---@field check fun(ir: Docmap.IR, opts: Docmap.Opts): Docmap.Finding[]
 ---@field scan_full fun(opts: Docmap.Opts): Docmap.IR, Docmap.Finding[] `scan` + optional LuaLS merge (`opts.luals`) + `check`, in one call. What `generate()` and `install()` both build on.
+---@field scan_full_async fun(opts: Docmap.Opts, on_done: fun(ir: Docmap.IR?, findings: Docmap.Finding[]?, err: string?)) `scan_full` for a running editor: the wait for lua-language-server does not hold up the caller.
 ---@field generate fun(opts: Docmap.Opts): Docmap.IR, Docmap.Finding[], string[]
 ---@field install fun(opts: Docmap.Opts): Docmap.Handle
 ---@field uninstall fun(handle: Docmap.Handle|string): boolean Accepts a handle or a root path.

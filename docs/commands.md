@@ -106,6 +106,16 @@ A smaller run stays synchronous.
 edges and inheritance edges merged into the IR. Opt-in per invocation because a
 full-tree `lua-language-server --doc` run costs several real seconds.
 
+The command does not hold up the editor while the language server runs: it
+returns at once, a progress indicator stays, and the map is written and reported
+when the answer is there. The scan itself runs then, in one piece, so it sees the
+tree as it is at that moment. A second `full` in the meantime joins the run
+instead of starting another language server. The same holds for `:DocMap`,
+`:DocMap check` and the watch when your own config sets `luals = true`; a
+`check` that answers later leaves the cursor where it is. Without a UI
+(`--headless`, for example `+"DocMap full" +qa`) the command waits as before, so
+the map is written when it returns.
+
 Without it the Hierarchy tab still works off plain parent/child structure; the
 Types and Inheritance views say so explicitly rather than rendering blank.
 

@@ -26,20 +26,19 @@ function M.available()
   return vim.fn.executable("lua-language-server") == 1
 end
 
----Run `lua-language-server --doc` over `root/source` and return its parsed
----`doc.json`.
----
----Blocking (the CLI/`:DocMap full` callers need a result before continuing),
----but built on the async `spawn_capture` + a bounded `vim.wait` rather than a
----bare `vim.system(...):wait()`, so a hung `lua-language-server` process times
----out instead of freezing the caller indefinitely.
----@param root string Absolute repository root.
----@param source string Directory to scan, relative to `root`.
----@param opts? { timeout_ms?: integer }
----@return table? doc_json Parsed `doc.json` array, or nil on failure.
----@return string? err Set when `doc_json` is nil.
-function M.run(root, source, opts)
-  opts = opts or {}
+---One `--doc` run, set up but not started.
+---@class Docmap.Luals.Job
+---@field argv string[]
+---@field out_dir string Where `--doc` writes `doc.json`.
+---@field timeout_ms integer
+
+---Everything `run` and `run_async` share before the process starts.
+---@param root string
+---@param source string
+---@param opts { timeout_ms?: integer }
+---@return Docmap.Luals.Job? job
+---@return string? err Set when `job` is nil.
+local function prepare(root, source, opts)
   if not M.available() then
     return nil, "lua-language-server not found on PATH; install it and run the scan again"
   end
@@ -60,27 +59,36 @@ function M.run(root, source, opts)
     return nil, "cannot create temp output dir: " .. tostring(mk_err)
   end
 
-  local result
-  spawn_capture({
-    "lua-language-server",
-    "--doc=" .. scan_dir,
-    "--doc_out_path=" .. out_dir,
-    "--logpath=" .. out_dir .. "/log",
-  }, { timeout_ms = timeout_ms, cwd = root }, function(res)
-    result = res
-  end)
+  return {
+    argv = {
+      "lua-language-server",
+      "--doc=" .. scan_dir,
+      "--doc_out_path=" .. out_dir,
+      "--logpath=" .. out_dir .. "/log",
+    },
+    out_dir = out_dir,
+    timeout_ms = timeout_ms,
+  }
+end
 
-  -- spawn_capture's own on_done is vim.schedule'd; poll past the process
-  -- timeout by a margin so the scheduler tick always has a chance to land.
-  local settled = vim.wait(timeout_ms + 3000, function()
-    return result ~= nil
-  end, 50)
+---How long past the process timeout an answer is still waited for: `spawn_capture`'s own `on_done` is
+---`vim.schedule`'d, so the tick that delivers it has to have a chance to land.
+local ANSWER_MARGIN_MS = 3000
 
-  if not settled or not result then
-    return nil, "lua-language-server --doc did not respond within " .. timeout_ms .. "ms"
-  end
+---@param timeout_ms integer
+---@return string
+local function no_answer(timeout_ms)
+  return "lua-language-server --doc did not respond within " .. timeout_ms .. "ms"
+end
+
+---What a finished process left behind.
+---@param job Docmap.Luals.Job
+---@param result Lib.Cross.Uv.SpawnCapture.Result
+---@return table? doc_json
+---@return string? err
+local function collect(job, result)
   if result.timed_out then
-    return nil, "lua-language-server --doc timed out after " .. timeout_ms .. "ms"
+    return nil, "lua-language-server --doc timed out after " .. job.timeout_ms .. "ms"
   end
   if not result.ok then
     return nil,
@@ -90,7 +98,7 @@ function M.run(root, source, opts)
       )
   end
 
-  local doc_path = out_dir .. "/doc.json"
+  local doc_path = job.out_dir .. "/doc.json"
   local fd = io.open(doc_path, "rb")
   if not fd then
     return nil, "doc.json not found at " .. doc_path .. " after a successful exit"
@@ -107,6 +115,85 @@ function M.run(root, source, opts)
   end
 
   return data, nil
+end
+
+---Run `lua-language-server --doc` over `root/source` and return its parsed
+---`doc.json`.
+---
+---Blocking, for the callers that need a result before continuing (the CLI and
+---the synchronous `scan_full`); an editor command takes `run_async`. Built on
+---the async `spawn_capture` + a bounded `vim.wait` rather than a bare
+---`vim.system(...):wait()`, so a hung `lua-language-server` process times out
+---instead of freezing the caller indefinitely. `vim.wait` still holds back
+---typed input until it returns.
+---@param root string Absolute repository root.
+---@param source string Directory to scan, relative to `root`.
+---@param opts? { timeout_ms?: integer }
+---@return table? doc_json Parsed `doc.json` array, or nil on failure.
+---@return string? err Set when `doc_json` is nil.
+function M.run(root, source, opts)
+  local job, job_err = prepare(root, source, opts or {})
+  if not job then
+    return nil, job_err
+  end
+
+  local result
+  spawn_capture(job.argv, { timeout_ms = job.timeout_ms, cwd = root }, function(res)
+    result = res
+  end)
+
+  local settled = vim.wait(job.timeout_ms + ANSWER_MARGIN_MS, function()
+    return result ~= nil
+  end, 50)
+
+  if not settled or not result then
+    return nil, no_answer(job.timeout_ms)
+  end
+  return collect(job, result)
+end
+
+---`run` without the wait: returns at once and calls `on_done` on the main loop, exactly once and never before
+---it returned. Bounded the same way `run` is.
+---@param root string Absolute repository root.
+---@param source string Directory to scan, relative to `root`.
+---@param opts { timeout_ms?: integer }?
+---@param on_done fun(doc_json: table?, err: string?)
+function M.run_async(root, source, opts, on_done)
+  local job, job_err = prepare(root, source, opts or {})
+  if not job then
+    vim.schedule(function()
+      on_done(nil, job_err)
+    end)
+    return
+  end
+
+  local settled = false
+  local deadline
+  ---@param doc_json table?
+  ---@param err string?
+  local function settle(doc_json, err)
+    if settled then
+      return
+    end
+    settled = true
+    if deadline and not deadline:is_closing() then
+      deadline:stop()
+      deadline:close()
+    end
+    on_done(doc_json, err)
+  end
+
+  -- `spawn_capture` kills a process past its timeout; this is for an answer that never comes at all, so a
+  -- caller that counts its runs in flight is not left waiting for good.
+  deadline = vim.defer_fn(function()
+    settle(nil, no_answer(job.timeout_ms))
+  end, job.timeout_ms + ANSWER_MARGIN_MS)
+
+  spawn_capture(job.argv, { timeout_ms = job.timeout_ms, cwd = root }, function(result)
+    if not settled then
+      settle(collect(job, result))
+    end
+  end)
 end
 
 ---Extract the class-shaped identifiers referenced in a raw LuaCATS type

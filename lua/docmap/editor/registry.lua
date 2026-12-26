@@ -20,7 +20,7 @@ local i18n = require("docmap.core.i18n")
 
 local M = {}
 
----@type table<string, { opts: Docmap.Opts, ir: Docmap.IR, findings: Docmap.Finding[], watchers: fun(ir: Docmap.IR, findings: Docmap.Finding[])[], augroup: integer?, debounce: Lib.Debounce.Handle?, ch_augroup: integer?, diag_augroup: integer?, diag_unsub: (fun())?, mdview_wired: boolean?, handle: Docmap.Handle, rescan_fn: fun(opts?: table): Docmap.IR, Docmap.Finding[] }>
+---@type table<string, { opts: Docmap.Opts, ir: Docmap.IR, findings: Docmap.Finding[], watchers: fun(ir: Docmap.IR, findings: Docmap.Finding[])[], augroup: integer?, debounce: Lib.Debounce.Handle?, ch_augroup: integer?, diag_augroup: integer?, diag_unsub: (fun())?, mdview_wired: boolean?, handle: Docmap.Handle, rescan_fn: (fun(opts?: table): Docmap.IR, Docmap.Finding[]), watch_fn: fun(), saved_meanwhile: boolean? }>
 local registry = {}
 
 ---@param root string
@@ -159,7 +159,7 @@ function M.ensure_watch(root)
   -- than reach `lib.nvim.debounce.new` as-is.
   local watch_ms = (type(opts.watch_ms) == "number" and opts.watch_ms > 0) and opts.watch_ms or 500
   local debounce = require("lib.nvim.debounce").new(function()
-    entry.rescan_fn()
+    entry.watch_fn()
   end, watch_ms)
 
   -- Scoping via an autocmd *glob pattern* (e.g. "<root>/<source>/**/*.lua")
@@ -398,7 +398,8 @@ end
 ---Install a live handle for `opts.root`. Runs an initial scan immediately
 ---(synchronously — including the LuaLS shell-out if `opts.luals` is set, so
 ---a caller passing `luals = true` here is opting into that cost up front,
----not just on some later rescan).
+---not just on some later rescan). The handle's own reads and `rescan()` are
+---synchronous too; `rescan_async()` and the watch are not held up by LuaLS.
 ---
 ---With `install_opts.lazy` the initial scan is deferred to the first read of
 ---the handle (`ir()`, `findings()`, a graph query, `node()`) or the first
@@ -437,13 +438,83 @@ function M.install(opts, install_opts)
   end
   entry.rescan_fn = rescan
 
+  ---The `rescan_async` runs on their way, at most one with LuaLS (`full`) and one without (`plain`): the
+  ---callbacks waiting for each.
+  ---@type table<string, function[]>
+  local in_flight = {}
+
+  ---`rescan` without the wait for lua-language-server. A call while a run of its kind is on its way joins that
+  ---run, so LuaLS is not started a second time.
+  ---@param rescan_opts { luals: boolean? }?
+  ---@param on_done fun(ir: Docmap.IR?, findings: Docmap.Finding[]?, err: string?)?
+  ---@return boolean started False when the call joined a run already on its way.
+  local function rescan_async(rescan_opts, on_done)
+    local scan_opts = vim.tbl_extend("force", opts, rescan_opts or {}, { patterns = false })
+    local kind = scan_opts.luals and "full" or "plain"
+    local waiting = in_flight[kind]
+    if waiting then
+      waiting[#waiting + 1] = on_done
+      return false
+    end
+    waiting = { on_done }
+    in_flight[kind] = waiting
+
+    local started, start_err = pcall(docmap.scan_full_async, scan_opts, function(ir, findings, err)
+      in_flight[kind] = nil
+      if ir then
+        entry.ir, entry.findings = ir, findings
+        notify_watchers(entry)
+      end
+      for _, cb in ipairs(waiting) do
+        local ok, cb_err = pcall(cb, ir, findings, err)
+        if not ok then
+          notify.error(tostring(cb_err))
+        end
+      end
+      -- A file saved while LuaLS was reading the tree: its types are of the older text, so the watch asks again.
+      if kind == "full" and entry.saved_meanwhile then
+        entry.saved_meanwhile = false
+        if registry[root] == entry and entry.debounce then
+          entry.debounce.call()
+        end
+      end
+    end)
+    -- A run that never started never ends: without this every later call would join it for good.
+    if not started then
+      in_flight[kind] = nil
+      error(start_err, 0)
+    end
+    return true
+  end
+
+  ---What the watch runs after its debounce.
+  function entry.watch_fn()
+    if not opts.luals then
+      entry.rescan_fn()
+      return
+    end
+    if in_flight.full then
+      entry.saved_meanwhile = true
+      return
+    end
+    rescan_async(nil, function(_, _, err)
+      if err then
+        notify.warn(i18n.t("editor.progress.scan-failed") .. ": " .. err)
+      end
+    end)
+  end
+
   ---The IR, scanning first if a lazy install has not yet. The first scan does
   ---not notify watchers, exactly like the eager initial scan below.
   ---@return Docmap.IR
   local function current_ir()
     if entry.ir == nil then
-      entry.ir, entry.findings =
-        docmap.scan_full(vim.tbl_extend("force", opts, { patterns = false }))
+      local scan_opts = vim.tbl_extend("force", opts, { patterns = false })
+      -- A LuaLS pass is on its way and will replace this IR: a second one here would only run it twice.
+      if in_flight.full then
+        scan_opts.luals = false
+      end
+      entry.ir, entry.findings = docmap.scan_full(scan_opts)
     end
     return entry.ir
   end
@@ -550,6 +621,7 @@ function M.install(opts, install_opts)
       return current_ir().nodes[id]
     end,
     rescan = rescan,
+    rescan_async = rescan_async,
     on_change = function(cb)
       entry.watchers[#entry.watchers + 1] = cb
       return function()

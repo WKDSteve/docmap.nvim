@@ -188,6 +188,8 @@ return function(H)
   local ALLOWED_ABSENT = {
     ["vim.fn.executable"] = "core/luals.lua — probes for lua-language-server; --full is Neovim-only",
     ["vim.fn.tempname"] = "core/luals.lua — scratch dir for the --doc run, same reason",
+    ["vim.schedule"] = "core/luals.lua — run_async answers on the main loop, same reason",
+    ["vim.defer_fn"] = "core/luals.lua — the bound on run_async's answer, same reason",
     -- Reached, but only as a probe of its absence: the standalone build never
     -- derives repo_url/branch from git (standalone/docmap.lua says so).
     ["vim.api"] = "core/scan_cache.lua — under pcall, to find the parser library for the cache key; the standalone build has no parser loader of its own",

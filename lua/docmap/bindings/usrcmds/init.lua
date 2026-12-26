@@ -345,14 +345,17 @@ function M.setup(opts)
   ---scanned this session. Only a root seen for the first time pays for a scan,
   ---which is the work the user asked for by naming a new tree.
   ---@param root string
+  ---@param range integer[]?
+  ---@param rescans boolean? The action scans anew itself, so a handle made here does not scan on install: that
+  ---would be the same scan twice, and with `luals` two LuaLS runs.
   ---@return Docmap.Bindings.Ctx
-  local function ctx_for(root, range)
+  local function ctx_for(root, range, rescans)
     -- Always through `config.build`: a caller passing a partial table (the
     -- common case from a plugin spec's `opts`) would otherwise arrive here with
     -- no `out_dir`, no `command_name` and no `source`, and every downstream
     -- `cfg.x or default` would have to repeat the default list.
     local cfg = require("docmap.config").build(root, opts)
-    local handle = registry.get(cfg.root) or registry.install(cfg)
+    local handle = registry.get(cfg.root) or registry.install(cfg, { lazy = rescans })
     ---@type Docmap.Bindings.Ctx
     local ctx
     ctx = {
@@ -365,8 +368,9 @@ function M.setup(opts)
         cfg,
         notify,
         cfg.command_name or "DocMap",
-        function()
-          require("docmap.bindings.usrcmds.generate").run(ctx)
+        function(then_open)
+          require("docmap.bindings.usrcmds.generate").run(ctx, { on_done = then_open })
+          return true
         end
       ),
       find_node = function(ir, name, lua_root)
@@ -445,7 +449,7 @@ function M.setup(opts)
       end
     end
 
-    local ctx = ctx_for(resolve_root(), range)
+    local ctx = ctx_for(resolve_root(), range, action == "" or verb == "full" or verb == "check")
 
     -- Empty, and only empty, is the generate action. Anything typed that is
     -- not a known verb is a mistake, and saying so beats writing files.

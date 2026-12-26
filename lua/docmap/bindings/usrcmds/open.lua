@@ -45,7 +45,9 @@ end
 ---@param cfg Docmap.Opts
 ---@param notify table
 ---@param command_name string
----@param generate? fun()  makes the map; given, a missing map is offered to be made (and then opened)
+---@param generate? fun(then_open: fun()): boolean?  makes the map; given, a missing map is offered to be made
+---(and then opened). True when it took `then_open` over and calls it itself once the map is written, which may be
+---after it returned.
 ---@return fun(hash: string?): boolean
 function M.opener(cfg, notify, command_name, generate)
   ---@param hash string? Fragment including the leading "#", or nil for the default view.
@@ -61,8 +63,12 @@ function M.opener(cfg, notify, command_name, generate)
           i18n.t("editor.ask.generate-open"),
           function(accepted)
             if accepted then
-              generate()
-              open(hash, true)
+              local function then_open()
+                open(hash, true)
+              end
+              if not generate(then_open) then
+                then_open()
+              end
             end
           end
         )

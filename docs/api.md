@@ -37,6 +37,17 @@ process. The first read — `ir()`, `findings()`, a graph query, `node()`, or
 any command that needs the tree — scans; `handle.scanned()` says whether that
 has happened. Until then `:DocMap <Tab>` offers no module names.
 
+With `luals = true` a scan waits for `lua-language-server`, several seconds to a
+minute. `docmap.scan_full()`, `generate()`, `install()`, `handle.rescan()` and
+the first read of a lazy handle are synchronous and return with the answer. A
+caller in a running editor takes the callback forms instead, which return at
+once; the watch does the same on its own:
+
+```lua
+handle.rescan_async({ luals = true }, function(ir, findings, err) end)
+require("docmap").scan_full_async(opts, function(ir, findings, err) end)
+```
+
 `callhierarchy = true` attaches a second, narrow LSP client alongside
 whatever real language server is already there — off by default, costs no
 new scan, answers only `textDocument/prepareCallHierarchy`/`callHierarchy/

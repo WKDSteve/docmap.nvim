@@ -851,8 +851,12 @@ local function open_in_browser(st, made)
             cfg = st.opts,
             handle = handle,
             notify = notify,
+          }, {
+            -- with LuaLS the page is written after this call returned
+            on_done = function()
+              open_in_browser(st, true)
+            end,
           })
-          open_in_browser(st, true)
         end
       )
       return

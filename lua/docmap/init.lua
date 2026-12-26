@@ -77,9 +77,11 @@ end
 
 ---The body of `scan_full`, run inside its parse-cache scope.
 ---@param opts Docmap.Opts
+---@param enriched { doc_json: table?, err: string? }? What `scan_full_async` already got from LuaLS; without
+---it the pass runs here, and the scan waits for it.
 ---@return Docmap.IR
 ---@return Docmap.Finding[]
-local function scan_full_body(opts)
+local function scan_full_body(opts, enriched)
   -- Instrumentation, off unless `opts.debug`. Attached to the IR rather than
   -- returned as a third value: every caller of `scan_full` would otherwise
   -- have to thread a value it mostly ignores, and `install()`'s rescan would
@@ -218,13 +220,17 @@ local function scan_full_body(opts)
         .. "without them, leave out `--full` and `luals` in .docmap.json"
     end
     if found then
-      -- LuaLS is given one directory, so a multi-root tree gets the
-      -- repository root rather than an arbitrary third of itself.
-      doc_json, err = luals.run(
-        opts.root,
-        require("docmap.config").primary_source(opts) or ".",
-        { timeout_ms = opts.luals_timeout_ms }
-      )
+      if enriched then
+        doc_json, err = enriched.doc_json, enriched.err
+      else
+        -- LuaLS is given one directory, so a multi-root tree gets the
+        -- repository root rather than an arbitrary third of itself.
+        doc_json, err = luals.run(
+          opts.root,
+          require("docmap.config").primary_source(opts) or ".",
+          { timeout_ms = opts.luals_timeout_ms }
+        )
+      end
     end
     if doc_json then
       luals.merge(ir, doc_json, require("docmap.config").primary_source(opts) or ".")
@@ -261,27 +267,82 @@ local function scan_full_body(opts)
   return ir, findings
 end
 
+---`scan_full_body` inside the scopes it needs.
+---
+---Runs inside a `core/ts_parse` scope: `markers` reuses the tree `functions`
+---just parsed for the same module instead of parsing it a second time.
+---@param opts Docmap.Opts
+---@param enriched { doc_json: table?, err: string? }?
+---@return Docmap.IR
+---@return Docmap.Finding[]
+local function scan_scoped(opts, enriched)
+  local ir, findings
+  -- The extraction cache stays open past `scan`: `coverage` and `check` read the spec files through it.
+  require("docmap.core.scan_cache").scoped(function()
+    require("docmap.core.ts_parse").scoped(function()
+      ir, findings = scan_full_body(opts, enriched)
+    end)
+  end)
+  return ir, findings
+end
+
 ---`scan()` + optional LuaLS merge (`opts.luals`) + `check()`, in one call.
 ---The shared step `generate()` and `install()`'s rescan both build on, so the
 ---enrichment wiring exists in exactly one place rather than being repeated at
 ---every entry point that needs a fully-formed IR.
 ---
----Runs inside a `core/ts_parse` scope: `markers` reuses the tree `functions`
----just parsed for the same module instead of parsing it a second time.
+---Synchronous, also with `opts.luals`: it returns when lua-language-server has
+---answered. An editor command that must not hold up typing takes
+---`scan_full_async`.
 ---@param opts Docmap.Opts
 ---@return Docmap.IR
 ---@return Docmap.Finding[]
 ---@raises string When `opts.root` is missing, or `opts.source` names a directory that does not exist (from `scan`).
 function M.scan_full(opts)
   assert_opts(opts, "docmap.scan_full")
-  local ir, findings
-  -- The extraction cache stays open past `scan`: `coverage` and `check` read the spec files through it.
-  require("docmap.core.scan_cache").scoped(function()
-    require("docmap.core.ts_parse").scoped(function()
-      ir, findings = scan_full_body(opts)
+  return scan_scoped(opts)
+end
+
+---`scan_full` for a running editor: returns at once and answers from a callback.
+---
+---Only the wait for lua-language-server moves off the caller. The scan itself
+---runs in one piece when the answer is there, so it sees the tree as it is
+---then. Without `opts.luals` there is nothing to wait for, and the scan runs on
+---the next tick of the main loop.
+---@param opts Docmap.Opts
+---@param on_done fun(ir: Docmap.IR?, findings: Docmap.Finding[]?, err: string?) Called once, on the main loop,
+---never before this function returned. `err` is set instead of `ir` when the scan raised.
+---@raises string When `opts.root` is missing.
+function M.scan_full_async(opts, on_done)
+  assert_opts(opts, "docmap.scan_full_async")
+
+  ---@param enriched { doc_json: table?, err: string? }?
+  local function finish(enriched)
+    local ok, ir, findings = pcall(scan_scoped, opts, enriched)
+    if ok then
+      on_done(ir, findings)
+    else
+      on_done(nil, nil, tostring(ir))
+    end
+  end
+
+  -- Without the module (the standalone engine) `scan_full_body` says so itself.
+  local found, luals = pcall(require, "docmap.core.luals")
+  if not (opts.luals and found) then
+    vim.schedule(function()
+      finish(nil)
     end)
-  end)
-  return ir, findings
+    return
+  end
+
+  luals.run_async(
+    opts.root,
+    require("docmap.config").primary_source(opts) or ".",
+    { timeout_ms = opts.luals_timeout_ms },
+    function(doc_json, err)
+      finish({ doc_json = doc_json, err = err })
+    end
+  )
 end
 
 ---A table that requires `modname` on the first field access and forwards every field to it, so a heavy

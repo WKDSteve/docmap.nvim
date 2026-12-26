@@ -25,9 +25,10 @@
 ---
 --- (A bare `vim.uv` timer ticks in all three — libuv is not the constraint,
 --- `vim.schedule` is.) So a call site wrapping work in one of the first two
---- forms would get an indicator that never appears. `core/luals.lua` already
---- waits via `spawn_capture` + `vim.wait`; `usrcmds/churn.lua` was moved onto
---- the same pattern for exactly this reason.
+--- forms would get an indicator that never appears. `usrcmds/churn.lua` was
+--- moved onto `spawn_capture` + `vim.wait` for exactly this reason, which is
+--- also how `core/luals.lua`'s synchronous `run` waits; `:DocMap full` in a
+--- running editor does not wait at all (`run_async`).
 
 local M = {}
 
