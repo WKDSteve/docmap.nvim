@@ -59,6 +59,10 @@ M.ALSO = {
     module = "docmap.testing.freshness",
     why = "named by docmap.testing, outside the route testing/state",
   },
+  {
+    module = "docmap.testing.checkouts",
+    why = "consumers_dir= of testing/state, which the probe does not pass",
+  },
 }
 
 -- Modules a packed module names that are left out of the engine on purpose, each with the reason.

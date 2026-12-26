@@ -145,6 +145,22 @@ return function(H)
     ok(asked[also.module] and also.why ~= "", "loaded for the build and asked for: " .. also.module)
   end
 
+  -- The manifest is measured: a module `docmap.testing` requires inside a function is only packed when the probe of
+  -- testing/state happens to reach it, or ALSO names it. The closure above follows every require and cannot see that.
+  local packed = { ["docmap.testing.status"] = true } -- reached by the probe
+  for _, also in ipairs(rules.ALSO) do
+    packed[also.module] = true
+  end
+  local testing_source = sources["docmap.testing"]
+  for name in testing_source:gmatch('\nlocal [%w_]+ = require%("(docmap%.testing%.[%w_]+)"%)') do
+    packed[name] = true
+  end
+  for _, req in ipairs(rules.requires(testing_source)) do
+    if req.name:match("^docmap%.testing%.") then
+      ok(packed[req.name], "required only inside a function, and not packed: " .. req.name)
+    end
+  end
+
   -- `--full` in the engine, which is packed without the LuaLS half: a finding, no crash
   local luals = "docmap.core.luals"
   local loaded, preload = package.loaded[luals], package.preload[luals]
