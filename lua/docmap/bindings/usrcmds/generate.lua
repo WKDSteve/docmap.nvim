@@ -64,7 +64,10 @@ end
 ---@param findings Docmap.Finding[]
 local function write(ctx, luals, progress, ir, findings)
   local docmap = require("docmap")
-  local written = docmap.write_artifacts(ir, findings, ctx.cfg)
+  local written, notice = docmap.write_artifacts(ir, findings, ctx.cfg)
+  if notice then
+    ctx.notify.warn(notice)
+  end
   require("docmap.bindings.unwritten").clear(ctx.cfg.root)
   local tally = docmap.tally(findings)
 

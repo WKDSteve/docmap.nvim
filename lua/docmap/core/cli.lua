@@ -580,6 +580,13 @@ function M.run(opts, argv)
     report_skipped_links()
     report_unmatched_excludes()
 
+    -- Compared under the committed map's own generator stamp: a newer engine alone does not make a map stale.
+    local generator = require("docmap.core.generator")
+    local committed_json, committed_kind =
+      require("docmap.core.safe_fs").read(root, root .. "/" .. out_dir .. "/module_map.json")
+    local theirs = committed_kind ~= "refused" and generator.read(committed_json) or nil
+    ir.meta.generator = theirs
+
     local expected = {
       ["module_map.json"] = docmap.to_json(ir),
       ["index.html"] = docmap.render.html(ir, findings, opts),
@@ -639,7 +646,9 @@ function M.run(opts, argv)
       -- `core/external_repos.lua`'s header for what they were). The first
       -- differing offset plus a window either side names that class of bug in
       -- the log itself, and costs nothing on a green run.
-      io.stderr:write(i18n.t("cli.check.stale") .. "\n")
+      local mine = generator.stamp()
+      local newer = theirs ~= nil and mine ~= nil and theirs > mine
+      io.stderr:write(i18n.t(newer and "cli.check.newer-map" or "cli.check.stale") .. "\n")
       for _, s in ipairs(stale) do
         io.stderr:write("  " .. s.file .. "\n")
         if not s.committed then
@@ -665,7 +674,9 @@ function M.run(opts, argv)
       end
       -- Offsets into `index.html` are offsets into the *stripped* text, since
       -- that is what both sides were compared as.
-      io.stderr:write("\n" .. i18n.t("cli.check.stale.advice") .. "\n\n")
+      io.stderr:write(
+        "\n" .. i18n.t(newer and "report.generator.older" or "cli.check.stale.advice") .. "\n\n"
+      )
       report(findings, ir, opts)
       return 1
     end
@@ -690,7 +701,7 @@ function M.run(opts, argv)
   local ir, findings = docmap.scan_full(opts)
   report_skipped_links()
   report_unmatched_excludes()
-  local wrote, written = pcall(docmap.write_artifacts, ir, findings, opts)
+  local wrote, written, notice = pcall(docmap.write_artifacts, ir, findings, opts)
   if not wrote then
     -- A refusal to write the map (an `out_dir` that is not a plain relative
     -- path, or a link on the way to it) is said as the one line it is and
@@ -704,6 +715,9 @@ function M.run(opts, argv)
     end
     io.stderr:write(refusal .. "\n")
     return REFUSED
+  end
+  if notice then
+    io.stderr:write(notice .. "\n")
   end
   for _, w in ipairs(written) do
     io.stdout:write(i18n.t("cli.wrote", { path = w }) .. "\n")

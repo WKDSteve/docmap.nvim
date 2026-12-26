@@ -650,6 +650,7 @@ end
 ---@param findings Docmap.Finding[]
 ---@param opts Docmap.Opts
 ---@return string[] written Repo-relative paths of the files written
+---@return string? notice Set when the map there came from a newer docmap than this one and was changed.
 ---@raises string When `opts.root` is missing, `opts.out_dir` is not a safe relative path, or a file under it cannot be written.
 function M.write_artifacts(ir, findings, opts)
   assert_opts(opts, "docmap.write_artifacts")
@@ -666,6 +667,35 @@ function M.write_artifacts(ir, findings, opts)
     )
   end
   local written = {}
+
+  -- Who made the map that is there (`core/generator.lua`). If this run would write the same page and the same
+  -- json, its stamp stays: an engine update alone changes no committed byte. Otherwise the stamp is this one's.
+  local generator = require("docmap.core.generator")
+  local safe_fs = require("docmap.core.safe_fs")
+  local mine = generator.stamp()
+  local function there(name)
+    local text, kind = safe_fs.read(root, root .. "/" .. out_dir .. "/" .. name)
+    return kind ~= "refused" and text or nil
+  end
+  local old_json = there("module_map.json")
+  local theirs = generator.read(old_json)
+  local notice = nil
+  ir.meta.generator = mine
+  if theirs and theirs ~= mine then
+    ir.meta.generator = theirs
+    local strip = require("docmap.core.startup_graph").strip
+    local old_page = there("index.html")
+    if
+      M.to_json(ir) ~= old_json
+      or not old_page
+      or strip(old_page) ~= strip(M.render.html(ir, findings, opts))
+    then
+      ir.meta.generator = mine
+      if mine and theirs > mine then
+        notice = require("docmap.core.i18n").t("report.generator.older")
+      end
+    end
+  end
 
   local artifacts = {
     ["module_map.json"] = M.to_json(ir),
@@ -687,7 +717,7 @@ function M.write_artifacts(ir, findings, opts)
     names[#names + 1] = name
   end
   table.sort(names)
-  local plain, refusal = require("docmap.core.safe_fs").check_output(root, out_dir, names)
+  local plain, refusal = safe_fs.check_output(root, out_dir, names)
   if not plain then
     -- Level 0: the message is the whole message. `core/cli.lua` prints it
     -- as it stands, and a `[string "docmap"]:594:` in front of it
@@ -705,7 +735,7 @@ function M.write_artifacts(ir, findings, opts)
   end
 
   table.sort(written)
-  return written
+  return written, notice
 end
 
 ---The exports on their way, by the file they write: two pandoc runs on one file would write over each other. A
@@ -813,12 +843,13 @@ end
 ---@return Docmap.IR
 ---@return Docmap.Finding[]
 ---@return string[] written Repo-relative paths of the files written
+---@return string? notice See `write_artifacts`.
 ---@raises string When `opts.root` is missing, `opts.source` does not exist, or an artifact cannot be written.
 function M.generate(opts)
   assert_opts(opts, "docmap.generate")
   local ir, findings = M.scan_full(opts)
-  local written = M.write_artifacts(ir, findings, opts)
-  return ir, findings, written
+  local written, notice = M.write_artifacts(ir, findings, opts)
+  return ir, findings, written, notice
 end
 
 ---Install a live handle: a scanned IR kept in memory, optionally rescanned on

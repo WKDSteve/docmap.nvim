@@ -593,6 +593,10 @@ saying what a schema bump is allowed to do to you. This section is both.
   `types_detail` is the sharpest case: `nil` means LuaLS enrichment never
   ran, `{}` means it ran and found nothing. Collapsing those two produces a
   confidently wrong report.
+- **`meta.generator`** is the commit time of the docmap checkout that last changed the map. It is not the time of
+  the run: an engine update alone leaves every byte as it is. A docmap older than that number warns when generating
+  would change the map, and `--check` then says "made by a newer docmap" instead of "stale". Absent when the engine
+  has no checkout of its own (the standalone binary).
 - **`classes` on a node** (Lua files only) lists the classes and objects read from the source alone, without
   LuaLS: `id` (`<module>#<name>`), `name`, `kind` (`class`, `object`, `type`, `module`), `reason` (`annotation`,
   `index`, `factory`, `user`), `constructor`, `methods`, `fields`, `extends`, `line`, `line_end`, and `patterns`
