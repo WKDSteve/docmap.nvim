@@ -536,8 +536,8 @@ already sit on `ir.nodes[*].endpoints`, extracted during the scan that
 produced the live handle — no git, no second pass.
 
 Recognizes call-based routing (Express/Fastify/Koa-shaped registrations)
-only; file-based routing (Next.js/SvelteKit/Nuxt/Remix) belongs in a
-Hierarchy view instead and is not what this lists — see
+only; file-based routing (Next.js/SvelteKit/Nuxt/Remix) is shown in the
+page's Routes view instead and is not what this lists — see
 [`core/endpoints.lua`](../lua/docmap/core/endpoints.lua) for exactly
 what counts as a route.
 
@@ -665,7 +665,7 @@ do at all: jump to the source at the line (`gd`), fill the quickfix list
 | `:DocBrowse endpoints` | Open on the recognized routes. |
 | `:DocBrowse telemetry` | Open on the static × runtime join. |
 | `:DocBrowse loaded` | Open on the loaded list (runtime-analysis.nvim). |
-| `:DocBrowse rules` | Open on the rules.nvim gate list. |
+| `:DocBrowse rules` | Open on the rules.nvim gate results (needs `opts.rules_gate`). |
 | `:DocBrowse traffic` | Open on the github_stats.nvim traffic digest. |
 
 ### Keys
