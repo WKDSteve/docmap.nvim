@@ -2585,12 +2585,12 @@ order, one `.tab-btn`/`[id^="view-feature-"]` pair per promoted feature.
 
 **A small Markdown subset, not a viewer swap.** Everything in a promoted
 feature's section *after* its metadata block — headings, paragraphs, fenced
-code, `-`/`*` lists, inline `` `code` ``/**bold**/*italic*/links — is
+code, `-`/`*` lists, GFM tables, inline `` `code` ``/**bold**/*italic*/links — is
 captured as `entry.body` (`core/features.lua`'s `parse_body` now returns a
 third value, `body_start_idx`, marking where the metadata run ended) and
 rendered client-side by `renderFeatureBody`/`inlineMd`: the same "cheap
 reliable reading beats a general one" discipline the parser itself follows,
-not a CommonMark implementation. No tables, blockquotes, images, nested or
+not a CommonMark implementation. No blockquotes, images, nested or
 ordered lists, or raw HTML — a write-up that needs those is better served
 by a real doc page the body links out to than by growing this renderer to
 match one feature's needs.

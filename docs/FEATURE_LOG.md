@@ -3981,3 +3981,8 @@ error drift). `--force` replaces it. A CI job that writes its own report to the 
 Plugins, Lazy loading, Rust, Decorators, Hooks, Endpoints and Bindings are shown only where the tree has what they
 read (a plugin spec, or a file of the language), decided in the page from the map's nodes. "Nothing found" keeps its
 tab; a link to a hidden one answers with a sentence.
+
+## Tables in the Features tab (2026-12-27)
+
+A GFM table in the folder's `README.md` or in the body of a promoted feature is a `<table>` in the Features tab; it was
+one paragraph of pipes. `renderFeatureBody` reads it (`tableAt`), so the other tabs are untouched.
