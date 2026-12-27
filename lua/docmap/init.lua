@@ -622,7 +622,27 @@ end
 ---whitelist-vs-blacklist reasoning.
 local safe_out_dir = require("docmap.core.safe_out_dir")
 
----Write `content` to `path`, creating parent directories.
+---Put `content` into `path` and say whether all of it arrived: a full disk fails at the write, or only at the
+---flush of `close`.
+---@param path string
+---@param content string
+---@return boolean ok
+---@return string? err
+local function put_file(path, content)
+  local fd, ferr = io.open(path, "wb")
+  if not fd then
+    return false, ferr
+  end
+  local wrote, werr = fd:write(content)
+  local closed, cerr = fd:close()
+  if not wrote or not closed then
+    return false, tostring(werr or cerr)
+  end
+  return true
+end
+
+---Write `content` to `path`, creating parent directories. Written beside the file first and moved over it, so a
+---write that fails leaves the file that was there as it was.
 ---@param path string
 ---@param content string
 ---@return boolean ok
@@ -632,13 +652,21 @@ local function write(path, content)
   if not ok then
     return false, err
   end
-  local fd, ferr = io.open(path, "wb")
-  if not fd then
-    return false, ferr
+  local uv = vim.uv or vim.loop
+  local tmp = ("%s.%d.tmp"):format(path, uv.os_getpid())
+  -- removes a link planted under that name, not what it leads to
+  pcall(uv.fs_unlink, tmp)
+  local put, perr = put_file(tmp, content)
+  if not put then
+    pcall(uv.fs_unlink, tmp)
+    return false, perr
   end
-  fd:write(content)
-  fd:close()
-  return true
+  if uv.fs_rename(tmp, path) then
+    return true
+  end
+  -- Windows does not move a file over one that another program holds open: write it in place then.
+  pcall(uv.fs_unlink, tmp)
+  return put_file(path, content)
 end
 
 ---Render and write `module_map.json`/`index.html`/`overview.md` into
