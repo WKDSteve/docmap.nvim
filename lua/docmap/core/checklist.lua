@@ -166,7 +166,15 @@ end
 ---@return string path
 ---@return integer? line
 local function split_ref(value)
+  -- `git log` spells a path with `/` and no `./`; any other spelling is found in no history and reads as current.
+  value = value:gsub("\\", "/")
+  while value:sub(1, 2) == "./" do
+    value = value:sub(3)
+  end
   local path, line = value:match("^(.-):(%d+)$")
+  if not path then
+    path, line = value:match("^(.-):(%d+)%-%d+$")
+  end
   if path then
     return path, tonumber(line)
   end
@@ -433,6 +441,18 @@ function M.parse_history(stdout)
   return dates
 end
 
+---A hand-written `@verified` as `YYYY-MM-DD`, or `nil` when it is not a year-month-day date. The dates are compared
+---as strings, so `2026-8-8` would sort after every day of October to December.
+---@param value string?
+---@return string?
+local function iso_day(value)
+  local y, m, d = (value or ""):match("^(%d%d%d%d)%-(%d%d?)%-(%d%d?)%f[%D]")
+  if not y then
+    return nil
+  end
+  return ("%s-%02d-%02d"):format(y, tonumber(m), tonumber(d))
+end
+
 ---Pair every item with a staleness verdict.
 ---
 ---Pure: takes a `path -> commit dates` table somebody else produced and
@@ -462,14 +482,16 @@ function M.status(result, dates)
         local entry = { item = item, commits = 0 }
         local history = item.ref and dates[item.ref] or nil
 
+        local verified = iso_day(item.verified)
+
         if not item.ref then
           entry.state = "uncited"
-        elseif not item.verified then
+        elseif not verified then
           entry.state = "unverified"
         else
           local newer, last = 0, nil
           for _, date in ipairs(history or {}) do
-            if date > item.verified then
+            if date > verified then
               newer = newer + 1
             end
             if not last or date > last then
