@@ -3975,3 +3975,9 @@ extended then, with a case in `markup_corpus.js`.
 A path given by mistake (`--sarif=README.md`) was overwritten by the report. Only an empty file or a report whose
 every run names docmap as its driver is replaced now; anything else stays and the run says so (exit 2, or 1 with
 error drift). `--force` replaces it. A CI job that writes its own report to the same path again is unaffected.
+
+## Analysis tabs only where they can apply (2026-12-27)
+
+Plugins, Lazy loading, Rust, Decorators, Hooks, Endpoints and Bindings are shown only where the tree has what they
+read (a plugin spec, or a file of the language), decided in the page from the map's nodes. "Nothing found" keeps its
+tab; a link to a hidden one answers with a sentence.

@@ -2017,6 +2017,11 @@ own furniture* below:
 - **Docs** — `ir.docs`: every Markdown file in the tree and how often the rest of the documentation points at it
 - **Endpoints** — `n.endpoints` (Express/Fastify/Koa-shaped route registrations, [`endpoints.lua`](../lua/docmap/core/endpoints.lua); a spec also carries `returns`, the type text of the named handler's first `@return`, which `:DocBrowse Endpoints` holds against the answer shape runtime-analysis.nvim recorded, [`endpoint_coverage.lua`](../lua/docmap/core/endpoint_coverage.lua) `drift`, spec `TESTS/endpoint_shape_spec.lua`)
 
+A tab that cannot have anything in this tree is not shown: Plugins and Lazy loading need a plugin spec, Rust and
+Decorators a Rust or a Python file, Hooks a JavaScript or TypeScript file, Endpoints one of those, a Lua file (recorded
+traffic) or a file-based route, Bindings Lua, JavaScript or TypeScript. The page decides from the map's own nodes, not from the repository.
+A tab that could have found something and did not stays and says so; a link to a hidden tab answers with a sentence.
+
 **This list said "eleven" for five tools too long**, which is the ordinary
 way a hand-written inventory of a growing thing goes wrong — and the reason
 `atool.*` explanation texts live beside the buttons they describe rather

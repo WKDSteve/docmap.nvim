@@ -47,7 +47,10 @@ at a repository whose files carry `---@module` and it produces:
                                impls and `unsafe`, the documentation corpus (which
                                `.md` files exist and how much they
                                reference), and call-based API routes
-                               (Express/Fastify/Koa-shaped). The Features tab
+                               (Express/Fastify/Koa-shaped). A tab that
+                               cannot have anything in this tree (no plugin
+                               spec, no file of the language it reads) is not
+                               shown. The Features tab
                                reads a repo's own docs/FEATURES/ folder, when
                                it has one — see
                                docs/features_format.md. Quicks and Compare

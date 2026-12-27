@@ -1513,6 +1513,37 @@ return [[
     });
   }
 
+  // Why a tab cannot have anything in this tree, or null where it can. Read from the map's own data (the
+  // files of its nodes and what the backends attach to them), never from the repository's name. "Cannot
+  // exist here" is not "nothing found": a tool that could have found something keeps its tab and says so.
+  var absentTools = null;
+  function analysisAbsent(atool){
+    if(absentTools === null){
+      var seen = { py: false, rs: false, ecma: false, lua: false, plugins: false, bindings: false };
+      IR.nodes.forEach(function(n){
+        var path = String(n.path || "");
+        if(/\.pyi?$/i.test(path)) seen.py = true;
+        if(/\.rs$/i.test(path)) seen.rs = true;
+        if(/\.(jsx?|tsx?)$/i.test(path)) seen.ecma = true;
+        if(/\.lua$/i.test(path)) seen.lua = true;
+        if((n.plugins || []).length) seen.plugins = true;
+        if((n.bindings || []).length) seen.bindings = true;
+      });
+      var routes = (IR.routes || {}).routes || 0;
+      absentTools = {
+        plugins: seen.plugins ? null : "page.an.absent.plugins",
+        lazy: seen.plugins ? null : "page.an.absent.plugins",
+        rust: seen.rs ? null : "page.an.absent.rust",
+        decorators: seen.py ? null : "page.an.absent.decorators",
+        hooks: seen.ecma ? null : "page.an.absent.hooks",
+        // recorded request traffic of a served page comes from Lua, so a Lua tree keeps the tab too
+        endpoints: seen.ecma || seen.lua || routes ? null : "page.an.absent.endpoints",
+        bindings: seen.lua || seen.ecma || seen.bindings ? null : "page.an.absent.bindings"
+      };
+    }
+    return absentTools[atool] || null;
+  }
+
   function drawAnalysis(){
     var atool = (state.atool === "doc" || state.atool === "deps" ||
       state.atool === "complexity" || state.atool === "duplicates" ||
@@ -1528,7 +1559,15 @@ return [[
 
     document.querySelectorAll("#antoggle .anview-btn").forEach(function(b){
       b.classList.toggle("active", b.dataset.atool === atool);
+      b.style.display = analysisAbsent(b.dataset.atool) ? "none" : "";
     });
+
+    // a link (or a Quick) to a hidden tab: one sentence instead of an empty table
+    var absent = analysisAbsent(atool);
+    if(absent){
+      setMarkup(document.getElementById("anbody"), '<p class="ntext none">' + rich(t(absent)) + '</p>');
+      return;
+    }
 
     // Telemetry/Loaded are not computed from the embedded IR and cannot
     // be — see each draw function's own header for why. They get a
