@@ -3992,3 +3992,8 @@ one paragraph of pipes. `renderFeatureBody` reads it (`tableAt`), so the other t
 The parser joined both to one line, so a table, a list or a code block in them showed as running text. An intro keeps
 its lines and is rendered. A card's summary ends before the first table, list, fence or `###` heading, and the card's
 link leads to the rest; a promoted feature shows it in its tab.
+## No complexity where none was measured (2026-12-27)
+
+The Complexity tab and its Quick took a function without a value for a straight-line one (1), so a Python tree read as
+simple throughout. Such functions are left out and counted; a tree with none measured does not show the tab, and a link
+to it answers with a sentence. The lookup card says "not measured".

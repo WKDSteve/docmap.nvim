@@ -521,12 +521,14 @@ return [[
   }
 
   function renderAnalysisComplexity(){
-    var rows = [];
+    var rows = [], unmeasured = 0;
     IR.nodes.forEach(function(n){
       var name = n.module || n.path;
       (n.functions || []).forEach(function(fn){
+        // most languages have no measure: no row, rather than the 1 of a straight-line function
+        if(!fn.complexity){ unmeasured++; return; }
         rows.push({
-          node: n, fn: fn, complexity: fn.complexity || 1,
+          node: n, fn: fn, complexity: fn.complexity,
           name: name, sig: fn.signature || "",
           // Both, so "which of this module's functions are the tangled ones"
           // and "where is `parse_header`" are the same box.
@@ -560,6 +562,7 @@ return [[
 
     var parts = [];
     parts.push('<p class="nsub">' + esc(t("page.an.complexity.sub", { count: totalRows })) +
+      (unmeasured ? " " + esc(t("page.an.complexity.unmeasured", { count: unmeasured })) : "") +
       anFilterNote(rows.length, totalRows) + '</p>');
     if(rows.length === 0){
       return parts.join("") + '<p class="ntext none">' + esc(t("page.an.nomatch.function")) + '</p>';
@@ -1520,6 +1523,7 @@ return [[
   function analysisAbsent(atool){
     if(absentTools === null){
       var seen = { py: false, rs: false, ecma: false, lua: false, plugins: false, bindings: false };
+      var fns = 0, measured = 0;
       IR.nodes.forEach(function(n){
         // a module folder (init.lua, index.ts, mod.rs) has the folder as its path and the file in `source`
         var path = String(n.source || n.path || "");
@@ -1529,6 +1533,7 @@ return [[
         if(/\.lua$/i.test(path)) seen.lua = true;
         if((n.plugins || []).length) seen.plugins = true;
         if((n.bindings || []).length) seen.bindings = true;
+        (n.functions || []).forEach(function(fn){ fns++; if(fn.complexity) measured++; });
       });
       var routes = (IR.routes || {}).routes || 0;
       absentTools = {
@@ -1539,7 +1544,8 @@ return [[
         hooks: seen.ecma ? null : "page.an.absent.hooks",
         // recorded request traffic of a served page comes from Lua, so a Lua tree keeps the tab too
         endpoints: seen.ecma || seen.lua || routes ? null : "page.an.absent.endpoints",
-        bindings: seen.lua || seen.ecma || seen.bindings ? null : "page.an.absent.bindings"
+        bindings: seen.lua || seen.ecma || seen.bindings ? null : "page.an.absent.bindings",
+        complexity: measured || !fns ? null : "page.an.absent.complexity"
       };
     }
     return absentTools[atool] || null;

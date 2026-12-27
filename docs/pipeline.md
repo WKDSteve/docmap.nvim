@@ -2139,6 +2139,10 @@ IR-only "resolve" step that could derive it afterwards. Verified against
 this repo's own tree: the highest-ranked function is `docmap.editor.command`'s
 `M.setup` (complexity 104) — the `:DocMap` subcommand dispatcher, exactly
 the shape of function this ranking exists to surface.
+Only Lua and JavaScript/TypeScript have this measure. A function of any other
+language has no value: it gets no row, the line above the table counts it, and
+a tree without a single measured function does not show the tab. The Quick
+takes its share of the measured functions only.
 
 **Duplicates** is the copy-paste detector, and it exists because this is the
 one shape of drift the rest of the plugin is structurally blind to. Two
