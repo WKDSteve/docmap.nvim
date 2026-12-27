@@ -83,6 +83,7 @@
     "cli.gen-map.no-ui": "not writing docs/BINDINGS.md: ui.nvim not found (set UI_NVIM_DIR, clone it to .deps/ui.nvim, or check it out beside this repo)",
     "cli.gen-map.refused": "not writing docs/BINDINGS.md: {reason}",
     "cli.gen-map.render-failed": "could not render docs/BINDINGS.md: {error}",
+    "cli.gen-map.write-failed": "cannot write docs/BINDINGS.md: {error}",
     "cli.gen-map.wrote": "wrote docs/BINDINGS.md",
     "cli.generate.counts": "{modules} modules, {namespaces} namespaces, {files} files",
     "cli.generate.documented": "{documented}/{total} published functions fully documented ({percent}%)",

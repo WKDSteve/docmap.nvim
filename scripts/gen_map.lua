@@ -149,6 +149,7 @@ for _, a in ipairs(_G.arg or {}) do
   end
 end
 
+local bindings_failed = false
 if not checking and not has_ui then
   io.stderr:write(i18n.t("cli.gen-map.no-ui") .. "\n")
 elseif not checking then
@@ -165,11 +166,12 @@ elseif not checking then
     if not plain then
       io.stderr:write(i18n.t("cli.gen-map.refused", { reason = tostring(refusal) }) .. "\n")
     else
-      local fd = io.open(opts.root .. "/docs/BINDINGS.md", "wb")
-      if fd then
-        fd:write(rendered)
-        fd:close()
+      local written, err = require("docmap")._write_file(opts.root .. "/docs/BINDINGS.md", rendered)
+      if written then
         io.stdout:write(i18n.t("cli.gen-map.wrote") .. "\n")
+      else
+        bindings_failed = true
+        io.stderr:write(i18n.t("cli.gen-map.write-failed", { error = tostring(err) }) .. "\n")
       end
     end
   else
@@ -179,4 +181,4 @@ end
 
 local code = require("docmap.core.cli").run(opts, _G.arg or {})
 
-vim.cmd("cq " .. code)
+vim.cmd("cq " .. ((code == 0 and bindings_failed) and 1 or code))

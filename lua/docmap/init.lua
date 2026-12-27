@@ -669,6 +669,9 @@ local function write(path, content)
   return put_file(path, content)
 end
 
+---@private For `scripts/gen_map.lua`, which writes a doc page beside the map.
+M._write_file = write
+
 ---Render and write `module_map.json`/`index.html`/`overview.md` into
 ---`opts.out_dir` for an already-scanned `ir`/`findings` pair. Split out of
 ---`generate()` so a caller that already has a fresh IR (e.g. `:DocMap full`,
