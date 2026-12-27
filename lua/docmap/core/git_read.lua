@@ -102,6 +102,11 @@ function M.cmd(args, dir)
   for _, a in ipairs(M.args(args, dir)) do
     cmd[#cmd + 1] = a
   end
+  -- The git of $PATH, never a file of the current folder. Not in the standalone build (no `vim.system`).
+  local vim_ = rawget(_G, "vim")
+  if type(vim_) == "table" and type(vim_.system) == "function" then
+    return require("docmap.core.start_argv")(cmd)
+  end
   return cmd
 end
 
