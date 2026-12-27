@@ -386,6 +386,9 @@ The action names are the `id` fields of the `KEYS` table in
     filter         search         detail         detail_back    lookup
     help           close
 
+`move` stands for Neovim's own `j` and `k`, which the browser does not bind;
+setting it moves no key.
+
 The mode keys `1`…`11` are deliberately not rebindable: they are positional
 (`3` means "the third list") and generated from the mode list, so renumbering
 them individually would desynchronise them from the status line. Because of

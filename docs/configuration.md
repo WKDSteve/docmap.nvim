@@ -207,6 +207,10 @@ enumerated as `Docmap.Browse.KeyAction` in
 `pin`, `unpin`, `trail_save`, `trail_load`, `trail_delete`, `filter`, `search`,
 `detail`, `detail_back`, `lookup`, `help`, `close`.
 
+`move` is the one exception: `j` and `k` stay Neovim's own movement keys, the
+browser binds nothing for them. The entry is there for the cheatsheet, so
+`keys.move` moves no key.
+
 The mode-switch keys `1`…`11` are deliberately not rebindable: they are
 positional (`3` means "the third list") and are generated from the mode list,
 so renumbering them individually would desynchronise them from what the status

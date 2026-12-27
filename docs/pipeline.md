@@ -291,7 +291,7 @@ local handle = require("docmap").install({
 })
 
 handle.ir()                          -- current Docmap.IR, in memory
-handle.node("lua/myplugin/init.lua") -- single node lookup
+handle.node("lua/myplugin")          -- single node lookup; a module goes by its directory
 
 -- Graph queries, against whatever the handle currently holds — including
 -- after a watch-triggered rescan, which is the reason they live on the handle

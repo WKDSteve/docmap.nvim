@@ -954,7 +954,7 @@
 ---@field check fun(ir: Docmap.IR, opts: Docmap.Opts): Docmap.Finding[]
 ---@field scan_full fun(opts: Docmap.Opts): Docmap.IR, Docmap.Finding[] `scan` + optional LuaLS merge (`opts.luals`) + `check`, in one call. What `generate()` and `install()` both build on.
 ---@field scan_full_async fun(opts: Docmap.Opts, on_done: fun(ir: Docmap.IR?, findings: Docmap.Finding[]?, err: string?)) `scan_full` for a running editor: the wait for lua-language-server does not hold up the caller.
----@field generate fun(opts: Docmap.Opts): Docmap.IR, Docmap.Finding[], string[]
+---@field generate fun(opts: Docmap.Opts): Docmap.IR, Docmap.Finding[], string[], string? The files written, and a notice when a map made by a newer docmap was changed.
 ---@field install fun(opts: Docmap.Opts): Docmap.Handle
 ---@field uninstall fun(handle: Docmap.Handle|string): boolean Accepts a handle or a root path.
 ---@field render table
