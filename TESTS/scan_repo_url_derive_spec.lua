@@ -98,7 +98,7 @@ return function(H)
   local function count_git(fn)
     git_starts = {}
     vim.system = function(cmd, o, cb) ---@diagnostic disable-line: duplicate-set-field
-      if type(cmd) == "table" and cmd[1] == "git" then
+      if type(cmd) == "table" and (cmd[1] or ""):match("[^/\\]*$"):match("^[^.]*") == "git" then
         git_starts[#git_starts + 1] = cmd
       end
       return real_system(cmd, o, cb)
