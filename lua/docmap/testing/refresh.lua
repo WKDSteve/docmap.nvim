@@ -184,7 +184,11 @@ function M.main(args, out, err)
     local word = step.action
     local why = step.why
     if step.action == "write" and not opts.dry_run then
-      local ok, failure = pcall(require("docmap").generate, step.opts)
+      -- Through `config.build`: `generate()` reads no `.docmap.json`, and `plan` judged the `out_dir` named
+      -- there, so without it the map went to `docs/map`, which git may well track.
+      local ok, failure = pcall(function()
+        require("docmap").generate(require("docmap.config").build(step.root, step.opts))
+      end)
       word = ok and "written" or "FAILED"
       if not ok then
         why = tostring(failure):match("[^\n]*")
