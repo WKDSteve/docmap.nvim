@@ -3997,3 +3997,4 @@ link leads to the rest; a promoted feature shows it in its tab.
 The Complexity tab and its Quick took a function without a value for a straight-line one (1), so a Python tree read as
 simple throughout. Such functions are left out and counted; a tree with none measured does not show the tab, and a link
 to it answers with a sentence. The lookup card says "not measured".
+`:DocMap churn` lists their modules after the scored ones, by commits, without a score.

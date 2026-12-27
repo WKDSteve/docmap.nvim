@@ -83,22 +83,29 @@ local M = {}
 ---average divides away to nothing. `hottest` is carried alongside because the
 ---sum says which module and never which function, and "start here" is the
 ---only useful next step from a ranking like this.
+---
+---A function without a value was not measured (only Lua and
+---JavaScript/TypeScript are), which is not the same as straight-line: it adds
+---nothing, and a node without a single measured function has no total.
 ---@param node Docmap.Node
----@return integer total
+---@return integer? total
 ---@return string? hottest
 local function complexity_of(node)
-  local total, worst, worst_name = 0, -1, nil
+  local total, worst, worst_name = nil, -1, nil
   for _, fn in ipairs(node.functions or {}) do
-    local c = fn.complexity or 1
-    total = total + c
-    if c > worst then
-      worst, worst_name = c, fn.signature or fn.name
+    local c = fn.complexity
+    if c then
+      total = (total or 0) + c
+      if c > worst then
+        worst, worst_name = c, fn.signature or fn.name
+      end
     end
   end
   return total, worst_name
 end
 
----Rank modules by churn × complexity.
+---Rank modules by churn × complexity. Those whose language has no complexity
+---measure follow after all others, ordered by commits alone.
 ---
 ---`counts` is keyed by **repo-relative source path** with forward slashes,
 ---which is what `node.source` already is — matching on the path rather than
@@ -137,7 +144,9 @@ function M.rank(counts, ir, total_commits, calls)
     -- it would score zero however often it changed. Dropped rather than listed
     -- at the bottom: a ranking of refactoring risk that ends in a run of
     -- zeroes reads as if the tail were low-risk, when it is really unmeasured.
-    if complexity > 0 then
+    -- One with functions nobody measured stays: its commits are known, and its
+    -- row says that the complexity is not.
+    if #(node.functions or {}) > 0 then
       -- The third axis, when a host had one to pass. Absent stays absent:
       -- `nil` here means nobody measured, which the renderer must not turn
       -- into a zero -- see `Docmap.Churn.Entry.calls`.
@@ -148,7 +157,7 @@ function M.rank(counts, ir, total_commits, calls)
         source = node.source,
         commits = commits,
         complexity = complexity,
-        score = commits * complexity,
+        score = complexity and commits * complexity or nil,
         hottest = hottest,
         calls = runtime and runtime.calls,
         calls_recent = runtime and runtime.calls_recent,
@@ -158,7 +167,7 @@ function M.rank(counts, ir, total_commits, calls)
 
   table.sort(entries, function(a, b)
     if a.score ~= b.score then
-      return a.score > b.score
+      return (a.score or -1) > (b.score or -1)
     end
     if a.commits ~= b.commits then
       return a.commits > b.commits
@@ -189,20 +198,20 @@ end
 ---@return table[]
 function M.quickfix_items(result, root)
   local items = {}
+  local t = require("docmap.core.i18n").t
   for i, e in ipairs(result.entries) do
+    local args = { module = e.module or e.node, count = e.commits, runtime = runtime_note(e) }
+    local key = "editor.qf.churn-line-unmeasured"
+    if e.score then
+      key = "editor.qf.churn-line"
+      args.complexity = ("%d"):format(e.complexity)
+      args.score = ("%d"):format(e.score)
+      args.hottest = e.hottest and t("editor.qf.churn-hottest", { name = e.hottest }) or ""
+    end
     items[i] = {
       filename = root .. "/" .. (e.source or ""),
       lnum = 1,
-      text = require("docmap.core.i18n").t("editor.qf.churn-line", {
-        module = e.module or e.node,
-        count = e.commits,
-        complexity = ("%d"):format(e.complexity),
-        score = ("%d"):format(e.score),
-        runtime = runtime_note(e),
-        hottest = e.hottest
-            and require("docmap.core.i18n").t("editor.qf.churn-hottest", { name = e.hottest })
-          or "",
-      }),
+      text = t(key, args),
     }
   end
   return items

@@ -201,7 +201,7 @@ function M.run(ctx, arg)
       local parts = {
         { "editor.churn.summary.modules", #result.entries },
         { "editor.churn.summary.commits", seen_commits },
-        {
+        top.score and {
           "editor.churn.summary.hottest",
           {
             module = top.module or top.node,
@@ -209,6 +209,9 @@ function M.run(ctx, arg)
             complexity = ("%d"):format(top.complexity),
             score = ("%d"):format(top.score),
           },
+        } or {
+          "editor.churn.summary.most-changed",
+          { module = top.module or top.node, count = top.commits },
         },
       }
       if result.unmatched > 0 then
