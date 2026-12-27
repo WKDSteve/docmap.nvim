@@ -677,6 +677,17 @@ local function calls_of(root, src)
   return out
 end
 
+---The `.mli` beside a `.ml` says what is published (see `core/scan_cache.lua`).
+---@param path string
+---@return string
+function M.cache_input(path)
+  if path:match("%.mli$") then
+    return ""
+  end
+  local src = read((path:gsub("%.ml$", ".mli")))
+  return src and ("mli:" .. src) or ""
+end
+
 ---@param path string
 ---@return Docmap.FunctionInfo[], Docmap.RawCall[], Docmap.RawRequire[], Docmap.SymbolInfo[], table[], Docmap.EndpointSpec[], integer, Docmap.BindingSpec[]
 function M.scan_file(path)
