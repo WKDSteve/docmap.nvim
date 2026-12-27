@@ -116,9 +116,95 @@ local function to_lines(text)
   return out
 end
 
+---How many cells a line has as a row of a GFM table. The page's own reader
+---(`tableCells` in `js/05_features_help_index.lua`) splits the same way: an
+---escaped pipe does not separate, nor does one in a code span.
+---@param line string
+---@return string[] cells
+local function table_cells(line)
+  local text = line:gsub("^%s*|?", ""):gsub("%s+$", "")
+  local cells, from, i = {}, 1, 1
+  while i <= #text do
+    local c = text:sub(i, i)
+    if c == "\\" and text:sub(i + 1, i + 1) == "|" then
+      i = i + 2
+    elseif c == "`" then
+      local ticks = text:match("^`+", i)
+      local after = i + #ticks
+      -- The closing run has to be as long as the opening one.
+      local at = after
+      while true do
+        local s, e = text:find("`+", at)
+        if not s then
+          break
+        end
+        if e - s + 1 == #ticks then
+          after = e + 1
+          break
+        end
+        at = e + 1
+      end
+      i = after
+    else
+      if c == "|" then
+        cells[#cells + 1] = vim.trim(text:sub(from, i - 1))
+        from = i + 1
+      end
+      i = i + 1
+    end
+  end
+  if from <= #text or #cells == 0 then
+    cells[#cells + 1] = vim.trim(text:sub(from))
+  end
+  return cells
+end
+
+---Whether a GFM table starts at `lines[i]`: a header row over a delimiter
+---row with as many cells.
+---@param lines string[]
+---@param i integer
+---@return boolean
+local function starts_table(lines, i)
+  local below = lines[i + 1]
+  if not below or not lines[i]:find("|", 1, true) or not below:find("|", 1, true) then
+    return false
+  end
+  local cells = table_cells(below)
+  for _, cell in ipairs(cells) do
+    if not cell:match("^:?%-+:?$") then
+      return false
+    end
+  end
+  return #table_cells(lines[i]) == #cells
+end
+
+---Whether `lines[i]` starts a block a one-line summary cannot hold: a table,
+---a list, a fence or a heading of its own. A number starts a list inside a paragraph only as `1`,
+---as in CommonMark: a wrapped sentence may begin with "2026. ".
+---@param lines string[]
+---@param i integer
+---@param in_paragraph boolean
+---@return boolean
+local function starts_block(lines, i, in_paragraph)
+  local line = vim.trim(lines[i])
+  if
+    line:match("^```")
+    or line:match("^~~~")
+    or line:match("^[-*+]%s")
+    or line:match("^###+%s")
+  then
+    return true
+  end
+  local number = line:match("^(%d+)[.)]%s")
+  if number and (not in_paragraph or number == "1") then
+    return true
+  end
+  return starts_table(lines, i)
+end
+
 ---Everything from `start_idx` to `end_idx` (inclusive) that belongs to one
----feature: a summary (the leading run of non-bullet prose lines) and a
----metadata block (the contiguous run of bullets immediately after it).
+---feature: a summary (the leading prose, up to the first table, list or
+---fence) and a metadata block (the contiguous run of bullets immediately after it).
 ---
 ---A bullet's own value routinely wraps onto an **indented** continuation
 ---line — confirmed against markdown.nvim's real `docs/FEATURES/headings.md`,
@@ -134,6 +220,8 @@ end
 ---@return string|nil summary
 ---@return Docmap.Features.Meta[] meta
 ---@return integer|nil body_start_idx The line right after the metadata run ended — where a `Tab: true` feature's rich body begins. `nil` when the run never started (no bullets at all; see `parse_file`'s promoted-feature handling for what that means for `body`).
+---@return integer|nil rest_idx The line where a table, a list or a fence ended the summary before the metadata run. `nil` when the prose is all there is.
+---@return integer|nil meta_idx The line of the first bullet of the metadata run.
 local function parse_body(lines, start_idx, end_idx)
   local summary_parts = {}
   ---@type Docmap.Features.Meta[]
@@ -145,7 +233,8 @@ local function parse_body(lines, start_idx, end_idx)
   -- "before" the first bullet, "in" a contiguous bullet run, or "after" one
   -- that has ended — once "after", every remaining line is inert.
   local state = "before"
-  local body_start_idx = nil
+  local body_start_idx, rest_idx, meta_idx = nil, nil, nil
+  local in_paragraph = false
 
   for i = start_idx, end_idx do
     local raw = lines[i]
@@ -157,9 +246,13 @@ local function parse_body(lines, start_idx, end_idx)
         meta[#meta + 1] = { key = key, value = value }
         value_parts[#meta] = { value }
         state = "in"
-      elseif trimmed ~= "" then
+        meta_idx = i
+      elseif not rest_idx and starts_block(lines, i, in_paragraph) then
+        rest_idx = i
+      elseif trimmed ~= "" and not rest_idx then
         summary_parts[#summary_parts + 1] = trimmed
       end
+      in_paragraph = trimmed ~= ""
     elseif state == "in" then
       if key then
         meta[#meta + 1] = { key = key, value = value }
@@ -181,7 +274,18 @@ local function parse_body(lines, start_idx, end_idx)
     m.value = table.concat(value_parts[j], " ")
   end
 
-  return (#summary_parts > 0 and table.concat(summary_parts, " ") or nil), meta, body_start_idx
+  local summary = #summary_parts > 0 and table.concat(summary_parts, " ") or nil
+  return summary, meta, body_start_idx, rest_idx, meta_idx
+end
+
+---The lines `from` to `to` as written, without the blank ones around them.
+---@param lines string[]
+---@param from integer
+---@param to integer
+---@return string|nil text `nil` when nothing but blanks is there.
+local function as_written(lines, from, to)
+  local text = vim.trim(table.concat(lines, "\n", from, to))
+  return text ~= "" and text or nil
 end
 
 ---One theme file: `# Title` + intro prose (optional) before the first `##`,
@@ -211,19 +315,21 @@ local function parse_file(root, path, rel, theme)
 
   -- Everything before the first `##` (skipping a leading `# Title` line, if
   -- any) is the file's own intro — optional, same as a feature's own
-  -- summary is optional.
+  -- summary is optional. As written, like the folder's README: the page
+  -- renders it as Markdown.
   local first_section_line = headings[1] and headings[1].line or (#lines + 1)
   local intro_start = 1
   if lines[1] and lines[1]:match("^#%s") then
     intro_start = 2
   end
-  local intro = parse_body(lines, intro_start, first_section_line - 1)
+  local intro = as_written(lines, intro_start, first_section_line - 1)
 
   ---@type Docmap.Features.Entry[]
   local entries = {}
   for i, h in ipairs(headings) do
     local end_idx = (headings[i + 1] and headings[i + 1].line - 1) or #lines
-    local summary, meta, body_start_idx = parse_body(lines, h.start_idx, end_idx)
+    local summary, meta, body_start_idx, rest_idx, meta_idx =
+      parse_body(lines, h.start_idx, end_idx)
 
     -- `Tab: true` is a control directive, not something a reader wants to
     -- see rendered as an ordinary "Tab: true" metadata row — pulled out of
@@ -249,16 +355,13 @@ local function parse_file(root, path, rel, theme)
     -- would. `body` stays nil when nothing actually follows the metadata
     -- block — a promoted feature can be title+summary+metadata only, same
     -- as an ordinary card; that's a real state, not a parse failure.
+    -- What ended the summary early (a table, say) opens the body: this
+    -- feature has no card to send its reader to the file from.
     local body = nil
-    if tab and body_start_idx and body_start_idx <= end_idx then
-      local body_lines = {}
-      for li = body_start_idx, end_idx do
-        body_lines[#body_lines + 1] = lines[li]
-      end
-      local joined = table.concat(body_lines, "\n"):match("^%s*(.-)%s*$")
-      if joined ~= "" then
-        body = joined
-      end
+    if tab then
+      local before = rest_idx and meta_idx and as_written(lines, rest_idx, meta_idx - 1)
+      local after = body_start_idx and as_written(lines, body_start_idx, end_idx)
+      body = before and after and (before .. "\n\n" .. after) or before or after
     end
 
     entries[#entries + 1] = {
