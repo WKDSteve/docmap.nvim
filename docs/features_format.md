@@ -136,14 +136,19 @@ to.
 - **A leading `# Title` plus prose before the first `##`** becomes the
   file's own intro, shown once above its features in the tab. Optional —
   a file that opens directly on a `##` has no intro, which is a real state,
-  not a parse failure.
+  not a parse failure. It is rendered as Markdown, like the folder's
+  `README.md`.
 - **Each `## <name>`** is one feature. `name` is free text — it is what
   the tab's index shows, so write it the way a reader would look for it,
   not as a code identifier.
 - **The first run of prose lines after the heading** is the feature's
   summary — one or a few sentences, no format requirement. A feature can be
   *only* this: the "cache eviction indicator" example above has no metadata
-  bullets at all, and is still a complete, valid entry.
+  bullets at all, and is still a complete, valid entry. The card shows it as
+  one line, so it ends at the first table, list, fenced block or `###`
+  heading; the link at the foot of the card leads to the rest in the file. A
+  promoted feature shows that rest at the top of its tab. Start a section with
+  a sentence, or its card has only a name.
 - **A contiguous run of `- **Key:** value` bullets**, immediately following
   the summary, is parsed into ordered key/value metadata. "Contiguous"
   matters: a blank line ends the run, so prose written *after* a metadata
@@ -258,9 +263,9 @@ write-up's needs.
 as many cells (`:` sets the alignment), then rows up to a blank line or the
 next block. The outer pipes are optional. A pipe inside a cell is `\|`; one
 in a code span does not end the cell either. A wide table scrolls in its own
-frame. The folder's `README.md` goes through the same renderer. The text
-before a theme file's first `##` and a card's summary do not show tables: both
-are joined to one line when the file is read.
+frame. The folder's `README.md` goes through the same renderer. So does the
+text before a theme file's first `##`. A card shows no table: its summary ends
+before the first one.
 
 **No body is a real state, not a parse failure.** A promoted feature with
 nothing after its metadata block — `- **Tab:** true` and maybe a `Module`

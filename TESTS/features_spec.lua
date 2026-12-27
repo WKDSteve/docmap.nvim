@@ -44,6 +44,49 @@ return function(H)
     eq(#result.files, 0, "resolve: zero theme files is a real, valid state")
   end
 
+  -- A summary is one line on a card: it ends where a table, a list, a fence or a heading starts. The intro of a theme
+  -- file keeps its lines, the page renders it as Markdown.
+  do
+    local dr = H.tmpfile("_features_blocks")
+    local cases = {
+      { "table", { "Before.", "", "| a | b |", "|---|---|", "| 1 | 2 |" }, "Before." },
+      { "table without outer pipes", { "Before.", "a | b", "--- | :-:", "1 | 2" }, "Before." },
+      { "pipes in cells", { "Before.", "| `r|s` | x \\| y |", "|---|---|" }, "Before." },
+      { "list", { "Before.", "- one", "- two" }, "Before." },
+      { "numbers", { "Before.", "1. one" }, "Before." },
+      { "fence", { "Before.", "```lua", "x()", "```", "After." }, "Before." },
+      { "heading", { "Before.", "", "### More", "", "After." }, "Before." },
+      { "nothing before it", { "| a |", "|---|", "| 1 |" }, nil },
+      { "paragraphs", { "One", "two.", "", "Three." }, "One two. Three." },
+      { "a year at a line start", { "Since", "2026. Then more." }, "Since 2026. Then more." },
+      { "a pipe in a sentence", { "`a|b` writes", "x | y." }, "`a|b` writes x | y." },
+      { "a delimiter row that does not fit", { "| a | b |", "|---|" }, "| a | b | |---|" },
+      { "dashes in a sentence", { "*Not* a list", "-- a dash." }, "*Not* a list -- a dash." },
+    }
+    local lines = { "# T", "", "One.", "", "| a | b |", "|---|---|", "", "- **Not:** metadata", "" }
+    local intro = table.concat(lines, "\n", 3, 8)
+    for _, case in ipairs(cases) do
+      lines[#lines + 1] = "## " .. case[1]
+      vim.list_extend(lines, case[2])
+      vim.list_extend(lines, { "", "- **Module:** `x.lua`", "" })
+    end
+    vim.list_extend(
+      lines,
+      { "## Tab", "Short.", "", "| a |", "|---|", "", "- **Tab:** true", "", "Body." }
+    )
+    dwrite(dr, "docs/FEATURES/UI.md", table.concat(lines, "\n"))
+    local file = features.resolve(dr).files[1]
+    eq(file.intro, intro, "blocks: the intro is as written, up to the first ##")
+    for i, case in ipairs(cases) do
+      eq(file.entries[i].summary, case[3], "blocks: summary, " .. case[1])
+      eq(#file.entries[i].meta, 1, "blocks: the metadata after it is read, " .. case[1])
+      eq(file.entries[i].body, nil, "blocks: a card has no body, " .. case[1])
+    end
+    local tab = file.entries[#cases + 1]
+    eq(tab.summary, "Short.", "blocks: a promoted feature, too")
+    eq(tab.body, "| a |\n|---|\n\nBody.", "blocks: ... whose tab still shows what was cut")
+  end
+
   -- The full shape: intro README, a `# Title` + prose theme file, a section
   -- with no metadata at all, a section with a multi-line wrapped bullet
   -- followed by a second bullet, and a section where prose follows the

@@ -827,17 +827,17 @@
 ---@class Docmap.Features.Entry
 ---@field name string As written after `## ` — free text, not an identifier.
 ---@field line integer 1-based line of the `## ` heading, in its own file.
----@field summary string? The leading run of prose before the first metadata bullet. Absent when a feature is metadata-only or intro-only — see the format doc for why that is a valid state, not a parse failure.
+---@field summary string? The leading prose before the first metadata bullet, on one line. Ends at the first table, list, fence or `###` heading. Absent when a feature is metadata-only or intro-only — see the format doc for why that is a valid state, not a parse failure.
 ---@field meta Docmap.Features.Meta[] In writing order; empty when the feature has none. Never includes a `Tab` bullet — that one is a control directive, consumed into `tab` below, not descriptive metadata to display.
 ---@field node string? Id of the first node its `Module:` bullets name, where the card links to. Absent when they name none. Set by `features.index`.
 ---@field tab boolean True when the feature carries a `- **Tab:** true` bullet — promoted to its own top-level tab instead of a card in the Features list. See `docs/features_format.md` "Promoting a feature to its own tab".
----@field body string? Raw Markdown of everything after the metadata block, up to the next `## ` (or end of file) — only captured when `tab` is true, since a card never renders it. `nil` when nothing follows the metadata block (a promoted feature can be title+summary+metadata only, same as an ordinary card).
+---@field body string? Raw Markdown of what ended the summary early, if anything, and of everything after the metadata block, up to the next `## ` (or end of file) — only captured when `tab` is true, since a card never renders it. `nil` when nothing follows the metadata block (a promoted feature can be title+summary+metadata only, same as an ordinary card).
 
 --- One theme file under `docs/FEATURES/` (or `docs/features/`).
 ---@class Docmap.Features.File
 ---@field path string Repo-relative, e.g. "docs/FEATURES/UI.md".
 ---@field theme string Filename without extension, exactly as the author named it.
----@field intro string? Prose before the first `## `, skipping a leading `# Title` line if present.
+---@field intro string? Raw Markdown before the first `## `, skipping a leading `# Title` line if present.
 ---@field entries Docmap.Features.Entry[]
 
 --- One feature that names a module or a function in a `Module:` bullet:

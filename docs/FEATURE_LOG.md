@@ -3986,3 +3986,9 @@ tab; a link to a hidden one answers with a sentence.
 
 A GFM table in the folder's `README.md` or in the body of a promoted feature is a `<table>` in the Features tab; it was
 one paragraph of pipes. `renderFeatureBody` reads it (`tableAt`), so the other tabs are untouched.
+
+## Theme-file intros as Markdown, card summaries that end in time (2026-12-27)
+
+The parser joined both to one line, so a table, a list or a code block in them showed as running text. An intro keeps
+its lines and is rendered. A card's summary ends before the first table, list, fence or `###` heading, and the card's
+link leads to the rest; a promoted feature shows it in its tab.

@@ -61,8 +61,14 @@ for (const el of page.document.querySelector(".feat-intro").children) {
 for (const name of Object.keys(want)) check(name, got[name], want[name]);
 check("every case of the fixture is checked", Object.keys(got).join(), Object.keys(want).join());
 
+const markup = (el) => (el ? el.children.map(ser).join("") : "not there");
+check("the intro of a theme file", markup(page.document.querySelector(".feat-fileintro")),
+  "<p>Intro.</p>" + table("i, j", ["i", "j"], [["1", "2"]]));
+check("a card ends before its table", page.document.querySelector(".feat-summary").textContent, "In short:");
+check("... and links to its file", page.document.querySelector(".feat-card .feat-src").textContent, "docs/FEATURES/CORE.md:9");
+
 const promoted = openPage(html, { hash: "#tab=feature-promoted" }).document.querySelector(".feat-tab-body");
-check("the body of a promoted feature", promoted ? promoted.children.map(ser).join("") : "no such tab",
+check("the body of a promoted feature", markup(promoted),
   "<p>Text.</p>" + table("k, v", ["k", "v"], [["1", "<code>2</code>"]]));
 
 process.stdout.write(JSON.stringify(results));
