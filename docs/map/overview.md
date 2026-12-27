@@ -96,6 +96,7 @@ flowchart LR
   nlua_docmap_core_layers_lua["docmap.core.layers"]
   nlua_docmap_core_loaded_diff_lua["docmap.core.loaded_diff"]
   nlua_docmap_core_markers_lua["docmap.core.markers"]
+  nlua_docmap_core_patterns_lua["docmap.core.patterns"]
   nlua_docmap_core_plugins_lua["docmap.core.plugins"]
   nlua_docmap_core_quicks_lua["docmap.core.quicks"]
   nlua_docmap_core_render["render"]
@@ -165,6 +166,7 @@ flowchart LR
   nlua_docmap_bindings_usrcmds --> nlua_docmap_core_git_read_lua
   nlua_docmap_bindings_usrcmds --> nlua_docmap_core_history_lua
   nlua_docmap_bindings_usrcmds --> nlua_docmap_core_i18n
+  nlua_docmap_bindings_usrcmds --> nlua_docmap_core_patterns_lua
   nlua_docmap_bindings_usrcmds --> nlua_docmap_core_safe_fs_lua
   nlua_docmap_bindings_usrcmds --> nlua_docmap_core_scan_lua
   nlua_docmap_bindings_usrcmds --> nlua_docmap_core_telemetry_join_lua
