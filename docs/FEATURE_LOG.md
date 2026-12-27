@@ -3962,3 +3962,9 @@ extended then, with a case in `markup_corpus.js`.
   first of two equal names; for a place that would be a guess.
 - **Lines are the map's** — no source file is opened, so a line can be older than the file. The answer names the map it
   read. See [`hosting.md`](hosting.md#telemetrykeys).
+
+## `--sarif` keeps a file docmap did not write (2026-12-27)
+
+A path given by mistake (`--sarif=README.md`) was overwritten by the report. Only an empty file or a report whose
+every run names docmap as its driver is replaced now; anything else stays and the run says so (exit 2, or 1 with
+error drift). `--force` replaces it. A CI job that writes its own report to the same path again is unaffected.

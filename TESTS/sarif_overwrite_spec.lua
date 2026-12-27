@@ -8,6 +8,12 @@ return function(H)
   local root = (vim.fn.tempname():gsub("\\", "/"))
   H.write(root .. "/lua/x/a.lua", { "---@module 'x.a'", "--- A.", "return {}" })
 
+  local function write(path, text)
+    local fd = assert(io.open(path, "wb"))
+    fd:write(text)
+    fd:close()
+  end
+
   local function read(path)
     local fd = io.open(path, "rb")
     if not fd then
@@ -51,7 +57,7 @@ return function(H)
     { "a report cut short", '{"$schema":"x","runs":[{"tool":{"driver":{"name":"docmap.nvim"' },
   }
   for _, case in ipairs(foreign) do
-    H.write(report, case[2])
+    write(report, case[2])
     local ran, code, out, err = run({ "--sarif=" .. report, "--lenient" })
     ok(ran and code == 2, case[1] .. ": refused with exit 2: " .. tostring(code))
     ok(read(report) == case[2], case[1] .. ": the file is as it was")
@@ -61,7 +67,7 @@ return function(H)
 
   local function replaced(label, before, argv)
     if before then
-      H.write(report, before)
+      write(report, before)
     else
       os.remove(report)
     end
@@ -79,7 +85,7 @@ return function(H)
 
   -- `--check` writes the report too, and refuses the same way.
   run({ "--lenient" })
-  H.write(report, "my notes\n")
+  write(report, "my notes\n")
   local ran, code = run({ "--check", "--lenient", "--sarif=" .. report })
   ok(ran and code == 2, "--check: refused with exit 2: " .. tostring(code))
   ok(read(report) == "my notes\n", "--check: the file is as it was")
