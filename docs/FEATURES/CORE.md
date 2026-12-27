@@ -192,7 +192,7 @@ diff` prints, asked from the host.
 A `- **Tab:** true` bullet promotes one feature out of the Features catalog
 above and into a real top-level tab of its own, built dynamically at page
 load. Everything after the metadata block — headings, fenced code, lists,
-paragraphs, inline `` `code` ``/**bold**/*italic*/links — renders through a
+tables, paragraphs, inline `` `code` ``/**bold**/*italic*/links — renders through a
 small Markdown subset instead of just being linked out to. This entry is
 the recursive case again, one level deeper: "Module Calls view" above this
 one in the same file *is* promoted, so the tab it names is currently

@@ -262,6 +262,14 @@ main{grid-template-columns:minmax(300px,1.1fr) minmax(0,1.4fr);gap:0;align-items
    inspectable; nothing styles it. */
 .fence{font-family:var(--mono);font-size:11.5px;white-space:pre-wrap;background:var(--accent-soft);
   border-radius:6px;padding:8px 10px;margin:8px 0;overflow-x:auto}
+/* A table from an author's Markdown. A wide one scrolls in its own frame. */
+.md-table{overflow-x:auto;max-width:100%;margin:10px 0}
+.md-table:focus-visible{outline:2px solid var(--accent-soft);outline-offset:2px}
+.md-table table{border-collapse:collapse;font-size:12.5px;line-height:1.45}
+.md-table th,.md-table td{border:1px solid var(--line);padding:5px 9px;text-align:left;vertical-align:top}
+.md-table th{background:var(--panel);color:var(--ink);font-weight:600}
+.md-table .md-center{text-align:center}
+.md-table .md-right{text-align:right}
 /* The baked-in startup flamegraph. It scrolls horizontally rather than
    scaling to fit: the graph is 1200px of deliberate arithmetic (width IS
    time), and squeezing it into a narrower panel would make two frames of
@@ -528,7 +536,7 @@ details>summary{cursor:pointer;font-size:13px;color:var(--muted);padding:8px 0}
   background:var(--accent-soft);border-radius:6px;padding:8px 10px;margin:10px 0;
   overflow-x:auto}
 .feat-tab-body pre code{background:none;padding:0}
-.feat-tab-body a{color:var(--accent)}
+.feat-intro a,.feat-fileintro a,.feat-tab-body a{color:var(--accent)}
 /* One sub-tab per theme file: the Analysis toolbar, allowed to wrap because
    the number of buttons is the repository's, not this page's. */
 .feat-themes{flex-wrap:wrap;width:fit-content;max-width:100%;margin-bottom:12px}

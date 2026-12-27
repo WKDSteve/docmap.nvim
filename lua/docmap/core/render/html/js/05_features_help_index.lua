@@ -715,8 +715,8 @@ return [[
   // "cheap reliable reading beats a general one" discipline
   // core/features.lua's own parser follows, not a CommonMark
   // implementation. Understood: `#`.."######" headings, fenced ``` code
-  // blocks, `-`/`*` bullet lists, paragraphs, and inline `` `code` ``/
-  // **bold**/*italic*/[text](url). Not understood: tables, blockquotes,
+  // blocks, `-`/`*` bullet lists, GFM tables, paragraphs, and inline
+  // `` `code` ``/**bold**/*italic*/[text](url). Not understood: blockquotes,
   // images, nested/ordered lists, or raw HTML passthrough — anything else
   // renders as plain escaped text rather than being interpreted.
   function inlineMd(s){
@@ -739,6 +739,68 @@ return [[
       return text;
     });
     return s;
+  }
+
+  // One row of a GFM table as its cells, still Markdown. A pipe separates
+  // unless it is escaped (`\|`, which arrives as a plain pipe) or sits in a
+  // code span. GitHub splits inside a span too; a row that does this is
+  // broken there, and the span is what its author meant.
+  function tableCells(line){
+    var cells = [], cell = "", closed = false;
+    var tokens = line.replace(/^\s*\|?|\s+$/g, "")
+      .match(/\\\||(`+)(?!`).*?[^`]\1(?!`)|`+|\||[^\\|`]+|\\/g) || [];
+    tokens.forEach(function(tok){
+      closed = tok === "|";
+      if(closed){ cells.push(cell.trim()); cell = ""; }
+      else { cell += tok.replace(/\\\|/g, "|"); }
+    });
+    if(!closed) cells.push(cell.trim());
+    return cells;
+  }
+
+  // The alignment class of each column when `line` is a delimiter row
+  // (`|---|:-:|`), else null. A row of dashes without a pipe is a rule or an
+  // underline, not a table.
+  function tableAlign(line){
+    if(line.indexOf("|") < 0) return null;
+    var cells = tableCells(line);
+    if(!cells.every(function(c){ return /^:?-+:?$/.test(c); })) return null;
+    return cells.map(function(c){
+      if(c.slice(-1) !== ":") return "";
+      return c[0] === ":" ? "md-center" : "md-right";
+    });
+  }
+
+  // The GFM table that starts at `lines[at]`, as `{ html, next }`, or null.
+  // Header and delimiter row must have the same number of cells; a body row
+  // is filled up or cut to it. It ends at a blank line or where another block
+  // starts. The frame scrolls, not the page, so it has to be reachable by
+  // keyboard and needs a name: the column headings.
+  function tableAt(lines, at){
+    if(at + 1 >= lines.length || lines[at].indexOf("|") < 0) return null;
+    var align = tableAlign(lines[at + 1]);
+    var head = tableCells(lines[at]);
+    if(!align || head.length !== align.length) return null;
+
+    function row(cells, open, close){
+      return "<tr>" + align.map(function(cls, c){
+        return open + (cls ? ' class="' + cls + '"' : "") + ">" + inlineMd(cells[c] || "") + close;
+      }).join("") + "</tr>";
+    }
+
+    var body = [], next = at + 2;
+    while(next < lines.length && lines[next].trim() !== "" &&
+        !/^\s*(```|#{1,6}\s|[-*+]\s|\d+[.)]\s|>)/.test(lines[next])){
+      body.push(row(tableCells(lines[next]), "<td", "</td>"));
+      next++;
+    }
+    var name = inlineMd(head.filter(Boolean).join(", ")).replace(/<[^>]*>/g, "");
+    return {
+      next: next,
+      html: '<div class="md-table" role="region" tabindex="0" aria-label="' + name + '"><table><thead>' +
+        row(head, '<th scope="col"', "</th>") + "</thead>" +
+        (body.length ? "<tbody>" + body.join("") + "</tbody>" : "") + "</table></div>"
+    };
   }
 
   function renderFeatureBody(raw){
@@ -795,6 +857,13 @@ return [[
         list = list || [];
         list.push("<li>" + inlineMd(item[1]) + "</li>");
         i++; continue;
+      }
+
+      var table = tableAt(lines, i);
+      if(table){
+        flushPara(); flushList();
+        out.push(table.html);
+        i = table.next; continue;
       }
 
       if(trimmed === ""){

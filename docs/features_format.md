@@ -244,15 +244,23 @@ moved. ...
 
 **Everything after the metadata block is the tab's own content**, rendered
 with a small Markdown subset — `#`.."######" headings, fenced ` ``` ` code
-blocks, `-`/`*` bullet lists, paragraphs, and inline `` `code` ``/
-**bold**/*italic*/`[text](url)`. Not understood: tables, blockquotes,
+blocks, `-`/`*` bullet lists, GFM tables, paragraphs, and inline
+`` `code` ``/**bold**/*italic*/`[text](url)`. Not understood: blockquotes,
 images, nested or ordered lists, raw HTML. This is still the same "cheap
 reliable reading beats a general one" discipline the rest of this format
 follows (see the intro above) — not a CommonMark implementation, and not
-meant to become one. A feature whose write-up genuinely needs a table or an
-image is better served by a real doc page this tab's body links out to (a
-normal Markdown link in the body text) than by growing the renderer to
-match one write-up's needs.
+meant to become one. A feature whose write-up genuinely needs an image is
+better served by a real doc page this tab's body links out to (a normal
+Markdown link in the body text) than by growing the renderer to match one
+write-up's needs.
+
+**Tables** are read as GitHub reads them: a header row, a delimiter row with
+as many cells (`:` sets the alignment), then rows up to a blank line or the
+next block. The outer pipes are optional. A pipe inside a cell is `\|`; one
+in a code span does not end the cell either. A wide table scrolls in its own
+frame. The folder's `README.md` goes through the same renderer. The text
+before a theme file's first `##` and a card's summary do not show tables: both
+are joined to one line when the file is read.
 
 **No body is a real state, not a parse failure.** A promoted feature with
 nothing after its metadata block — `- **Tab:** true` and maybe a `Module`
