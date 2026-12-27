@@ -21,14 +21,14 @@
 ---@field module string? Declared `@module`, when it has one.
 ---@field source string? Repo-relative source path — what the commit count was counted against.
 ---@field commits integer Commits touching this module's source in the range.
----@field complexity integer Summed cyclomatic complexity of its documented functions.
----@field score integer `commits * complexity`.
+---@field complexity integer? Summed cyclomatic complexity of its measured functions. `nil` when its language has no such measure.
+---@field score integer? `commits * complexity`; `nil` without a complexity.
 ---@field hottest string? Signature of its single most complex function — where to actually start reading.
 ---@field calls integer? Calls recorded for this module's functions on **this machine**, or `nil` when no telemetry was passed to `rank`. `nil` and `0` are different answers: nobody measured, versus measured and saw nothing.
 ---@field calls_recent integer? Of those, the ones in the last `telemetry_join.RECENT_DAYS` days. `nil` under the same rule.
 
 ---@class Docmap.Churn.Result
----@field entries Docmap.Churn.Entry[] Highest score first; ties by commits, then node id.
+---@field entries Docmap.Churn.Entry[] Highest score first, those without one last; ties by commits, then node id.
 ---@field commits integer Distinct commits seen in the range.
 ---@field unmatched integer Files that changed but back no scanned module — deleted files, docs, CI config.
 

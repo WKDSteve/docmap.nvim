@@ -226,6 +226,34 @@ return function(H)
       end
 
       do
+        -- The same tree as one of a language without a complexity measure.
+        clear_qf()
+        local ir = vim.deepcopy(handle.ir())
+        for _, node in pairs(ir.nodes) do
+          for _, fn in ipairs(node.functions or {}) do
+            fn.complexity = nil
+          end
+        end
+        local ctx, calls = fake_ctx(setmetatable({
+          ir = function()
+            return ir
+          end,
+        }, { __index = handle }))
+        churn.run(ctx, "")
+        ok(wait_for_notify(calls), "churn, unmeasured: settles")
+        ok(
+          (calls.info[1] or ""):find(
+            "most changed demo.a (2 commits, complexity not measured)",
+            1,
+            true
+          ) ~= nil,
+          "churn, unmeasured: the summary names the most changed module — "
+            .. tostring(calls.info[1])
+        )
+        eq(#qf().items, 1, "churn, unmeasured: its row is there")
+      end
+
+      do
         -- A bad range: git itself rejects it, so this is the real non-zero-exit
         -- branch, not a simulated one.
         clear_qf()

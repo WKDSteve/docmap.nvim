@@ -1492,6 +1492,26 @@ return function(H)
     eq(cres.unmatched, 2, "churn: unmatched paths are reported, not swallowed")
     eq(cres.commits, 40, "churn: and the range's commit count travels with the result")
 
+    -- A language without a complexity measure: no score, last, by commits.
+    local py = { "py.a", "py.b", "lua.part" }
+    local py_ir = { order = py, nodes = {} }
+    for _, id in ipairs(py) do
+      py_ir.nodes[id] =
+        { id = id, module = id, source = id, functions = { { name = "f" }, { name = "g" } } }
+    end
+    py_ir.nodes["lua.part"].functions[2].complexity = 3
+    local pres = churn.rank({ ["py.a"] = 5, ["py.b"] = 9, ["lua.part"] = 1 }, py_ir, 9)
+    eq(
+      vim.inspect(vim.tbl_map(function(e)
+        return ("%s %s %s"):format(e.module, tostring(e.complexity), tostring(e.score))
+      end, pres.entries)),
+      vim.inspect({ "lua.part 3 3", "py.b nil nil", "py.a nil nil" }),
+      "churn: unmeasured modules follow the scored ones, by commits"
+    )
+    eq(pres.entries[1].hottest, "g", "churn: the hottest function is a measured one")
+    local prow = churn.quickfix_items(pres, "/repo")[2].text
+    eq(prow, "py.b · 9 commits · complexity not measured", "churn: ... and their row says so")
+
     local churn_qf = churn.quickfix_items(cres, "/repo")
     eq(#churn_qf, 3, "churn: one quickfix row per ranked module")
     ok(churn_qf[1].filename:find("hot", 1, true) ~= nil, "churn: pointing at the module's source")

@@ -351,6 +351,10 @@ the intersection — complicated code that keeps having to change.
 Each row carries both numbers and the module's single most complex function,
 because the score says which module and never where to start reading.
 
+Only Lua and JavaScript/TypeScript have a complexity measure. A module of
+another language has no score: it comes after all scored ones, ordered by
+commits, and its row says "complexity not measured".
+
 ```vim
 :DocMap churn                 " all history
 :DocMap churn HEAD~200..      " one range
