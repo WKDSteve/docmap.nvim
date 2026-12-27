@@ -64,6 +64,11 @@ end
 ---@param findings Docmap.Finding[]
 local function write(ctx, luals, progress, ir, findings)
   local docmap = require("docmap")
+  -- The handle's rescans leave the design patterns out (they cost seconds on a large tree), but this writes the
+  -- map: without them `:DocMap` dropped the layer a map made by the command line had.
+  if ctx.cfg.patterns then
+    require("docmap.core.patterns").resolve(ir, ctx.cfg)
+  end
   local written, notice = docmap.write_artifacts(ir, findings, ctx.cfg)
   if notice then
     ctx.notify.warn(notice)
