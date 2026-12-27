@@ -200,7 +200,8 @@ and `hover`, is in docs/configuration.md): >lua
       out_dir = "docs/map",     -- relative to root; no link on the way, see
                                 -- |docmap-links|
       repo_url = nil,           -- base URL for source links
-      branch = "main",
+      branch = nil,             -- for source links; absent: the current git
+                                -- branch, else "main"
 
       luals = false,            -- LuaLS enrichment; costs several seconds
       luals_timeout_ms = 60000,
@@ -780,7 +781,8 @@ Keys, once open:
     /             search
     w             into the detail pane, where it can be scrolled
     ?             this table, in a float, for the current mode
-    q             close
+    q <Esc>       close
+    <RightMouse>  context menu of these actions (`opts.menu = false`: off)
 
 In the detail pane:
 
@@ -1050,7 +1052,8 @@ Repository-specific checks go in `opts.extra_checks`, each a
 
                                                       *docmap.generate()*
 generate({opts})        Scan, check, render and write into `opts.out_dir`.
-                        Returns `ir, findings, written`.
+                        Returns `ir, findings, written, notice`; `notice` is
+                        nil unless a map made by a newer docmap was changed.
 
                                                      *docmap.scan_full()*
 scan_full({opts})       `scan` + optional LuaLS merge + `check`, in one call —
@@ -1113,8 +1116,9 @@ to_json({ir})           Serialize the IR deterministically: nodes in
 require("docmap.testing").affected_specs({opts})
                         Which specs does a change touch? `opts`: `root`,
                         `changed` (files), `since` (a git revision),
-                        `spec_roots`, `consumers`, `verify`. Maps the files to
-                        modules of the committed map, takes their transitive
+                        `spec_roots`, `tests_dir`, `out_dir`, `consumers`,
+                        `verify`. Maps the files to modules of the committed
+                        map, takes their transitive
                         dependents, and returns the spec files that cover them
                         together with the graph's freshness (`generated_at`,
                         `commit`, `stale`) and every gap it could not decide.
@@ -1141,7 +1145,10 @@ require("docmap.testing").spec_state({opts})
     })
 
     handle.ir()                                -- current IR
-    handle.node("lua/myplugin/init.lua")
+    handle.findings()                          -- current drift findings
+    -- A node id is a repo-relative path: a module's directory (not its
+    -- init.lua), or a plain file.
+    handle.node("lua/myplugin")
     handle.requires("lua/myplugin/fs")         -- require edges out
     handle.required_by("lua/myplugin/fs")
     handle.callees("lua/myplugin/fs#M.read")   -- "<node id>#<declared name>"
