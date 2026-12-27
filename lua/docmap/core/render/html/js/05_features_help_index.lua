@@ -730,10 +730,12 @@ return [[
     // a sharp edge no other function here hit, since none needed a bracket
     // right next to the closing one of its own character class.
     s = s.replace(/\[([^\x5d]+)\]\(([^)]+)\)/g, function(m, text, url){
-      // Only http(s)/relative-looking targets get linked — never a
+      // Only http(s), mail and relative targets get linked — never a
       // `javascript:` URL smuggled through a docs/FEATURES/ file this
-      // parser otherwise trusts as plain prose.
-      if(/^(https?:)?\/\//.test(url) || /^[.\w#]/.test(url)){
+      // parser otherwise trusts as plain prose. The scheme is read as a
+      // browser reads it, without the control characters it drops.
+      var scheme = /^([a-z][a-z0-9+.-]*):/i.exec(url.replace(/[\x00-\x20]/g, ""));
+      if(scheme ? /^(https?|mailto)$/i.test(scheme[1]) : /^(\/\/|[.\w#])/.test(url)){
         return '<a href="' + url + '" target="_blank" rel="noopener">' + text + '</a>';
       }
       return text;

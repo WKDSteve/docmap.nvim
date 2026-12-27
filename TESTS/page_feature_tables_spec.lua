@@ -1,4 +1,4 @@
--- TESTS/page_feature_tables_spec.lua — a GFM table in docs/FEATURES/ is a table in the Features tab.
+-- TESTS/page_feature_tables_spec.lua — a GFM table in docs/FEATURES/ is a table in the Features tab, a link a safe one.
 --
 -- The tab renders the folder's README and the body of a promoted feature itself (`renderFeatureBody`), and a table came
 -- out as one paragraph of pipes. This builds a page from real feature files and runs its whole script in `node`
@@ -117,6 +117,12 @@ return function(H)
     "- `y`",
     "",
     "*z*",
+    "",
+    "## link targets",
+    "",
+    "[a](https://x.y/z) [b](//x.y) [c](../d.md#e) [f](#g) [h](mailto:i@j.k)",
+    "",
+    "[l](javascript:void) [m](JavaScript:void) [n](java\tscript:void) [o](data:text/html,p) [q](/r)",
   })
   H.write(tree .. "/docs/FEATURES/CORE.md", {
     "# Core",

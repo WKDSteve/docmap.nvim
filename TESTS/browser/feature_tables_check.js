@@ -47,6 +47,8 @@ const want = {
   "a delimiter row that does not fit": "<p>| a | b | |---| | 1 | 2 |</p>",
   "a rule under a line with a pipe": "<p>a | b ---</p>",
   "other Markdown": "<p>one two</p><ul><li>x</li><li><code>y</code></li></ul><p><em>z</em></p>",
+  "link targets": "<p>" + [link("https://x.y/z", "a"), link("//x.y", "b"), link("../d.md#e", "c"), link("#g", "f"), link("mailto:i@j.k", "h")].join(" ") +
+    "</p><p>l m n o q</p>",
 };
 
 const page = openPage(html, { hash: "#tab=features" });
