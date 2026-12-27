@@ -1193,6 +1193,10 @@ Further flags: `--at=`, `--report[=…]`, `--json`, `--breaking=<ref>` and
 (docs/reuse.md), `--api=<route>` (docs/hosting.md), `--locale=`
 (docs/i18n.md).
 
+`--sarif=<path>` replaces only an empty file or a report docmap wrote itself;
+any other file there stays and the run exits 2 (1 on error drift). `--force`
+replaces it.
+
 ------------------------------------------------------------------------------
 9.1 STANDALONE BUILD                                  *docmap-standalone*
 

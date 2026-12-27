@@ -100,6 +100,7 @@
     "cli.report.tally": "{errors} errors, {warnings} warnings, {info} info",
     "cli.report.unknown": "unknown report section {name} (have: {known})",
     "cli.sarif.drive-relative": "a path relative to a drive's current directory cannot be checked for links. Spell it with a slash after the drive letter.",
+    "cli.sarif.foreign": "the file there is not a SARIF report written by docmap. Pass --force to replace it.",
     "cli.sarif.link": "{link} is a link, so the report would be written wherever it leads. Remove it.",
     "cli.sarif.refused": "docmap: refusing to write {path}: {reason}",
     "cli.sarif.write-failed": "could not write {path}: {error}",

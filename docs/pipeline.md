@@ -591,6 +591,13 @@ Works with `--check` and with a plain generate; a failure to write is
 reported and does not change the exit code, because losing a machine-readable
 copy of the verdict must not turn a passing tree into a failing build.
 
+A file already at `<path>` is replaced only when it is a SARIF report docmap
+wrote itself (every run names `docmap.nvim`, or `documentation.nvim`, its name
+before the rename, as the driver) or is empty. Any other file, a truncated
+report included, stays as it is: `docmap: refusing to write <path>: ...` on
+stderr and exit 2 (exit 1 when the drift verdict already is 1). `--force`
+replaces it.
+
 The report is a write the engine refuses to make through a link:
 `docmap: refusing to write <path>: <name> is a link, ...`, on stderr, nothing
 written, exit code unchanged like any failed write. A relative path is checked

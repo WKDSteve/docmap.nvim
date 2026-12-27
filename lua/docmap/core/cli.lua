@@ -130,19 +130,58 @@ end
 ---Exported so a spec can drive the Windows spelling of a path from any host.
 M.sarif_refusal = sarif_refusal
 
+---The driver names a report of this engine carries; `documentation.nvim` is
+---the name it had before the rename.
+local SARIF_DRIVERS = { ["docmap.nvim"] = true, ["documentation.nvim"] = true }
+
+---Whether `path` holds something a SARIF report must not replace: a file with
+---content that this engine did not write. SARIF has no comment header, so the
+---generator is recognised by the driver name of every run. No file, an empty
+---one and anything that is not a regular file (`/dev/stdout`) hold nothing to
+---lose.
+---@param path string
+---@return boolean
+local function holds_foreign_file(path)
+  local stat = (vim.uv or vim.loop).fs_stat(path)
+  if not stat or stat.type ~= "file" or stat.size == 0 then
+    return false
+  end
+  local fd = io.open(path, "rb")
+  if not fd then
+    return true
+  end
+  local text = fd:read("*a")
+  fd:close()
+  local ok, doc = pcall(vim.json.decode, text or "")
+  if not ok or type(doc) ~= "table" or type(doc.runs) ~= "table" or #doc.runs == 0 then
+    return true
+  end
+  for _, run in ipairs(doc.runs) do
+    local tool = type(run) == "table" and run.tool
+    local driver = type(tool) == "table" and tool.driver
+    if type(driver) ~= "table" or not SARIF_DRIVERS[driver.name] then
+      return true
+    end
+  end
+  return false
+end
+
 ---Write `findings` as SARIF to `path`, when one was asked for.
 ---
 ---A failure to write, and a refusal to write through a link, are reported and
 ---do not change the exit code: the drift verdict is what the run is *for*, and
 ---losing a machine-readable copy of it must not turn a passing tree into a
----failing build.
+---failing build. A file at `path` that is no report of this engine is the
+---exception: it is left alone unless `force` is set, and the caller is told.
 ---@param path string?
 ---@param ir Docmap.IR
 ---@param findings Docmap.Finding[]
 ---@param opts Docmap.Opts
-local function write_sarif(path, ir, findings, opts)
+---@param force boolean
+---@return boolean kept_foreign_file
+local function write_sarif(path, ir, findings, opts, force)
   if not path or path == "" then
-    return
+    return false
   end
   -- Before anything is rendered, let alone opened: a refusal leaves the tree as
   -- it was.
@@ -150,7 +189,12 @@ local function write_sarif(path, ir, findings, opts)
   local refusal = sarif_refusal(path, root)
   if refusal then
     io.stderr:write(i18n.t("cli.sarif.refused", { path = path, reason = refusal }) .. "\n")
-    return
+    return false
+  end
+  if not force and holds_foreign_file(path) then
+    local reason = i18n.t("cli.sarif.foreign")
+    io.stderr:write(i18n.t("cli.sarif.refused", { path = path, reason = reason }) .. "\n")
+    return true
   end
   local body = require("docmap.core.render.sarif").render(ir, findings, opts)
   local fd, err = io.open(path, "w")
@@ -160,11 +204,12 @@ local function write_sarif(path, ir, findings, opts)
     local closed, cerr = fd:close()
     if wrote and closed then
       io.stdout:write(i18n.t("cli.wrote", { path = path }) .. "\n")
-      return
+      return false
     end
     err = werr or cerr
   end
   io.stderr:write(i18n.t("cli.sarif.write-failed", { path = path, error = tostring(err) }) .. "\n")
+  return false
 end
 
 ---The byte offset at which two strings first differ, or `nil` when they are
@@ -417,7 +462,7 @@ local function run_report(opts, root, spec, as_json)
   return 0
 end
 
-local FLAGS = { "--report", "--json", "--check", "--lenient", "--full" }
+local FLAGS = { "--report", "--json", "--check", "--lenient", "--full", "--force" }
 local VALUE_FLAGS = { "report", "at", "locale", "breaking", "sarif", "exclude", "languages" }
 
 ---The arguments `M.run` does not know. It refuses a run that has any: the default run writes the map, so a
@@ -446,7 +491,7 @@ function M.unknown_args(argv)
 end
 
 ---Run the CLI over `opts` with `argv` (`_G.arg`-shaped: `--check`, `--lenient`,
----`--full`, `--breaking=<ref>`, `--at=<file>:<line>`, `--exclude=<path>`, `--languages=<a,b>`, `--locale=<tag>`). Writes to stdout/stderr
+---`--full`, `--sarif=<path>`, `--force` (let `--sarif` replace a file this engine did not write), `--breaking=<ref>`, `--at=<file>:<line>`, `--exclude=<path>`, `--languages=<a,b>`, `--locale=<tag>`). Writes to stdout/stderr
 ---as a side effect; returns the process exit code rather than calling
 ---`os.exit`/`vim.cmd("cq ...")`, so the caller decides how to actually exit.
 ---
@@ -463,6 +508,7 @@ function M.run(opts, argv)
   local root = opts.root:gsub("\\", "/"):gsub("/+$", "")
 
   local check_only, strict = false, true
+  local force = false
   ---@type string?
   local sarif_path = nil
   ---@type string?
@@ -493,6 +539,8 @@ function M.run(opts, argv)
       check_only = true
     elseif a == "--lenient" then
       strict = false
+    elseif a == "--force" then
+      force = true
     elseif a:match("^%-%-breaking=") then
       breaking_ref = a:sub(#"--breaking=" + 1)
     elseif a == "--full" then
@@ -720,7 +768,7 @@ function M.run(opts, argv)
       return 1
     end
 
-    write_sarif(sarif_path, ir, findings, opts)
+    local kept = write_sarif(sarif_path, ir, findings, opts, force)
     local tally = report(findings, ir, opts)
 
     if tally.error > 0 then
@@ -732,7 +780,7 @@ function M.run(opts, argv)
     end
 
     io.stdout:write(i18n.t("cli.check.up-to-date") .. "\n")
-    return 0
+    return kept and REFUSED or 0
   end
 
   -- `docmap.generate` in its two halves, so the links the scan left alone are
@@ -875,9 +923,12 @@ function M.run(opts, argv)
         .. "\n"
     )
   end
-  write_sarif(sarif_path, ir, findings, opts)
+  local kept = write_sarif(sarif_path, ir, findings, opts, force)
   local tally = report(findings, ir, opts)
-  return (strict and tally.error > 0) and 1 or 0
+  if strict and tally.error > 0 then
+    return 1
+  end
+  return kept and REFUSED or 0
 end
 
 return M
