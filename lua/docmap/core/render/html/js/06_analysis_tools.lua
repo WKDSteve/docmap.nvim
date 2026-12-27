@@ -1521,7 +1521,8 @@ return [[
     if(absentTools === null){
       var seen = { py: false, rs: false, ecma: false, lua: false, plugins: false, bindings: false };
       IR.nodes.forEach(function(n){
-        var path = String(n.path || "");
+        // a module folder (init.lua, index.ts, mod.rs) has the folder as its path and the file in `source`
+        var path = String(n.source || n.path || "");
         if(/\.pyi?$/i.test(path)) seen.py = true;
         if(/\.rs$/i.test(path)) seen.rs = true;
         if(/\.(jsx?|tsx?)$/i.test(path)) seen.ecma = true;

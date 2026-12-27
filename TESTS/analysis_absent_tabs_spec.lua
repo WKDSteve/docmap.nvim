@@ -74,6 +74,21 @@ return function(H)
     "file routes alone keep Endpoints"
   )
 
+  eq(
+    hidden(
+      '{ nodes: [{ path: "src", source: "src/index.js" }, { path: "lua/x", source: "lua/x/init.lua" }] }'
+    ),
+    "plugins,lazy,rust,decorators",
+    "module folders are judged by their module file"
+  )
+  eq(
+    hidden(
+      '{ nodes: [{ path: "pkg", source: "pkg/__init__.py" }, { path: "src/m", source: "src/m/mod.rs" }] }'
+    ),
+    "plugins,lazy,hooks,endpoints,bindings",
+    "Python and Rust module folders"
+  )
+
   local i18n = require("docmap.core.i18n")
   for _, key in ipairs({ "plugins", "rust", "decorators", "hooks", "endpoints", "bindings" }) do
     for _, locale in ipairs({ "en", "de" }) do
