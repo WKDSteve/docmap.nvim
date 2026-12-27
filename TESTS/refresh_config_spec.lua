@@ -40,5 +40,8 @@ return function(H)
 
   ok(ran and code == 0, "the run ends well: " .. tostring(code) .. " " .. table.concat(said))
   ok(json ~= nil, "the map is where it was judged: " .. table.concat(said))
-  ok(page and page:find("committed", 1, true), "the folder git tracks is left alone: " .. tostring(page))
+  ok(
+    page and page:find("committed", 1, true),
+    "the folder git tracks is left alone: " .. tostring(page)
+  )
 end
