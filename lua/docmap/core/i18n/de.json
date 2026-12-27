@@ -102,6 +102,7 @@
     "cli.sarif.link": "{link} ist ein Link, der Bericht würde also dorthin geschrieben, wohin er führt. Den Link entfernen.",
     "cli.sarif.refused": "docmap: Schreiben von {path} verweigert: {reason}",
     "cli.sarif.write-failed": "{path} konnte nicht geschrieben werden: {error}",
+    "cli.unknown-argument": "docmap: unbekannte Argumente: {arguments}. Nichts wurde geschrieben.",
     "cli.usage": "standalone/docmap.lua: Verwendung: lua standalone/docmap.lua <root> [--source=...] [--check] [--lenient]",
     "cli.warning": "docmap: {message}",
     "cli.wrote": "{path} geschrieben",

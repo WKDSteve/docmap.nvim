@@ -273,6 +273,9 @@ nvim --headless -l scripts/gen_map.lua --check --lenient  # fail on staleness on
 nvim --headless -l scripts/gen_map.lua --full        # + LuaLS enrichment
 ```
 
+An argument the CLI does not know is refused (exit 2) before anything is read or written: a misspelled `--check`
+would otherwise regenerate the map.
+
 The `:DocMap` command is opt-in — call `require("docmap.bindings.usrcmds").setup()`
 to register it. Requiring `docmap` alone never creates a command.
 
