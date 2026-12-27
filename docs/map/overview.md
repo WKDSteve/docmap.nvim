@@ -3,7 +3,7 @@
 > **Generated** by `docmap`. Do not edit by hand — run `:DocMap`
 > (or `nvim --headless -l scripts/gen_map.lua`) to regenerate.
 
-**8 modules** · 8 namespaces · 181 helper files
+**8 modules** · 8 namespaces · 183 helper files
 
 The [interactive map](index.html) has filtering, full descriptions and
 source links; this page is the version the code host renders directly.
@@ -113,6 +113,7 @@ flowchart LR
   nlua_docmap_core_snippet_lua["docmap.core.snippet"]
   nlua_docmap_core_soft_require_lua["docmap.core.soft_require"]
   nlua_docmap_core_spec_scan_lua["docmap.core.spec_scan"]
+  nlua_docmap_core_start_argv_lua["docmap.core.start_argv"]
   nlua_docmap_core_startup_graph_lua["docmap.core.startup_graph"]
   nlua_docmap_core_symbols_lua["docmap.core.symbols"]
   nlua_docmap_core_tagfiles_lua["docmap.core.tagfiles"]
@@ -132,6 +133,7 @@ flowchart LR
   nlua_docmap_editor_pick_lua["docmap.editor.pick"]
   nlua_docmap_editor_registry_lua["docmap.editor.registry"]
   nlua_docmap_editor_serve_lua["docmap.editor.serve"]
+  nlua_docmap_editor_start_text_lua["docmap.editor.start_text"]
   nlua_docmap_editor_ui_nvim_lua["docmap.editor.ui_nvim"]
   nlua_docmap_integrations_menu_lua["docmap.integrations.menu"]
   nlua_docmap_mcp_protocol_lua["docmap.mcp.protocol"]
@@ -260,6 +262,7 @@ flowchart LR
   nlua_docmap_core_functions_lua --> nlua_docmap_core_symbols_lua
   nlua_docmap_core_functions_lua --> nlua_docmap_core_ts_parse_lua
   nlua_docmap_core_generator_lua --> nlua_docmap_core_git_read_lua
+  nlua_docmap_core_git_read_lua --> nlua_docmap_core_start_argv_lua
   nlua_docmap_core_history_lua --> nlua_docmap_core_deps_lua
   nlua_docmap_core_history_lua --> nlua_docmap_core_i18n
   nlua_docmap_core_history_lua --> nlua_docmap_core_telemetry_join_lua
@@ -351,6 +354,8 @@ flowchart LR
   nlua_docmap_editor_command_lua --> nlua_docmap_bindings_usrcmds
   nlua_docmap_editor_command_lua --> nlua_docmap_core_find_lua
   nlua_docmap_editor_generate_all_lua --> nlua_docmap_core_exit_code_lua
+  nlua_docmap_editor_generate_all_lua --> nlua_docmap_core_start_argv_lua
+  nlua_docmap_editor_generate_all_lua --> nlua_docmap_editor_start_text_lua
   nlua_docmap_editor_health_lua --> nlua_docmap_bindings_usrcmds
   nlua_docmap_editor_health_lua --> nlua_docmap_core_i18n
   nlua_docmap_editor_health_lua --> nlua_docmap_core_lang_registry_lua
@@ -419,7 +424,7 @@ flowchart LR
 
 ## Drift
 
-0 errors · 2 warnings · 49 info
+0 errors · 2 warnings · 50 info
 
 | Severity | Check | Message |
 |---|---|---|
@@ -427,7 +432,7 @@ flowchart LR
 | warn | `layer-violation` | docmap.core.lang.rust requires docmap.core.lang.line_header, but docmap.core.lang.rust must not reach into docmap.core.lang.line_header — a backend stands alone; what two backends share lives in a shared module, not in one of them |
 
 <details>
-<summary>49 informational findings</summary>
+<summary>50 informational findings</summary>
 
 
 | Check | Message |
@@ -437,6 +442,7 @@ flowchart LR
 | `undocumented-param` | M.rank: parameters declared 4, with an @param line 3 |
 | `undocumented-param` | shapes_of: parameters declared 3, with an @param line 2 |
 | `undocumented-param` | complexity: parameters declared 3, with an @param line 2 |
+| `undocumented-param` | M.system: parameters declared 3, with an @param line 0 |
 | `undocumented-param` | is_ignorable: parameters declared 2, with an @param line 0 |
 | `unreferenced-module` | docmap.bindings.docs is required by no other file in the tree |
 | `unreferenced-module` | docmap.core.cli is required by no other file in the tree |
