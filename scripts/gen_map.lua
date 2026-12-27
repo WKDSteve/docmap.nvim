@@ -139,7 +139,8 @@ local opts = require("docmap.config").build(root, {
 -- it that way, and a "verify" that rewrites a file is not a verify. A stale
 -- BINDINGS.md is caught by the spec instead, which asserts every bound key
 -- appears in the rendered output.
-local checking = false
+-- A run with an argument the CLI does not know is refused below; it writes nothing here either.
+local checking = #require("docmap.core.cli").unknown_args(_G.arg or {}) > 0
 for _, a in ipairs(_G.arg or {}) do
   -- `--at=` only answers a question: it writes nothing, so no BINDINGS.md either.
   -- `--report` is the same kind of question: the tabs' answers on stdout, no files.

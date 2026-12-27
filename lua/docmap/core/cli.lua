@@ -417,6 +417,34 @@ local function run_report(opts, root, spec, as_json)
   return 0
 end
 
+local FLAGS = { "--report", "--json", "--check", "--lenient", "--full" }
+local VALUE_FLAGS = { "report", "at", "locale", "breaking", "sarif", "exclude", "languages" }
+
+---The arguments `M.run` does not know. It refuses a run that has any: the default run writes the map, so a
+---misspelled `--check` would overwrite what it was meant to verify. `--json` counts without `--report`, the only
+---thing it shapes. A wrapper that writes files of its own asks this first.
+---@param argv string[]
+---@return string[]
+function M.unknown_args(argv)
+  local unknown, json, reporting = {}, false, false
+  for _, a in ipairs(argv) do
+    local known = vim.tbl_contains(FLAGS, a)
+    for _, name in ipairs(VALUE_FLAGS) do
+      local prefix = "--" .. name .. "="
+      known = known or a:sub(1, #prefix) == prefix
+    end
+    json = json or a == "--json"
+    reporting = reporting or a == "--report" or a:sub(1, 9) == "--report="
+    if not known then
+      unknown[#unknown + 1] = a
+    end
+  end
+  if json and not reporting then
+    unknown[#unknown + 1] = "--json"
+  end
+  return unknown
+end
+
 ---Run the CLI over `opts` with `argv` (`_G.arg`-shaped: `--check`, `--lenient`,
 ---`--full`, `--breaking=<ref>`, `--at=<file>:<line>`, `--exclude=<path>`, `--languages=<a,b>`, `--locale=<tag>`). Writes to stdout/stderr
 ---as a side effect; returns the process exit code rather than calling
@@ -496,6 +524,15 @@ function M.run(opts, argv)
   -- this run prints is affected; the artifacts it writes are the same bytes in every locale.
   -- Neither given leaves the locale alone: this function also runs inside an editor that chose its own.
   i18n.configure_run(cli_locale, os.getenv("DOCMAP_LOCALE"))
+
+  -- Before any work, and above all before anything is written (see `M.unknown_args`).
+  local unknown_args = M.unknown_args(argv)
+  if #unknown_args > 0 then
+    io.stderr:write(
+      i18n.t("cli.unknown-argument", { arguments = table.concat(unknown_args, " ") }) .. "\n"
+    )
+    return REFUSED
+  end
 
   -- **Replaced, not appended**, so parsing the same argv twice is the same
   -- as parsing it once. `standalone/docmap.lua` deliberately reads both
