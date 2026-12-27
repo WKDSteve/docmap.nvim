@@ -89,7 +89,12 @@ end
 -- DOCMAP_GEN_PLUGIN_ROOT by hand without ever having heard of this variable.
 local luals = vim.env.DOCMAP_GEN_LUALS ~= "0"
 
-local ok, err = pcall(require("docmap").generate, { root = root, title = title, luals = luals })
+-- Through `config.build`, like every other host: `generate()` itself reads no `.docmap.json`, so without it the
+-- map was made with the defaults (source, out_dir, layers, excludes) and replaced the repository's own.
+local ok, err = pcall(function()
+  local cfg = require("docmap.config").build(root, { title = title, luals = luals })
+  require("docmap").generate(cfg)
+end)
 if not ok then
   io.stderr:write(tostring(err))
   vim.cmd("cquit!")
