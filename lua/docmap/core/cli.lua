@@ -154,15 +154,17 @@ local function write_sarif(path, ir, findings, opts)
   end
   local body = require("docmap.core.render.sarif").render(ir, findings, opts)
   local fd, err = io.open(path, "w")
-  if not fd then
-    io.stderr:write(
-      i18n.t("cli.sarif.write-failed", { path = path, error = tostring(err) }) .. "\n"
-    )
-    return
+  if fd then
+    -- a full disk fails at the write, or only at the flush of `close`
+    local wrote, werr = fd:write(body)
+    local closed, cerr = fd:close()
+    if wrote and closed then
+      io.stdout:write(i18n.t("cli.wrote", { path = path }) .. "\n")
+      return
+    end
+    err = werr or cerr
   end
-  fd:write(body)
-  fd:close()
-  io.stdout:write(i18n.t("cli.wrote", { path = path }) .. "\n")
+  io.stderr:write(i18n.t("cli.sarif.write-failed", { path = path, error = tostring(err) }) .. "\n")
 end
 
 ---The byte offset at which two strings first differ, or `nil` when they are
