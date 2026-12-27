@@ -26,12 +26,18 @@ return function(H)
     end
   end
 
+  ---The argv as one line, the program by its name: lib.nvim resolves it to a full path.
+  local function joined(argv)
+    local name = vim.fs.basename((argv[1]:gsub("\\", "/"))):lower():gsub("%.exe$", "")
+    return table.concat({ name, unpack(argv, 2) }, " ")
+  end
+
   -- ── the arguments ───────────────────────────────────────────────────────
   local FIXED = "-c core.hooksPath=/dev/null -c core.fsmonitor=false -c log.showSignature=false "
     .. "-c protocol.ext.allow=never "
   with_safe(nil, function()
     local function line(...)
-      return table.concat(git_read.cmd({ ... }, "."), " ")
+      return joined(git_read.cmd({ ... }, "."))
     end
     eq(line("status", "-z"), "git " .. FIXED .. "status -z", "status takes no diff options")
     eq(
@@ -52,7 +58,7 @@ return function(H)
       return { "from-lib", args[1] }
     end,
   }, function()
-    eq(table.concat(git_read.cmd({ "log" }, "/x"), " "), "git from-lib log", "lib.nvim's list wins")
+    eq(joined(git_read.cmd({ "log" }, "/x")), "git from-lib log", "lib.nvim's list wins")
     eq(table.concat(asked, " "), "read log /x", "...asked for a reading call in that folder")
   end)
   with_safe({

@@ -98,7 +98,9 @@ return function(H)
   local function count_git(fn)
     git_starts = {}
     vim.system = function(cmd, o, cb) ---@diagnostic disable-line: duplicate-set-field
-      if type(cmd) == "table" and (cmd[1] or ""):match("[^/\\]*$"):match("^[^.]*") == "git" then
+      -- the full path of git where lib.nvim resolves it
+      local name = type(cmd) == "table" and vim.fs.basename((cmd[1]:gsub("\\", "/"))):lower()
+      if name == "git" or name == "git.exe" then
         git_starts[#git_starts + 1] = cmd
       end
       return real_system(cmd, o, cb)
