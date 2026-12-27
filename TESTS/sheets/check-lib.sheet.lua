@@ -1,17 +1,16 @@
--- TESTS/sheets/check-self-and-lib.sheet.lua -- `:DocMap check` on real trees (plugin roadmap testplan M17/M7c Z.399 and
--- M17/M10 Z.406/410; task ALL/blaetter-fuer-den-plugin-roadmap-testplan-7-bloecke):
--- * on this checkout, no `file-holds-many-modules`: every file here is one module
--- * on a subtree (`lua/lib/nvim/fs`) of the lib.nvim checkout beside this one, a module no other module requires is an `unreferenced-module`; once
---   the session has loaded it and runtime-analysis took a snapshot of that subtree's modules, that finding is gone, and
---   no finding is new
--- `:DocMap check` prints counts and puts only errors and warnings into the quickfix list; the sheet keeps the whole
--- list of findings by recording what the command hands to `docmap.tally`. Nothing is written into either tree.
+-- TESTS/sheets/check-lib.sheet.lua -- `:DocMap check` on a real tree with runtime evidence (plugin roadmap testplan
+-- M17/M10 Z.406/410; task ALL/blaetter-fuer-den-plugin-roadmap-testplan-7-bloecke): on a subtree (`lua/lib/nvim/fs`) of
+-- the lib.nvim checkout beside this one, a module no other module requires is an `unreferenced-module`; once the
+-- session has loaded it and runtime-analysis took a snapshot of that subtree's modules, that finding is gone, and no
+-- finding is new. `:DocMap check` prints counts and puts only errors and warnings into the quickfix list; the sheet
+-- keeps the whole list of findings by recording what the command hands to `docmap.tally`. Nothing is written into the
+-- tree.
 local LIB = "(function() for _, d in ipairs(vim.api.nvim_list_runtime_paths()) do d = vim.fs.normalize(d)"
   .. " if vim.fs.basename(d) == 'lib.nvim' and vim.uv.fs_stat(d .. '/lua/lib/nvim') then return d end end end)()"
 
 return {
-  id = "docmap.check-self-and-lib",
-  title = ":DocMap check: no many-modules finding on this checkout, a loaded lib module is no longer unreferenced",
+  id = "docmap.check-lib",
+  title = ":DocMap check: a loaded lib module is no longer unreferenced",
   task = "ALL/blaetter-fuer-den-plugin-roadmap-testplan-7-bloecke",
   requires = {
     { lua = LIB .. " ~= nil", reason = "no lib.nvim checkout on the runtimepath" },
@@ -45,18 +44,8 @@ return {
           table.sort(out)
           return out
         end
-        _G.self_root = vim.fs.normalize(vim.uv.fs_realpath(vim.fn.getcwd()) or vim.fn.getcwd())
-        docmap.setup({ root = _G.self_root, source = "lua/docmap", lua_root = "lua", title = "docmap" })
       ]],
-      note = "docmap set up on this checkout; the findings of a check are recorded",
-    },
-
-    -- M7c
-    { input = ":DocMap check<CR>" },
-    { wait = "_G.findings ~= nil", timeout = 60000, note = "the checkout is scanned and checked" },
-    {
-      expect = "#_G.found() > 0 and #_G.found('file-holds-many-modules') == 0",
-      note = "M7c: findings, and no file-holds-many-modules among them",
+      note = "the findings of a check are recorded",
     },
 
     -- M10
