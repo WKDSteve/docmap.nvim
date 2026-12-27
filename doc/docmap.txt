@@ -389,11 +389,11 @@ The action names are the `id` fields of the `KEYS` table in
 `move` stands for Neovim's own `j` and `k`, which the browser does not bind;
 setting it moves no key.
 
-The mode keys `1`…`11` are deliberately not rebindable: they are positional
-(`3` means "the third list") and generated from the mode list, so renumbering
-them individually would desynchronise them from the status line. Because of
-`10` and `11`, `1` switches only after 'timeoutlen'; `2` to `9` switch at once.
-Every digit is a mode key, so no count can be typed before another key.
+The mode keys `m1` to `m9`, `mr` (rules) and `mt` (traffic) are deliberately
+not rebindable: they are positional (`m3` is "the third list") and generated
+from the mode list, so renumbering them individually would desynchronise them
+from the status line. A digit on its own is a count: `3-` goes up three
+levels. Each mode key switches at once.
 
                                                         *docmap-which-key*
 `which_key` (default true) registers those bindings with which-key when it is

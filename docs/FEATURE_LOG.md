@@ -17,6 +17,13 @@ entry below compresses is in lib.nvim.s git history.
 > (`documentation.nvim` → `docmap.nvim`); older entries below may still say
 > `documentation`.
 
+## Breaking changes
+
+- **`:DocBrowse` mode keys sit behind `m`** — `1`…`11` are now `m1`…`m9`, `mr`
+  (rules) and `mt` (traffic). With digits as mode keys, `1` waited for
+  `'timeoutlen'` (because of `10` and `11`) and no count could be typed before
+  another key. A digit on its own is a count again.
+
 ## IR & data model
 
 - **Edge kinds** (`require`, `call`, `type`, `extends`) — one discriminated

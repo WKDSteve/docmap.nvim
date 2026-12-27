@@ -42,10 +42,10 @@ once, so pressing `<Tab>` never triggers a full scan.
 buffer-local to the `:DocBrowse` scratch buffer and set with `nowait`,
 so it can only ever shadow a key *inside* that buffer.
 
-Modes (`1`…`11`): structure, deps, calls, types, history, trail, endpoints, telemetry, loaded, rules, traffic. These are positional and deliberately not
-rebindable — see `Docmap.Browse.KeyAction`. `1` waits for `'timeoutlen'`
-(because of `10` and `11`), and since every digit is a mode key no count can be
-typed: see [configuration.md](configuration.md).
+Modes: `m1` structure, `m2` deps, `m3` calls, `m4` types, `m5` history, `m6` trail, `m7` endpoints, `m8` telemetry, `m9` loaded, `mr` rules, `mt` traffic.
+These are positional and deliberately not rebindable — see
+`Docmap.Browse.KeyAction`. They sit behind the prefix `m`, so a digit on its own
+is a count: see [configuration.md](configuration.md).
 
 | Keys | Action | Modes | Does |
 |---|---|---|---|

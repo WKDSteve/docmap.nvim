@@ -47,7 +47,7 @@ end
 function M.render()
   local browse = require("docmap.editor.browse")
   local manifest = require("docmap.bindings.autocmds")
-  local specs, modes = browse.keyspecs()
+  local specs, modes, mode_keys = browse.keyspecs()
 
   local out = {}
   local function put(s)
@@ -119,15 +119,14 @@ function M.render()
   put("buffer-local to the `:DocBrowse` scratch buffer and set with `nowait`,")
   put("so it can only ever shadow a key *inside* that buffer.")
   put("")
-  put(
-    ("Modes (`1`…`%d`): %s. These are positional and deliberately not"):format(
-      #modes,
-      table.concat(modes, ", ")
-    )
-  )
-  put("rebindable — see `Docmap.Browse.KeyAction`. `1` waits for `'timeoutlen'`")
-  put("(because of `10` and `11`), and since every digit is a mode key no count can be")
-  put("typed: see [configuration.md](configuration.md).")
+  local mode_cells = {}
+  for i, mode in ipairs(modes) do
+    mode_cells[i] = ("`%s` %s"):format(mode_keys[i], mode)
+  end
+  put(("Modes: %s."):format(table.concat(mode_cells, ", ")))
+  put("These are positional and deliberately not rebindable — see")
+  put("`Docmap.Browse.KeyAction`. They sit behind the prefix `m`, so a digit on its own")
+  put("is a count: see [configuration.md](configuration.md).")
   put("")
   put("| Keys | Action | Modes | Does |")
   put("|---|---|---|---|")

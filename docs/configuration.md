@@ -211,18 +211,12 @@ enumerated as `Docmap.Browse.KeyAction` in
 browser binds nothing for them. The entry is there for the cheatsheet, so
 `keys.move` moves no key.
 
-The mode-switch keys `1`…`11` are deliberately not rebindable: they are
-positional (`3` means "the third list") and are generated from the mode list,
-so renumbering them individually would desynchronise them from what the status
-line shows.
+The mode-switch keys are `m1` to `m9`, then `mr` (rules) and `mt` (traffic).
+They are deliberately not rebindable: they are positional (`m3` is "the third
+list") and generated from the mode list, so renumbering them individually would
+desynchronise them from what the status line shows.
 
-**`1` waits for `timeoutlen`.** `10` and `11` start with the same key as `1`,
-so after `1` Neovim waits up to `'timeoutlen'` (1000 ms by default) for a second
-digit before it switches to mode 1, although the mapping is `nowait`. `2` to `9`
-switch immediately. `10` and `11` work when the second digit follows within that
-time.
-
-**Counts cannot be typed.** `up`, `back`, `forward`, `depth_inc` and
-`depth_dec` read `vim.v.count1`, but every digit from `1` to `9` is a mode key,
-so a leading digit switches the mode instead of starting a count: `3-` switches
-to mode 3 and then goes up one level. These keys therefore act once per press.
+A digit on its own is a count, as everywhere in Neovim: `3-` goes up three
+levels, `2+` shows two more, `3<C-o>` steps back three times. None of the mode
+keys is the start of another one, so each switches at once. Binding an action to
+a plain `m` through `opts.keys` would make it wait for `'timeoutlen'`.

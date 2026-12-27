@@ -92,6 +92,12 @@ local MODES = {
   "traffic",
 }
 
+-- The key of each mode, by position in `MODES`. All behind the prefix `m`: a
+-- digit on its own stays a count (`3-` goes up three levels), and no key is
+-- the start of another one, so none waits for 'timeoutlen'. The two modes
+-- past the ninth take the first letter of their name.
+local MODE_KEYS = { "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "m9", "mr", "mt" }
+
 -- ── History mode: the git half ──────────────────────────────────────────────
 --
 -- `view.lua` is pure and stays that way, so everything that shells out lives
@@ -1447,10 +1453,10 @@ cheatsheet = function(st)
 
   local modes = {}
   for i, mode in ipairs(MODES) do
-    modes[#modes + 1] = ("%d %s"):format(i, mode)
+    modes[#modes + 1] = ("%s %s"):format(MODE_KEYS[i], mode)
   end
   lines[#lines + 1] = ("  %-" .. pad .. "s%s"):format(
-    "1 … " .. #MODES,
+    MODE_KEYS[1] .. " … " .. MODE_KEYS[#MODE_KEYS],
     table.concat(modes, "  ·  ")
   )
   lines[#lines + 1] = ""
@@ -1522,7 +1528,7 @@ local function bind(st)
   end
 
   for i, mode in ipairs(MODES) do
-    map("n", tostring(i), function()
+    map("n", MODE_KEYS[i], function()
       if st.mode ~= mode then
         -- Leaving History drops the opened commit: coming back should land on
         -- the list, and a stale `sha` would otherwise make mode `5` reopen a
@@ -1573,7 +1579,7 @@ local function bind(st)
         list_keys[#list_keys + 1] = spec
       end
     end
-    require("docmap.editor.browse.whichkey").register(bufnr, list_keys, MODES)
+    require("docmap.editor.browse.whichkey").register(bufnr, list_keys, MODES, MODE_KEYS)
   end
 
   -- Right-click context menu (entries from
@@ -1749,13 +1755,14 @@ end
 ---particular user's configuration.
 ---@return Docmap.Browse.KeySpec[] specs
 ---@return string[] modes
+---@return string[] mode_keys  the key of each entry of `modes`
 function M.keyspecs()
   local specs = vim.deepcopy(KEYS, true)
   for _, spec in ipairs(specs) do
     -- A generated file (`docs/BINDINGS.md`) is an artifact: it says the source locale, not the editor's.
     spec.desc = i18n.t(spec.desc_key, nil, i18n.SOURCE)
   end
-  return specs, vim.deepcopy(MODES)
+  return specs, vim.deepcopy(MODES), vim.deepcopy(MODE_KEYS)
 end
 
 return M

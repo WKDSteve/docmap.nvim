@@ -881,8 +881,28 @@ return function(H)
         )
       end
 
+      -- A digit on its own is a count, and no mode key waits for another one.
+      do
+        local _, keys_buf = slot("docmap-browse-list")
+        local lhs = {}
+        for _, m in ipairs(vim.api.nvim_buf_get_keymap(keys_buf or 0, "n")) do
+          lhs[#lhs + 1] = m.lhs
+        end
+        local _, modes, mode_keys = browse.keyspecs()
+        eq(#mode_keys, #modes, "browse: every mode has a key")
+        for _, a in ipairs(lhs) do
+          ok(a:match("^%d") == nil, "browse: no mapping starts with a digit, found " .. a)
+        end
+        for _, key in ipairs(mode_keys) do
+          ok(vim.tbl_contains(lhs, key), "browse: the mode key " .. key .. " is bound")
+          for _, a in ipairs(lhs) do
+            ok(a == key or a:sub(1, #key) ~= key, "browse: " .. key .. " waits for " .. a)
+          end
+        end
+      end
+
       -- Mode switching reaches every mode without erroring.
-      for _, key in ipairs({ "2", "3", "4", "5", "1" }) do
+      for _, key in ipairs({ "m2", "m3", "m4", "m5", "m1" }) do
         vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes(key, true, false, true), "x", false)
         ok(browse.is_open(), "browse: still open after switching to mode " .. key)
       end
@@ -908,9 +928,9 @@ return function(H)
       vim.api.nvim_set_current_win((slot("docmap-browse-list")))
 
       local at_start = status_now()
-      press("2") -- deps
+      press("m2") -- deps
       local at_deps = status_now()
-      press("3") -- calls
+      press("m3") -- calls
       local at_calls = status_now()
       ok(at_deps ~= at_start and at_calls ~= at_deps, "browse: three distinct positions to walk")
 
@@ -931,7 +951,7 @@ return function(H)
       -- A fresh move from the middle of the trail truncates the forward half,
       -- exactly like a browser.
       press("<C-o>")
-      press("4") -- types, from the middle
+      press("m4") -- types, from the middle
       local at_types = status_now()
       press("<C-i>")
       eq(status_now(), at_types, "browse: a new move drops the forward history")
@@ -942,7 +962,7 @@ return function(H)
       -- Each check records the position it is standing on *before* the move, so
       -- the assertion never depends on counting entries in the trail.
       local prev = status_now()
-      press("1") -- structure, where depth does not apply
+      press("m1") -- structure, where depth does not apply
       local at_structure = status_now()
       press("+")
       press("+")
@@ -951,7 +971,7 @@ return function(H)
       eq(status_now(), prev, "browse: and leave no dead stop behind them")
 
       prev = status_now()
-      press("2") -- deps, dir starts at "out"
+      press("m2") -- deps, dir starts at "out"
       local at_deps_out = status_now()
       press("l") -- already outgoing
       eq(status_now(), at_deps_out, "browse: setting the direction it already has is a no-op")
@@ -1256,7 +1276,7 @@ return function(H)
 
       -- Pinned from Deps, so the axes have something to restore that Structure
       -- would not reproduce on its own.
-      press("2") -- deps
+      press("m2") -- deps
       press("h") -- incoming
       press("p")
       eq(trail.count(root), 1, "browse: p pins the entry under the cursor")
@@ -1270,7 +1290,7 @@ return function(H)
       press("p")
       eq(trail.count(root), 1, "browse: and again re-pins")
 
-      press("6")
+      press("m6")
       ok(status_now():find("1 pinned", 1, true) ~= nil, "browse: mode 6 opens the trail")
       local _, t_buf = slot("docmap-browse-list")
       ok(vim.api.nvim_buf_line_count(t_buf) >= 1, "browse: the trail lists the pin")
@@ -1290,7 +1310,7 @@ return function(H)
       -- `-` in the trail is a no-op: a flat list has nothing to climb, and
       -- without the guard it silently moved the node axis under an unchanged
       -- screen, so the key looked broken *and* left the browser somewhere else.
-      press("6")
+      press("m6")
       local in_trail = status_now()
       press("-")
       eq(
@@ -1322,7 +1342,7 @@ return function(H)
       -- mode-specific keys follow. Unbound, `S` and `X` would fall through to
       -- Vim's own meaning on a nomodifiable buffer and `L` would move the
       -- cursor, which in this browser moves the selection.
-      press("1") -- structure
+      press("m1") -- structure
       local outside = wins()
       press("S")
       press("L")
@@ -1330,7 +1350,7 @@ return function(H)
       eq(wins(), outside, "browse: S/L/X open nothing outside the trail")
       ok(browse.is_open(), "browse: and leave the browser alone")
 
-      press("6") -- trail, empty
+      press("m6") -- trail, empty
       local in_empty_trail = wins()
       press("S")
       eq(wins(), in_empty_trail, "browse: S with nothing pinned asks for no name")
@@ -1477,7 +1497,7 @@ return function(H)
       end
       browse.open({ root = root, center = "docmap" })
       vim.api.nvim_set_current_win((slot("docmap-browse-list")))
-      press("2") -- deps
+      press("m2") -- deps
       press("h") -- incoming
       press("gO")
       ok(handed ~= nil, "browse: gO handed a URL to the opener")

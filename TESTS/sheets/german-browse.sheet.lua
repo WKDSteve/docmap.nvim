@@ -55,7 +55,7 @@ return {
     { wait = "P.shows('app.core') and not P.shows('app.util')", note = "it narrows" },
     { input = "p", note = "pin app.core" },
     { wait = "P.said('angeheftet — 1 angeheftet')" },
-    { keys = "6", note = "the pins" },
+    { keys = "m6", note = "the pins" },
     { input = "S", note = "save them" },
     { wait = titled(" Spur speichern als "), note = "the title of the name" },
     { input = "kern<CR>" },

@@ -53,9 +53,10 @@ end
 ---"which-key is absent" apart from "which-key is present and refused".
 ---@param bufnr integer List buffer the bindings are local to.
 ---@param specs Docmap.Browse.KeySpec[] The **resolved** key set, from `resolve_keys`.
----@param modes string[] Browser modes, for the numeric mode-switch keys.
+---@param modes string[] Browser modes, for the mode-switch keys.
+---@param mode_keys string[] The key of each entry of `modes`.
 ---@return boolean registered
-function M.register(bufnr, specs, modes)
+function M.register(bufnr, specs, modes, mode_keys)
   local wk = require("docmap.core.soft_require").probe("which-key")
   if type(wk) ~= "table" then
     return false
@@ -66,7 +67,7 @@ function M.register(bufnr, specs, modes)
 
   for i, mode in ipairs(modes or {}) do
     flat[#flat + 1] =
-      { lhs = tostring(i), desc = i18n.t("editor.browse.key-mode-list", { mode = mode }) }
+      { lhs = mode_keys[i], desc = i18n.t("editor.browse.key-mode-list", { mode = mode }) }
   end
 
   for _, spec in ipairs(specs) do

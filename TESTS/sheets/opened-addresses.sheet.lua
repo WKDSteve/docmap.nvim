@@ -53,8 +53,8 @@ return {
       "vim.uri_from_fname(_G.file) .. '#tab=hierarchy&center=lua%2fapp%2fcore%2fstore.lua&view=modules&dir=out&depth=2'",
       "the page at app.core.store, the row"
     ),
-    { keys = "3+", note = "no depth in this mode" },
-    { keys = "2h+gO", note = "the requires, incoming, one level deeper" },
+    { keys = "m3+", note = "no depth in this mode" },
+    { keys = "m2h+gO", note = "the requires, incoming, one level deeper" },
     opened(
       4,
       "vim.uri_from_fname(_G.file) .. '#tab=hierarchy&center=lua%2fapp&view=deps&dir=in&depth=3'",
