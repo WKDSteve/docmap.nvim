@@ -16,7 +16,8 @@ return function(H)
       return { { path = "lua/x/a.lua", pattern = "debounce", confidence = 0.9, line = 3 } }
     end,
   }
-  local cfg = require("docmap.config").build(root, { patterns = true, luals = false, scan_cache = false })
+  local cfg =
+    require("docmap.config").build(root, { patterns = true, luals = false, scan_cache = false })
   local handle = registry.install(cfg, { lazy = true })
   local said = {}
   local function say(text)

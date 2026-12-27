@@ -1,3 +1,4 @@
+-- luacheck: ignore 122 (the specs stand in for io.open and the console)
 -- TESTS/artifact_write_failed_spec.lua -- a map that could not be written in full (a full disk) is an error, not a
 -- success, and the map that was there stays as it was. The disk is stood in for.
 
@@ -45,7 +46,10 @@ return function(H)
     io.open = real
 
     ok(not ran, where .. ": a failed write is an error")
-    ok(tostring(err):find("No space left on device", 1, true), where .. ": which says why: " .. tostring(err))
+    ok(
+      tostring(err):find("No space left on device", 1, true),
+      where .. ": which says why: " .. tostring(err)
+    )
     ok(H.slurp(map) == old, where .. ": the map that was there is whole")
     eq(#vim.fn.glob(root .. "/docs/map/*.tmp", false, true), 0, where .. ": no leftover")
   end
