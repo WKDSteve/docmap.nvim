@@ -84,6 +84,22 @@ local function internal_uses(ir)
   return used
 end
 
+--- `vim.fs.dir` that reads `$NAME` and `~` in `path` as ordinary characters (lib.nvim).
+--- An older lib.nvim has no such function, and the standalone shim cannot run it: then it
+--- is `vim.fs.dir` itself.
+---@param path string
+---@return fun(): string?, string?
+local function dir_entries(path)
+  local ok, literal = pcall(require, "lib.nvim.fs.literal")
+  if ok and type(literal) == "table" and type(literal.dir) == "function" then
+    local listed, iter = pcall(literal.dir, path)
+    if listed then
+      return iter
+    end
+  end
+  return vim.fs.dir(path)
+end
+
 ---Every committed consumer map under `dir`, excluding `self_root`.
 ---
 ---Lifted out of the `:DocMap consumers` command so the check below and that
@@ -105,7 +121,7 @@ function M.load(dir, self_root)
   if vim.fn.isdirectory(dir) == 0 then
     return maps, unreadable
   end
-  for name, kind in vim.fs.dir(dir) do
+  for name, kind in dir_entries(dir) do
     local candidate = dir .. "/" .. name
     if kind == "directory" and candidate ~= self_root then
       local content = read(candidate .. "/docs/map/module_map.json")
