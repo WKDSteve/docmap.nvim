@@ -1,4 +1,4 @@
----@module 'docmap.core.start_text'
+---@module 'docmap.editor.start_text'
 ---The text of a failed start with the program's name. lib.nvim starts a program that is not on $PATH as a path
 ---that cannot exist (`<not on PATH>`), and that path is not for a reader. Without that lib the text stays as it is.
 
@@ -28,18 +28,6 @@ end
 ---@return vim.SystemObj
 function M.system(argv, opts, on_exit)
   return started(vim.system, argv, opts, on_exit)
-end
-
----`jobstart`, with a raised error that names the program.
----@return integer
-function M.jobstart(argv, opts)
-  return started(vim.fn.jobstart, argv, opts or vim.empty_dict())
-end
-
----`termopen`, with a raised error that names the program.
----@return integer
-function M.termopen(argv, opts)
-  return started(vim.fn.termopen, argv, opts or vim.empty_dict())
 end
 
 return M

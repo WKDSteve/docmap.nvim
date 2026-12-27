@@ -2,7 +2,7 @@
 
 return function(H)
   local start_argv = require("docmap.core.start_argv")
-  local start_text = require("docmap.core.start_text")
+  local start_text = require("docmap.editor.start_text")
   local missing = "docmap-no-such-program"
 
   local function names_the_program(raised, what)
@@ -23,7 +23,7 @@ return function(H)
   rawset(vim.fn, "jobstart", missing_program)
 
   local results = {}
-  for _, name in ipairs({ "system", "jobstart" }) do
+  for _, name in ipairs({ "system" }) do
     results[name] = { pcall(start_text[name], start_argv({ missing })) }
   end
   -- a protected start, as the call sites do it

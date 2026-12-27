@@ -94,7 +94,7 @@ local function generate_one(project, luals, on_done)
   -- DOCMAP_GEN_PLUGIN_ROOT, DOCMAP_GEN_ROOT) is already absolute, so there
   -- was nothing real to gain, and pinning cwd here has some real, unproven
   -- interaction with this spawn that isn't worth chasing for a cosmetic fix.
-  require("docmap.core.start_text").system(
+  require("docmap.editor.start_text").system(
     require("docmap.core.start_argv")({ "nvim", "--headless", "-l", script }),
     {
       text = true,
