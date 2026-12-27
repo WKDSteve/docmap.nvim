@@ -381,9 +381,6 @@ catalogue.docmap_checklist = {
     local out_dir = (ctx and ctx.out_dir) or "docs/map"
     local proc
     local cmd = git_read.cmd(checklist.history_args(out_dir), handle.root)
-    vim.system(cmd, { cwd = handle.root, text = true }, function(res)
-      proc = res
-    end)
     -- Bounded the same way the usrcmd bounds it -- and out of the same config
     -- key, not a third copy of the number: a `git log` over a repository's
     -- full history is the slow part of this tool, and an agent waiting on a
@@ -398,16 +395,20 @@ catalogue.docmap_checklist = {
     if type(configured) == "number" and configured > 0 then
       timeout = configured
     end
+    -- The same ceiling on the process: the wait alone leaves git running after the tool has answered.
+    vim.system(cmd, { cwd = handle.root, text = true, timeout = timeout }, function(res)
+      proc = res
+    end)
     local settled = vim.wait(timeout, function()
       return proc ~= nil
     end, 20)
     if not settled or not proc or exit_code(proc) ~= 0 then
+      -- A git ended at the ceiling says nothing on stderr.
+      local said = settled and proc and vim.trim(proc.stderr or "") or ""
       return result({
         available = false,
-        reason = (
-          settled and proc and vim.trim(proc.stderr or "")
-          or ("git log did not finish within %ds"):format(math.floor(timeout / 1000))
-        ),
+        reason = said ~= "" and said
+          or ("git log did not finish within %ds"):format(math.floor(timeout / 1000)),
       })
     end
 
