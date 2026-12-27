@@ -1034,6 +1034,10 @@ public function. It is never above `info` and can never fail `--check`,
 because dynamic dispatch is invisible to a static scanner and no confident
 verdict is available at any severity.
 
+The other checks (`binding-conflict`, `unused-require`,
+`example-does-not-parse`, `doc-references-missing` and more) are in the table
+in docs/pipeline.md.
+
 Only `error` severity fails `--check`, and `--lenient` turns even that into a
 staleness-only check (exit codes 0 and 1; a refusal, exit 2, is not softened
 by it, see |docmap-headless|).
