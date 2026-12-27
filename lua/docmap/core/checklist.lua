@@ -215,6 +215,8 @@ function M.parse(text, path)
           meta = {},
         }
         current.items[#current.items + 1] = last_item
+        -- A comment left open belongs to the item before; this one's comments are its own.
+        pending = nil
       elseif last_item then
         ---@type Docmap.Checklist.Item
         local item = last_item
@@ -232,6 +234,10 @@ function M.parse(text, path)
         -- below, and jumping forward into a local's scope is not legal Lua.
         ---@type string?
         local logical = line
+        -- A line that opens a comment of its own: the open one was never closed.
+        if pending and line:match("^%s*<!%-%-") then
+          pending = nil
+        end
         if pending then
           pending[#pending + 1] = trim(line)
           if line:find("%-%->") then
