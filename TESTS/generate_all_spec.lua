@@ -89,13 +89,13 @@ return function(H)
   end
 
   -- --------------------------------------------------- a project that fails
-  -- A root with no `lua/` to scan — generate() raises, the subprocess exits
+  -- A root whose `.docmap.json` names a source that is not there — generate() raises, the subprocess exits
   -- non-zero, and that has to surface as ok=false with a real message
   -- rather than being swallowed.
   do
     local broken = repo_root .. "/.deps/generate-all-fixture-broken"
     os.execute(('rm -rf "%s"'):format(broken))
-    vim.fn.mkdir(broken, "p")
+    H.write(broken .. "/.docmap.json", { '{ "source": "missing" }' })
 
     local done, results = false, nil
     ga.run({ { root = broken, title = "broken" } }, {
