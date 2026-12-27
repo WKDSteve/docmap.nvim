@@ -420,7 +420,7 @@ return function(H)
   eq(got.fn.nav.to.view, "calls", "fn: the way on is the Calls view")
   ok(
     line(got.fnPython, "Called by"):find("not known", 1, true)
-      and line(got.fnPython, "Complexity"):find("not known", 1, true)
+      and line(got.fnPython, "Complexity") == "not measured"
       and line(got.fnPython, "Tests"):find("not known", 1, true)
       and got.fnPython.nav == nil,
     "fn: a language without call edges, and a map without the numbers, say not known instead of 0"

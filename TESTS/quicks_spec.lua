@@ -88,6 +88,34 @@ return function(H)
   end
 
   -- ---------------------------------------------------------------------
+  -- Complexity counts what was measured: a language without a measure has no value, which is not a simple function
+  -- ---------------------------------------------------------------------
+  do
+    local function unmeasured(i)
+      local f = fn("M.u" .. i)
+      f.complexity = nil
+      return f
+    end
+    local none, mixed = {}, {}
+    for i = 1, 10 do
+      none[i] = unmeasured(i)
+      mixed[i] = unmeasured(i)
+      mixed[10 + i] = fn("M.m" .. i, { complexity = i > 5 and 50 or 1 })
+    end
+    eq(
+      find(quicks.compute(ir_with(none), {}), "complexity"),
+      nil,
+      "quicks: nothing measured, no verdict"
+    )
+    local q = find(quicks.compute(ir_with(mixed), {}), "complexity")
+    eq(
+      q and ("%d of %d"):format(q.n, q.total),
+      "5 of 10",
+      "quicks: the share is one of the measured functions"
+    )
+  end
+
+  -- ---------------------------------------------------------------------
   -- Polarity, and the band between the cut points
   -- ---------------------------------------------------------------------
 

@@ -3981,3 +3981,9 @@ error drift). `--force` replaces it. A CI job that writes its own report to the 
 Plugins, Lazy loading, Rust, Decorators, Hooks, Endpoints and Bindings are shown only where the tree has what they
 read (a plugin spec, or a file of the language), decided in the page from the map's nodes. "Nothing found" keeps its
 tab; a link to a hidden one answers with a sentence.
+
+## No complexity where none was measured (2026-12-27)
+
+The Complexity tab and its Quick took a function without a value for a straight-line one (1), so a Python tree read as
+simple throughout. Such functions are left out and counted; a tree with none measured does not show the tab, and a link
+to it answers with a sentence. The lookup card says "not measured".

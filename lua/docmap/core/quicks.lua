@@ -176,7 +176,7 @@ local function probes(ir, findings)
   local documented, publishable = require("docmap.core.doccoverage").summary(ir)
 
   local tested, testable, untested = 0, 0, {}
-  local simple, complex_fns, complex_list = 0, 0, {}
+  local simple, complex_fns, complex_list, unmeasured = 0, 0, {}, 0
   local with_example = 0
   local deprecated = {}
   local todos = 0
@@ -196,8 +196,11 @@ local function probes(ir, findings)
       end
     end
 
-    local c = f.complexity or 1
-    if c <= M.SIMPLE_COMPLEXITY then
+    -- Only Lua and JavaScript/TypeScript are measured; a function without a value is no simple one.
+    local c = f.complexity
+    if not c then
+      unmeasured = unmeasured + 1
+    elseif c <= M.SIMPLE_COMPLEXITY then
       simple = simple + 1
     else
       complex_fns = complex_fns + 1
@@ -272,15 +275,16 @@ local function probes(ir, findings)
     }
   end
 
-  if fn_count > 0 then
+  local measured = fn_count - unmeasured
+  if measured > 0 then
     out[#out + 1] = {
       id = "complexity",
       weight = 70,
-      value = pct(simple, fn_count),
+      value = pct(simple, measured),
       unit = "percent",
       good_when = "high",
       n = simple,
-      total = fn_count,
+      total = measured,
       good_key = "report.quicks.complexity.good",
       bad_key = "report.quicks.complexity.bad",
       basis_key = "report.quicks.complexity.basis",
@@ -289,7 +293,9 @@ local function probes(ir, findings)
       atool = "complexity",
       evidence = bounded(complex_list),
     }
+  end
 
+  if fn_count > 0 then
     out[#out + 1] = {
       id = "avg-fn-lines",
       weight = 35,

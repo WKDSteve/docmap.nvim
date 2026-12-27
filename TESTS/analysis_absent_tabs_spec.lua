@@ -32,6 +32,7 @@ return function(H)
     "test",
     "docs",
     "deps",
+    "complexity",
   }
   local function hidden(ir)
     local script = vim.fn.tempname() .. ".js"
@@ -89,8 +90,29 @@ return function(H)
     "Python and Rust module folders"
   )
 
+  eq(
+    hidden('{ nodes: [{ path: "lua/a.lua", functions: [{ name: "a" }] }] }'),
+    "plugins,lazy,rust,decorators,hooks,complexity",
+    "functions without a value"
+  )
+  eq(
+    hidden(
+      '{ nodes: [{ path: "lua/a.lua", functions: [{ name: "a" }, { name: "b", complexity: 1 }] }] }'
+    ),
+    "plugins,lazy,rust,decorators,hooks",
+    "one measured function keeps Complexity"
+  )
+
   local i18n = require("docmap.core.i18n")
-  for _, key in ipairs({ "plugins", "rust", "decorators", "hooks", "endpoints", "bindings" }) do
+  for _, key in ipairs({
+    "complexity",
+    "plugins",
+    "rust",
+    "decorators",
+    "hooks",
+    "endpoints",
+    "bindings",
+  }) do
     for _, locale in ipairs({ "en", "de" }) do
       local text = i18n.t("page.an.absent." .. key, nil, locale)
       ok(text ~= "page.an.absent." .. key and #text > 20, key .. " (" .. locale .. "): a sentence")

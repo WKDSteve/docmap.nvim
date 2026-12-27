@@ -801,7 +801,7 @@ return [[
       word: e.fn.name, kind: t("page.lookup.kind.function"),
       lines: [
         { label: t("page.lookup.fn.complexity"), text: e.fn.complexity === undefined
-          ? t("page.lookup.predates") : t("page.lookup.fn.complexity.value", { value: fmtNum(e.fn.complexity) }) },
+          ? t("page.lookup.fn.complexity.none") : t("page.lookup.fn.complexity.value", { value: fmtNum(e.fn.complexity) }) },
         { label: t("page.lookup.fn.called-by"), text: edges
           ? t("page.lookup.fn.functions", { count: inN }) : noEdges },
         { label: t("page.lookup.fn.calls"), text: edges
