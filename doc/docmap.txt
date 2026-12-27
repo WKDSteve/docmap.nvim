@@ -186,7 +186,9 @@ without also taking the commands.
 4. CONFIGURATION                                   *docmap-configuration*
 
                                                         *Docmap.Opts*
-All options, with their defaults: >lua
+The main options, with their defaults (the full list, including `exclude`,
+`languages`, `checks`, `theme`, `locale`, `browse`, `diagram`, `scan_cache`
+and `hover`, is in docs/configuration.md): >lua
 
     require("docmap").setup({
       root = nil,               -- absent: resolved per invocation, see below
@@ -598,6 +600,15 @@ key and then regretted.
 
                         Scoped to lazy.nvim's spec shape specifically;
                         packer.nvim and vim-plug are not recognized.
+
+                                                        *docmap-bindings*
+:DocMap bindings        Every recognized keymap, user command and autocmd in
+                        the tree, into the |quickfix| list, sorted by
+                        left-hand side; a (mode, lhs) pair or command bound
+                        more than once is flagged. The `vim.*` APIs are
+                        always recognized; a config's own helper (`map`,
+                        `usercmd.create`) has to be declared in
+                        `opts.bindings.wrappers`.
 
 :DocMap tools           This repo's own |lib.nvim-deps| manifest
                         (`docs/install.json`, falling back to
@@ -1161,7 +1172,12 @@ the IR, and sorted-key JSON.
 
 `--check` deliberately does not regenerate. A hook that regenerates and stages
 output produces diffs the author never intended and interacts badly with
-|:amend| and rebase, so regeneration stays explicit.
+`git commit --amend` and rebase, so regeneration stays explicit.
+
+Further flags: `--at=`, `--report[=…]`, `--json`, `--breaking=<ref>` and
+`--sarif=<path>` (docs/pipeline.md), `--exclude=` and `--languages=`
+(docs/reuse.md), `--api=<route>` (docs/hosting.md), `--locale=`
+(docs/i18n.md).
 
 ------------------------------------------------------------------------------
 9.1 STANDALONE BUILD                                  *docmap-standalone*
