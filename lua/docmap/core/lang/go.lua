@@ -424,6 +424,13 @@ local function extract_calls(root, src, ranges)
   return out
 end
 
+---A `_test.go` file is read differently from the same text elsewhere (see `core/scan_cache.lua`).
+---@param path string
+---@return string
+function M.cache_input(path)
+  return path:match("_test%.go$") and "test" or ""
+end
+
 ---@param path string
 ---@return Docmap.FunctionInfo[], Docmap.RawCall[], Docmap.RawRequire[], Docmap.SymbolInfo[], table[], Docmap.EndpointSpec[], integer, Docmap.BindingSpec[]
 function M.scan_file(path)

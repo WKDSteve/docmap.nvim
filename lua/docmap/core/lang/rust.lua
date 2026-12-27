@@ -476,6 +476,14 @@ M.emits_calls = true
 ---bare name never reaches one. See `Docmap.LangBackend.methods_need_receiver`.
 M.methods_need_receiver = true
 
+---The module path and crate come from where the file lies (see `core/scan_cache.lua`).
+---@param path string
+---@return string
+function M.cache_input(path)
+  local module, crate = module_path_of(path)
+  return tostring(module) .. " " .. tostring(crate)
+end
+
 ---@param path string
 ---@return Docmap.FunctionInfo[], Docmap.RawCall[], Docmap.RawRequire[], Docmap.SymbolInfo[], table[], Docmap.EndpointSpec[], integer, Docmap.BindingSpec[]
 function M.scan_file(path)

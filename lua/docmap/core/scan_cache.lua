@@ -7,7 +7,8 @@
 --- built from them afterwards (the tree, the resolved calls, the findings) is computed fresh on every scan,
 --- so a warm scan differs from a cold one in nothing but the time spent in the parsers.
 ---
---- **The key is the content, never the clock.** `sha256(engine, backend, parser, config, extension, text)`:
+--- **The key is the content, never the clock.** `sha256(engine, backend, parser, config, extension, text)`, plus
+--- the backend's `cache_input(path)` where the extraction reads more than the text:
 ---
 ---   * `engine`  the hash of every `.lua` file under `lua/docmap/core` plus `M.SCHEMA`: an edit to an
 ---               extractor (or to anything it calls) is a different engine, so no entry of the old one is read.
@@ -285,9 +286,13 @@ function Cache:key(kind, backend, path)
     self.text_sha = last
   end
   local ext = (path:match("%.([%w_]+)$") or ""):lower()
-  return sha(
-    table.concat({ self.engine, self.config, kind, backend.name, fp, ext, last.sha }, "\n")
-  )
+  -- What the backend reads besides the text (its path, a sibling file): two equal texts are not one answer then.
+  local input = backend.cache_input
+  local parts = { self.engine, self.config, kind, backend.name, fp, ext, last.sha }
+  if input then
+    parts[#parts + 1] = sha((input(path):gsub("%z", " ")))
+  end
+  return sha(table.concat(parts, "\n"))
 end
 
 ---@param key string

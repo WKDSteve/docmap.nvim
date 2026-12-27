@@ -193,6 +193,7 @@
 ---@field call_family string? Languages whose `RawCall.targets` can name each other's functions (`"jvm"`, `"dotnet"`; a language of its own names itself).
 ---@field call_package (fun(node: Docmap.Node): string)? The package of a node where its module name does not say it (Swift).
 ---@field parse_header fun(path: string): Docmap.Header
+---@field cache_input (fun(path: string): string)? What `scan_file` depends on besides the file's text (its path, a sibling file). Part of the key of `core/scan_cache.lua`: without it a second file with the same text answers with the first one's result.
 ---@field scan_file fun(path: string): Docmap.FunctionInfo[], Docmap.RawCall[], Docmap.RawRequire[], Docmap.SymbolInfo[], table[], Docmap.EndpointSpec[], integer, Docmap.BindingSpec[] Same eight-value shape `functions.lua`'s `scan_file` already returns. The fifth (`plugins`), sixth (`endpoints`) and eighth (`bindings`) are ecosystem-specific — see `docs/framework_conventions.md`/`docs/ecosystem.md` on why each is a layer *above* language support, not part of this contract — and a backend with no equivalent convention returns `{}` there, not `nil`. `bindings` sits after `lines` rather than beside its two siblings on purpose: this tuple is destructured positionally by every caller, so appending is additive where inserting would silently shift `lines`.
 
 ---One layering rule: modules whose `@module` starts with `from` may not
