@@ -94,26 +94,30 @@ local function generate_one(project, luals, on_done)
   -- DOCMAP_GEN_PLUGIN_ROOT, DOCMAP_GEN_ROOT) is already absolute, so there
   -- was nothing real to gain, and pinning cwd here has some real, unproven
   -- interaction with this spawn that isn't worth chasing for a cosmetic fix.
-  vim.system(require("docmap.core.start_argv")({ "nvim", "--headless", "-l", script }), {
-    text = true,
-    env = {
-      DOCMAP_GEN_PLUGIN_ROOT = plugin_root(),
-      DOCMAP_GEN_ROOT = project.root,
-      DOCMAP_GEN_TITLE = project.title or "",
-      DOCMAP_GEN_LUALS = luals and "1" or "0",
+  require("docmap.core.start_text").system(
+    require("docmap.core.start_argv")({ "nvim", "--headless", "-l", script }),
+    {
+      text = true,
+      env = {
+        DOCMAP_GEN_PLUGIN_ROOT = plugin_root(),
+        DOCMAP_GEN_ROOT = project.root,
+        DOCMAP_GEN_TITLE = project.title or "",
+        DOCMAP_GEN_LUALS = luals and "1" or "0",
+      },
     },
-  }, function(res)
-    local code = exit_code(res)
-    if code ~= 0 then
-      on_done({
-        project = project,
-        ok = false,
-        err = (res.stderr and res.stderr ~= "" and res.stderr) or ("exit code " .. code),
-      })
-      return
+    function(res)
+      local code = exit_code(res)
+      if code ~= 0 then
+        on_done({
+          project = project,
+          ok = false,
+          err = (res.stderr and res.stderr ~= "" and res.stderr) or ("exit code " .. code),
+        })
+        return
+      end
+      on_done({ project = project, ok = true })
     end
-    on_done({ project = project, ok = true })
-  end)
+  )
 end
 
 ---Generate every project in `projects`, one real headless Neovim process
