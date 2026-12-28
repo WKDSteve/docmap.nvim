@@ -74,6 +74,7 @@ M.LEFT_OUT = {
   ["docmap.core.luals"] = "needs Neovim's own processes; docmap.scan_full says so instead",
   ["docmap.core.render.dot"] = "only :DocMap dot renders it",
   ["docmap.core.render.mdview"] = "only the Markdown view of the editor renders it",
+  ["docmap.core.start_argv"] = "asked for with vim.system only, which the engine has not",
   ["docmap.editor.registry"] = "the live map of the editor",
   ["docmap.hover"] = "the window of the editor",
 }

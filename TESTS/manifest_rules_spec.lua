@@ -145,6 +145,24 @@ return function(H)
     ok(asked[also.module] and also.why ~= "", "loaded for the build and asked for: " .. also.module)
   end
 
+  -- `docmap.core.start_argv` is left out, so the engine must never ask for it: without `vim.system`, which its `vim`
+  -- does not have, `git_read` builds the command alone. It broke every engine release from 40c04e2 on.
+  local start = "docmap.core.start_argv"
+  ok(rules.LEFT_OUT[start], "the start of a program in the editor is left out of the engine")
+  ok(not read("standalone/vim_shim.lua"):find("vim%.system%s*[=(]"), "the engine has no vim.system")
+  local git_read = require("docmap.core.git_read")
+  local start_loaded, start_preload, system =
+    package.loaded[start], package.preload[start], vim.system
+  package.loaded[start] = nil
+  package.preload[start] = function()
+    error("module '" .. start .. "' not found", 0)
+  end
+  vim.system = nil ---@diagnostic disable-line: assign-type-mismatch
+  local built, cmd = pcall(git_read.cmd, { "log" })
+  vim.system = system
+  package.loaded[start], package.preload[start] = start_loaded, start_preload
+  ok(built and cmd[1] == "git", "git_read does without it in the engine: " .. tostring(cmd))
+
   -- The manifest is measured: a module `docmap.testing` requires inside a function is only packed when the probe of
   -- testing/state happens to reach it, or ALSO names it. The closure above follows every require and cannot see that.
   local packed = { ["docmap.testing.status"] = true } -- reached by the probe
