@@ -191,7 +191,7 @@ return {
       -- the steps that depend on the platform: the windows and macOS legs run only these
       platform = { "suite", "conformance" },
       -- `testing ci land`: a check branch ci/** runs the hosted legs, main moves to a commit only once it is green there
-      land = true,
+      land = { mac_later = true },
       -- TESTS/min_version_spec.lua keeps this version, the docs and the comment above the matrix together
       min_nvim = { version = "0.11.4", why = "the version floor docs/ promises" },
       -- the browser sheets (TESTS/sheets/*.sheet.lua with a page): the version mdview.nvim pins

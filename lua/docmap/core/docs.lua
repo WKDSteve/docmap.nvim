@@ -985,6 +985,21 @@ function M.corpus(opts)
   return rel
 end
 
+---Is `text` the id of a test sheet? testing.nvim keeps the sheet `emojis.telescope` in
+---`TESTS/sheets/emojis-telescope.sheet.lua`, and a document that names it means the sheet, not a member of `emojis`.
+---@param root string
+---@param tests_dir string?
+---@param text string
+---@return boolean
+local function is_sheet_id(root, tests_dir, text)
+  local file = ("%s/%s/sheets/%s.sheet.lua"):format(
+    root,
+    tests_dir or "TESTS",
+    (text:gsub("%.", "-"))
+  )
+  return require("docmap.core.safe_fs").stat(root, file) ~= nil
+end
+
 ---Scan the corpus, resolve every mention, and attach the result to `ir`.
 ---
 ---Mutates `ir` in place, like every other resolver in `scan_full`'s chain.
@@ -1040,7 +1055,13 @@ function M.resolve_all(ir, opts)
           end
         else
           local mod, miss = M.missing_member(idx, span.text)
-          if mod and M.is_rename_note(idx, span.context, span.text, opts.docs_heuristic) then
+          if
+            mod
+            and (
+              M.is_rename_note(idx, span.context, span.text, opts.docs_heuristic)
+              or is_sheet_id(root, opts.tests_dir, span.text)
+            )
+          then
             mod = nil
           end
           if mod then

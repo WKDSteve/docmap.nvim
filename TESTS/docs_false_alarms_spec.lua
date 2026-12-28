@@ -133,4 +133,17 @@ return function(H)
     "demo:gone",
     "docs-false-alarms: a name nothing declares is still reported"
   )
+
+  -- The id of a test sheet, `TESTS/sheets/demo-telescope.sheet.lua`; one without a file is still reported.
+  write("TESTS/sheets/demo-telescope.sheet.lua", { "return {}" })
+  write("README.md", { "# Demo", "", "The sheets `demo.telescope` and `demo.fzf`." })
+  local names = {}
+  for _, m in ipairs(docs.resolve_all(ir, { root = root, source = "lua/demo" }).missing) do
+    names[#names + 1] = m.text
+  end
+  eq(
+    table.concat(names, " "),
+    "demo.fzf",
+    "docs-false-alarms: the id of a sheet that is there is no member"
+  )
 end

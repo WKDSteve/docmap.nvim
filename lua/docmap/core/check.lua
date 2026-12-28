@@ -1999,6 +1999,10 @@ end
 ---
 --- A `---@class` or `---@alias` of the tree is a target as well (`---@see MyProvider`): a type is something to read
 --- about, and it is declared in the source files the map covers and in each node's `@types` file.
+---
+--- A target in a tree this one only requires from (`lib.lua.strings.safe.clean`, with `lib.nvim.…` required somewhere)
+--- is not judged: the map holds nothing about that tree. The first segment decides, and one that also names a module
+--- of this tree is this tree's.
 ---@param ir Docmap.IR
 ---@param findings Docmap.Finding[]
 ---@param opts Docmap.Opts?
@@ -2048,11 +2052,26 @@ local function check_see_targets(ir, findings, opts)
     return types[target] == true
   end
 
+  local own, foreign = {}, {}
+  for _, id in ipairs(ir.order) do
+    local node = ir.nodes[id]
+    if node.module then
+      own[node.module:match("^[^.]+") or ""] = true
+    end
+    for _, ext in ipairs(node.requires_external or {}) do
+      foreign[ext:match("^[^.]+") or ""] = true
+    end
+  end
+  local function elsewhere(target)
+    local first = target:match("^([%w_%-]+)%.")
+    return first ~= nil and foreign[first] == true and not own[first]
+  end
+
   for _, id in ipairs(ir.order) do
     local node = ir.nodes[id]
     for _, fn in ipairs(node.functions) do
       for _, target in ipairs(fn.see) do
-        if not known[target] and not is_type(target) then
+        if not known[target] and not is_type(target) and not elsewhere(target) then
           add(findings, "warn", "dead-see-target", id, { fn = fn.name, target = target })
         end
       end

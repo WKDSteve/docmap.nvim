@@ -23,6 +23,8 @@ local TEST_QUERY = vim.treesitter.query.parse(
   [[
   (variable_declaration (assignment_statement (variable_list (identifier) @bind)))
   (parameters (identifier) @bind)
+  (for_generic_clause (variable_list (identifier) @bind))
+  (for_numeric_clause name: (identifier) @bind)
 
   (variable_declaration (assignment_statement (variable_list) @vars (expression_list) @exprs))
 
@@ -92,6 +94,21 @@ local function bind_requires(facts, vars, exprs, src)
   end
 end
 
+---@param node TSNode
+---@param src string
+---@return boolean
+local function is_or(node, src)
+  if node:type() ~= "binary_expression" then
+    return false
+  end
+  for child in node:iter_children() do
+    if not child:named() and text_of(child, src) == "or" then
+      return true
+    end
+  end
+  return false
+end
+
 ---What a `alias.field` access does where it stands: it is assigned to (a seam the spec sets), or it only asserts that
 ---the field is absent. Both are no reference to a member that has to exist.
 ---@param access TSNode The `dot_index_expression`.
@@ -104,6 +121,16 @@ local function access_kind(access, src)
     return false, false
   end
   local kind = parent:type()
+  -- `not (x.a or x.b)` asserts of each part that it is absent; a part of `x.a or x.b` alone asserts nothing.
+  if kind == "binary_expression" or kind == "parenthesized_expression" then
+    local up = parent ---@type TSNode?
+    while up and (up:type() == "parenthesized_expression" or is_or(up, src)) do
+      up = up:parent()
+    end
+    if up and up:type() == "unary_expression" and text_of(up, src):match("^not%f[^%w_]") then
+      return false, true
+    end
+  end
   if kind == "variable_list" then
     local up = parent:parent()
     return up ~= nil and up:type() == "assignment_statement", false

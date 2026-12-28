@@ -158,6 +158,34 @@ return function(H)
     "  assert.is_nil(mod.removed_d)",
     "end",
   })
+  dwrite("SPECS/none_of_spec.lua", {
+    "local mod = require('t.mod')",
+    "return function(ok)",
+    "  ok(not (mod.removed_e or mod.removed_f or mod.removed_g))",
+    "end",
+  })
+  dwrite("SPECS/either_spec.lua", {
+    "local mod = require('t.mod')",
+    "return function(ok)",
+    "  ok((mod.gone_either or mod.alive))",
+    "end",
+  })
+  dwrite("SPECS/loop_spec.lua", {
+    "local mod = require('t.mod')",
+    "return function(list)",
+    "  for _, mod in ipairs(list) do",
+    "    list.last = mod.name",
+    "  end",
+    "end",
+  })
+  dwrite("SPECS/counter_spec.lua", {
+    "local mod = require('t.mod')",
+    "return function(list)",
+    "  for mod = 1, 3 do",
+    "    list[mod] = mod.name",
+    "  end",
+    "end",
+  })
   dwrite("SPECS/seam_spec.lua", {
     "local mod = require('t.mod')",
     "return function()",
@@ -202,6 +230,10 @@ return function(H)
     "function M.f() end",
     "---@see t.NoSuchThing",
     "function M.g() end",
+    "---@see other.tree.func",
+    "function M.h() require('other.tree') end",
+    "---@see nowhere.func",
+    "function M.i() end",
     "return M",
   })
 
@@ -281,6 +313,20 @@ return function(H)
     "test-references-missing: a field asserted to be absent (== nil, not, is_nil, an eq against nil) is no reference"
   )
   eq(
+    in_file("none_of_spec.lua"),
+    nil,
+    "test-references-missing: `not (mod.a or mod.b)` asserts that both are absent"
+  )
+  ok(
+    in_file("either_spec.lua") ~= nil,
+    "test-references-missing: a part of an `or` without a `not` around it is a reference"
+  )
+  eq(
+    in_file("loop_spec.lua") or in_file("counter_spec.lua"),
+    nil,
+    "test-references-missing: a loop variable of the same name is a second binding"
+  )
+  eq(
     in_file("seam_spec.lua"),
     nil,
     "test-references-missing: a field the spec assigns itself is a seam, read or written"
@@ -306,7 +352,7 @@ return function(H)
     "test-references-missing: a field with one leading underscore is still looked up"
   )
 
-  eq(#mine, 2, "test-references-missing: exactly two findings across the whole fixture")
+  eq(#mine, 3, "test-references-missing: exactly three findings across the whole fixture")
 
   local dead = {}
   for _, f in ipairs(findings) do
@@ -315,8 +361,10 @@ return function(H)
     end
   end
   ok(
-    #dead == 1 and dead[1]:find("t.NoSuchThing", 1, true) ~= nil,
-    "dead-see-target: a declared class is a target, a name nothing declares is dead: "
+    #dead == 2
+      and table.concat(dead, "\n"):find("t.NoSuchThing", 1, true) ~= nil
+      and table.concat(dead, "\n"):find("nowhere.func", 1, true) ~= nil,
+    "dead-see-target: a class and a name in a tree that is required from are targets, a name nothing declares is dead: "
       .. vim.inspect(dead)
   )
 
