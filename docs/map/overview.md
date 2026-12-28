@@ -424,7 +424,7 @@ flowchart LR
 
 ## Drift
 
-0 errors · 2 warnings · 50 info
+0 errors · 2 warnings · 12 info
 
 | Severity | Check | Message |
 |---|---|---|
@@ -432,7 +432,7 @@ flowchart LR
 | warn | `layer-violation` | docmap.core.lang.rust requires docmap.core.lang.line_header, but docmap.core.lang.rust must not reach into docmap.core.lang.line_header — a backend stands alone; what two backends share lives in a shared module, not in one of them |
 
 <details>
-<summary>50 informational findings</summary>
+<summary>12 informational findings</summary>
 
 
 | Check | Message |
@@ -445,46 +445,8 @@ flowchart LR
 | `undocumented-param` | M.system: parameters declared 3, with an @param line 0 |
 | `undocumented-param` | is_ignorable: parameters declared 2, with an @param line 0 |
 | `unreferenced-module` | docmap.bindings.docs is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.cli is required by no other file in the tree |
 | `unreferenced-module` | docmap.core.config is required by no other file in the tree |
 | `unreferenced-module` | docmap.core.fleet is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.lang.asm is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.lang.c is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.lang.cpp is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.lang.csharp is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.lang.dart is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.lang.elixir is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.lang.erlang is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.lang.go is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.lang.haskell is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.lang.java is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.lang.js is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.lang.kotlin is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.lang.lua is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.lang.ocaml is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.lang.php is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.lang.python is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.lang.ruby is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.lang.rust is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.lang.scala is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.lang.swift is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.lang.ts is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.lang.tsx is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.lang.zig is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.render.html.js.01_marks_and_dimming is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.render.html.js.01b_markup is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.render.html.js.02_explorer_and_state is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.render.html.js.03_tree_findings_tabs_hierarchy is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.render.html.js.04_directed_views_and_notes is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.render.html.js.05_features_help_index is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.render.html.js.06_analysis_tools is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.render.html.js.07_analysis_panels is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.render.html.js.08_history_tree_treemap is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.render.html.js.09_zoom_graph_export is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.render.html.js.10_search_menus_popups is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.render.html.js.10b_maps is required by no other file in the tree |
-| `unreferenced-module` | docmap.core.render.html.js.11_quicks_compare_init is required by no other file in the tree |
-| `unreferenced-module` | docmap.editor.generate_all is required by no other file in the tree |
 | `unreferenced-module` | docmap.mcp is required by no other file in the tree |
 | `unreferenced-module` | docmap.testing.refresh is required by no other file in the tree |
 
