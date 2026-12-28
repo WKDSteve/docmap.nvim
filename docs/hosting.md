@@ -272,6 +272,11 @@ come from `rules.settings`, the same resolution `:Rules check` uses: the project
   `predicate not trusted: ...`, visibly. No other source of trust counts here, not even a vault named by
   `$RULES_VAULT`: a child process inherits an environment nobody looked at for this run. Grep, file and JSON
   checks run regardless, they read files and execute nothing.
+- `--ruleset=<path>` (repeatable, every `rules/*` route) names the rulesets itself, in the place of the list in the
+  project's `.rules.json` or of the vault's; gates, waivers and the `agent` block stay the project's. A rule id that
+  two of them hold counts as the first named ruleset has it, the other one is named in `errors`. Naming a ruleset
+  does not trust it. `rulesets_named` in the catalog is `true` when the list came from the host; an engine from before
+  this flag ignores it and has no such field.
 - Absence answers `{ "available": false, "reason": ... }`: `rules.nvim` not part of this build, a `.rules.json`
   that cannot be used, no ruleset configured, a ruleset that does not exist, a selection that matches nothing,
   and an error raised inside the engine (its message is the reason).

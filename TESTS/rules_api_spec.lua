@@ -381,6 +381,55 @@ return function(H)
       "run: trusting another folder trusts nothing here"
     )
 
+    -- the host names the rulesets: they replace the project's list, the gates stay, and nothing is trusted by it
+    eq(cat.rulesets_named, false, "named: a catalog of the project's own list says so")
+    local own = (vim.fn.tempname():gsub("\\", "/")) .. "-rules $HOME"
+    vim.fn.mkdir(own, "p")
+    vim.fn.writefile({
+      "# Own",
+      "",
+      "#### `FIX-01` - the same id",
+      "",
+      "```rule",
+      'id = "FIX-01",',
+      'severity = "critical",',
+      "```",
+      "",
+      "#### `OWN-01` - code",
+      "",
+      "```rule",
+      'id = "OWN-01",',
+      'severity = "critical",',
+      'check = { type = "lua_predicate", fn = function() return true end },',
+      "```",
+    }, own .. "/RULES.md")
+    ---@param list string[]
+    ---@return table<string, string> file_of, table catalog
+    local function named(list)
+      local answer = api.answer("rules/catalog", { root = project, rules_rulesets = list })
+      local file_of = {}
+      for _, rule in ipairs(answer.rules or {}) do
+        file_of[rule.id] = rule.source_file
+      end
+      return file_of, answer
+    end
+    local alone, alone_cat = named({ own })
+    eq(alone_cat.available, true, "named: a folder with a `$` in its name is read as it is called")
+    eq(alone_cat.rulesets_named, true, "named: the answer says the list came from the host")
+    eq(vim.tbl_count(alone), 2, "named: only the rules of the named ruleset")
+    eq(alone_cat.gates, cat.gates, "named: the gates of the project stay")
+    local first, first_cat = named({ own, ruleset })
+    eq(first["FIX-01"], own .. "/RULES.md", "named: of one id twice the first ruleset counts")
+    ok(
+      table.concat(first_cat.errors, "\n"):find("duplicate rule id FIX-01", 1, true) ~= nil,
+      "named: and the other one is an error of the catalog"
+    )
+    local second = named({ ruleset, own })
+    eq(second["FIX-01"], ruleset .. "/RULES.md", "named: the order decides")
+    local untold = api.answer("rules/run", { root = project, rules_rulesets = { own } }, "OWN-01")
+    eq(untold.results[1].status, "error", "named: a named ruleset is not a trusted one")
+    vim.fn.delete(own, "rf")
+
     -- a project without gates: still a list, so it encodes as `[]` like a full one encodes as a list
     local nogates = api.answer("rules/catalog", { root = fixtures .. "/rules_api/nogates" })
     eq(nogates.available, true, "no gates: available")

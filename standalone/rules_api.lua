@@ -1,7 +1,7 @@
 ---@module 'standalone.rules_api'
 --- Answer one `rules/*` route of `core/api.lua` for a project and print its JSON -- on **either** host.
 ---
----   nvim --headless -u NONE -l standalone/rules_api.lua <project> <route> [--select=...] [--trust=<folder>]... [--answer=<file>]
+---   nvim --headless -u NONE -l standalone/rules_api.lua <project> <route> [--select=...] [--trust=<folder>]... [--ruleset=<path>]... [--answer=<file>]
 ---   lua standalone/rules_api.lua <project> <route> [--select=...] [--trust=<folder>]... [--answer=<file>]
 ---
 --- and, for `rules/accept` and `rules/waive`, their flags (`rules_api.WRITE_FLAGS`): `--proposal=<file>`, `--by=`,
@@ -52,15 +52,16 @@ local function find_dependency(name, probe)
 end
 
 local project, route, selection, answer_file
-local trust = {}
+local trust, rulesets = {}, {}
 -- the flags of `rules/accept` and `rules/waive` (`--proposal=`, `--by=`, ...), read by `rules_api.write_flag` once
 -- `lua/` is on the path below; kept here as they came
 local write_args = {}
 for _, a in ipairs(arg) do
   local sel = a:match("^%-%-select=(.+)$")
   local tr = a:match("^%-%-trust=(.+)$")
+  local rs = a:match("^%-%-ruleset=(.+)$")
   local ans = a:match("^%-%-answer=(.+)$")
-  if a:match("^%-%-(%a+)=") and not (sel or tr or ans) then
+  if a:match("^%-%-(%a+)=") and not (sel or tr or rs or ans) then
     write_args[#write_args + 1] = a
   elseif sel then
     selection = sel
@@ -68,6 +69,8 @@ for _, a in ipairs(arg) do
     answer_file = ans
   elseif tr then
     trust[#trust + 1] = tr
+  elseif rs then
+    rulesets[#rulesets + 1] = rs
   elseif not project then
     project = a
   elseif not route then
@@ -98,6 +101,7 @@ end
 local route_opts = {
   root = project,
   rules_trust = trust,
+  rules_rulesets = rulesets,
   rules_answer_file = answer_file,
   rules_today = "2026-01-01",
 }

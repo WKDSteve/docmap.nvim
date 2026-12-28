@@ -11,6 +11,11 @@
 --- project's `.rules-waivers.json` (`rules.engine.waivers`), a file that exists and cannot be used is an answer with
 --- a reason, never "no waivers".
 ---
+--- **The host may name the rulesets itself** (`opts.rules_rulesets`, `--ruleset=<path>` on the command line, repeatable):
+--- they stand in the place of a call (`rules.settings`, the highest one), so they replace the list of the project's file
+--- or the vault; gates, waivers and the agent block stay the project's. Of two rules with one id the first named ruleset
+--- has the one that counts, the other is in `errors`. Naming a ruleset is no trust.
+---
 --- **Trust is the host's, per rule.** A `lua_predicate` is code from a ruleset, and the app takes any folder as a
 --- project. So a predicate runs only when its rule file lies (by real path) under a folder the host named in
 --- `opts.rules_trust` (`--trust=<folder>` on the command line; the desktop trust store decides what to pass). That is
@@ -179,7 +184,16 @@ local function load(engine, opts, ids)
   -- absolute: the findings are made relative to it, and the checks build their paths from it
   local root = slashed(vim.fn.fnamemodify(opts.root or ".", ":p"))
   local settings = engine.settings
-  local res = settings.resolve({ project = root })
+  local named = opts.rules_rulesets
+  if type(named) ~= "table" or #named == 0 then
+    named = nil
+  end
+  -- finished paths: a `$` or `~` in the name of a folder is part of the name
+  local res = settings.resolve({
+    project = root,
+    rulesets = named,
+    resolved = named and { rulesets = true } or nil,
+  })
   local problem = settings.error_text(res, true)
   if problem then
     return nil, problem
@@ -188,7 +202,12 @@ local function load(engine, opts, ids)
     return nil,
       "no ruleset is configured: name one in the project's .rules.json (rulesets), or set a vault"
   end
-  local rules, errors = engine.loader.load(res.rulesets)
+  local rules, errors
+  if named then
+    rules, errors = engine.loader.load(res.folders, { resolved = true })
+  else
+    rules, errors = engine.loader.load(res.rulesets)
+  end
   if #rules == 0 and #errors > 0 and not wanted then
     return nil, table.concat(errors, "\n")
   end
@@ -261,7 +280,8 @@ end
 ---`/api/rules/catalog` -- every rule of the configured rulesets, sorted by id, with what the Rules tab lists and
 ---groups by: file, section, family, whether there is a mechanical check and of which type, and the agent hint.
 ---`gates` is a list sorted by name, `{ { name, families } }`.
----@param opts table A resolved `Docmap.Opts`; `opts.rules_trust` the folders whose predicates may run.
+---@param opts table A resolved `Docmap.Opts`; `opts.rules_trust` the folders whose predicates may run,
+---`opts.rules_rulesets` the rulesets the host names instead of the configured ones.
 ---@return table
 local function catalog(opts)
   local engine = M.engine()
@@ -328,6 +348,8 @@ local function catalog(opts)
     gates = gate_list(loaded.res.gates),
     rules = rules,
     counts = counts,
+    -- a host that named the rulesets sees that they were taken; an engine from before `--ruleset=` has no such field
+    rulesets_named = loaded.res.origin.rulesets == "call",
     errors = loaded.errors,
     warnings = warnings_of(engine, loaded.res),
   }

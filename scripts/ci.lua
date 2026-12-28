@@ -614,6 +614,7 @@ function GATES.standalone()
   local rules_env = { RULES_VAULT = "", RULES_TRUST = "", RULES_NVIM_DIR = rules_dir }
   local api_project = fixture_dir .. "/project"
   local api_ruleset = fixture_dir .. "/ruleset"
+  local api_agent_ruleset = root .. "/TESTS/fixtures/rules_api/agent/ruleset"
   local api_fixtures = root .. "/TESTS/fixtures/rules_api"
   local agent_project_api = api_fixtures .. "/agent/project"
   local agent_answers = api_fixtures .. "/agent/answers"
@@ -739,6 +740,17 @@ function GATES.standalone()
             ["PRD-04"] = "pass",
             ["PRD-05"] = "pass",
           })
+      end,
+    },
+    {
+      label = "the host names the ruleset",
+      project = api_project,
+      args = { "rules/catalog", "--ruleset=" .. api_agent_ruleset },
+      check = function(r)
+        return r.available == true
+          and r.rulesets_named == true
+          and #r.rulesets == 1
+          and r.rulesets[1].path:match("/rules_api/agent/ruleset$") ~= nil
       end,
     },
     {

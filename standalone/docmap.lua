@@ -294,7 +294,7 @@ local argv = {}
 -- every host, and reading them twice is idempotent where reading them late
 -- is not.
 local source, repo_url, branch, out_dir, api_route, api_snapshot
-local exclude, languages, trust = {}, {}, {}
+local exclude, languages, trust, rulesets = {}, {}, {}, {}
 local answer_file
 local spec_export_file
 -- the options the flags of `rules/accept` and `rules/waive` fill (`rules_api.WRITE_FLAGS`), read the same way as in
@@ -326,6 +326,8 @@ for i = 2, #arg do
   -- their `lua_predicate` checks (`core/rules_api.lua`); the host decides what it trusts, this only passes it on.
   local snap = a:match("^%-%-snapshot=(.+)$") or a:match("^%-%-select=(.+)$")
   local trusted = a:match("^%-%-trust=(.+)$")
+  -- `--ruleset=<path>` (repeatable): the rulesets of the `rules/*` routes, instead of the project's own list
+  local ruleset = a:match("^%-%-ruleset=(.+)$")
   -- `--answer=<file>`: the model's answer `rules/validate` checks. A file, not stdin: a host that forgets to close
   -- a pipe would leave this process waiting for ever, a missing file is an answer with a reason.
   local answer = a:match("^%-%-answer=(.+)$")
@@ -336,6 +338,8 @@ for i = 2, #arg do
     spec_export_file = state_file
   elseif trusted then
     trust[#trust + 1] = trusted
+  elseif ruleset then
+    rulesets[#rulesets + 1] = ruleset
   elseif write_flag(a) then
     local key, value = write_flag(a)
     write_opts[key] = value
@@ -449,6 +453,7 @@ if api_route then
     return git_run.run(o, args, windows)
   end
   opts.rules_trust = trust
+  opts.rules_rulesets = rulesets
   opts.rules_answer_file = answer_file
   opts.spec_export_file = spec_export_file
   for key, value in pairs(write_opts) do
