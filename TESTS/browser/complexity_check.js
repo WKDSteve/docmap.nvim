@@ -24,6 +24,11 @@ check("only what was measured has a row", cells, ["4", "1"]);
 check("the rest is counted", /1 more function has no value/.test(says(mixed)), true);
 check("the tab is there", button(mixed).style.display || "", "");
 
+const marks = ["src/app.lua#M.branchy", "src/tool.py#branchy"].map(encodeURIComponent).join(",");
+const compared = openPage(fs.readFileSync(process.argv[2], "utf8"), { hash: "#tab=compare&marks=" + marks });
+const row = compared.document.querySelectorAll("#cmpbody tr").filter((r) => /^Complexity/.test(r.textContent))[0];
+check("the comparison says it too", row && row.children.slice(1).map((c) => c.textContent), ["4", "not measured"]);
+
 const python = open(process.argv[3]);
 check("no row without a measure", python.document.querySelectorAll("#anbody .anrow").length, 0);
 check("a link to it says why", /^Not shown here: complexity is measured for Lua/.test(says(python)), true);

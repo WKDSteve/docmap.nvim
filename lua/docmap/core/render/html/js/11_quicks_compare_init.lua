@@ -160,7 +160,7 @@ return [[
     { label: "page.compare.row.returns", get: function(e){
       return e.kind === "fn" ? String((e.fn.returns || []).length) : "—"; } },
     { label: "page.compare.row.complexity", get: function(e){
-      return e.kind === "fn" ? String(e.fn.complexity || 1) : "—"; } },
+      return e.kind === "fn" ? String(e.fn.complexity || t("page.lookup.fn.complexity.none")) : "—"; } },
     { label: "page.compare.row.lines", get: function(e){
       if(e.kind !== "fn") return String((e.node.stats && e.node.stats.lines) || 0);
       return (e.fn.line_end && e.fn.line) ? String(e.fn.line_end - e.fn.line + 1) : "—"; } },
