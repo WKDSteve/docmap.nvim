@@ -171,5 +171,29 @@ return function(H)
     "and the strict rule still applies where the convention exists — the exemption is per language, not a general softening"
   )
 
+  -- The same answers as the findings `undocumented-param` and `param-name-mismatch` give.
+  eq(
+    dc.is_documented(zig_fn, "ts"),
+    true,
+    "TypeScript without any `@param`: the signature holds the types"
+  )
+  local half =
+    vim.tbl_extend("force", zig_fn, { params = { { name = "a", type = "", desc = "" } } })
+  eq(dc.is_documented(half, "ts"), false, "TypeScript with only some of them is incomplete")
+  local overloaded = vim.tbl_extend("force", zig_fn, {
+    overload = { { raw = "fun(a, b)", params = { { name = "a" }, { name = "b" } }, returns = {} } },
+  })
+  eq(dc.is_documented(overloaded, "lua"), true, "an overload that covers the parameters counts")
+  local unused = {
+    name = "M.f",
+    signature = "f(_, _prev, last)",
+    summary = "Does it.",
+    params = { { name = "first" }, { name = "prev" }, { name = "last" } },
+    internal = false,
+  }
+  eq(dc.is_documented(unused, "lua"), true, "`_` and `_prev` are the documented parameters")
+  unused.params[2] = { name = "old" }
+  eq(dc.is_documented(unused, "lua"), false, "another name is still a wrong name")
+
   ok(true, "doccoverage.by_language")
 end

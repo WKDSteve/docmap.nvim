@@ -70,7 +70,9 @@ M.DEFAULT_THRESHOLDS = {
   module_summary = { good = 90, bad = 60 },
   complexity = { good = 90, bad = 70 },
   examples = { good = 25, bad = 5 },
-  docs_mentions = { good = 50, bad = 10 },
+  -- Never bad on its own (no share is below 0): documentation for users names commands and options, not the modules
+  -- behind them. A repository whose docs are meant to walk through the code sets its own `bad`.
+  docs_mentions = { good = 50, bad = 0 },
   -- Absolute counts, not percentages: "bad at or above".
   avg_fn_lines = { good = 25, bad = 45 },
   duplicates = { good = 0, bad = 1 },
@@ -260,19 +262,23 @@ local function probes(ir, findings)
       evidence = bounded(untested),
     }
 
-    out[#out + 1] = {
-      id = "examples",
-      weight = 40,
-      value = pct(with_example, testable),
-      unit = "percent",
-      good_when = "high",
-      n = with_example,
-      total = testable,
-      good_key = "report.quicks.examples.good",
-      bad_key = "report.quicks.examples.bad",
-      basis_key = "report.quicks.examples.basis",
-      tab = "index",
-    }
+    -- A tree that writes no `@example` at all has not adopted the tag; that is a question that does not apply, not a
+    -- bad score. Over 41 repositories the verdict was bad in every one, so it told nobody anything.
+    if with_example > 0 then
+      out[#out + 1] = {
+        id = "examples",
+        weight = 40,
+        value = pct(with_example, testable),
+        unit = "percent",
+        good_when = "high",
+        n = with_example,
+        total = testable,
+        good_key = "report.quicks.examples.good",
+        bad_key = "report.quicks.examples.bad",
+        basis_key = "report.quicks.examples.basis",
+        tab = "index",
+      }
+    end
   end
 
   local measured = fn_count - unmeasured

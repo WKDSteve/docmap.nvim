@@ -726,7 +726,7 @@ function M.doc_usage_summary(ir, opts)
       if not fn.internal then
         local row = by_key[id .. "#" .. fn.name]
         if row then
-          local documented = doccoverage.is_documented(fn)
+          local documented = doccoverage.is_documented(fn, node.language)
           if documented and row.calls == 0 then
             documented_unused = documented_unused + 1
           elseif not documented and row.calls > 0 then

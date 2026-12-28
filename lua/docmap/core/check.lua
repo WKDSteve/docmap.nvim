@@ -2242,6 +2242,45 @@ function M.declared_param_names(fn)
   return names
 end
 
+---Is the parameter `documented` in an `@param` line the one the signature calls `declared`? `_` and `_prev` say "not
+---used here"; the doc line keeps the name the caller knows. `...` has no name to compare. One answer for
+---`param-name-mismatch` and for the coverage number (`doccoverage`).
+---@param declared string
+---@param documented string
+---@return boolean
+function M.same_param(declared, documented)
+  return declared == "..."
+    or declared == documented
+    or declared == "_"
+    or declared == "_" .. documented
+end
+
+---Are the parameters of a function without any `@param` line described elsewhere? Also asked by `doccoverage`.
+---
+---A function documented entirely through @overload — zero @param lines, its real parameter list living inside the
+---fun(...) literals instead — is not undocumented; @overload is the alternative convention to credit, not a gap. It
+---counts when one overload's own parsed params cover the declared count. TypeScript is the same case: the type stands
+---in the signature, and a doc comment without any `@param` is its normal form. A function that has *some* @param lines
+---but fewer than the signature declares is incomplete, overloads and types or not.
+---@param fn Docmap.FunctionInfo
+---@param language string?
+---@param declared integer How many parameters the signature declares.
+---@return boolean
+function M.params_elsewhere(fn, language, declared)
+  if #fn.params > 0 then
+    return false
+  end
+  if language == "ts" or language == "tsx" then
+    return true
+  end
+  for _, ov in ipairs(fn.overload or {}) do
+    if #ov.params >= declared then
+      return true
+    end
+  end
+  return false
+end
+
 --- Text-based heuristic, not a real arity check: counts comma-separated
 --- names in the raw signature parameter list and compares against the
 --- number of `@param` lines. Deliberately `info`, not `warn`/`error` — a
@@ -2271,29 +2310,7 @@ local function check_undocumented_params(ir, findings)
           end
         end
         if declared > #fn.params then
-          -- A function documented entirely through @overload — zero @param
-          -- lines, its real parameter list living inside the fun(...)
-          -- literals instead — is not undocumented; @overload is the
-          -- alternative convention this check has to credit, not a gap in
-          -- it. Skip only the exact case the false positive was in:
-          -- no @param lines at all, and at least one overload whose own
-          -- parsed params cover the declared count. A function that has
-          -- *some* @param lines but still fewer than the signature
-          -- declares is still a real finding, overloads or not.
-          --
-          -- TypeScript is the same case: the type stands in the signature,
-          -- and a doc comment without any `@param` is its normal form. One
-          -- that documents some of them is still incomplete.
-          local covered = #fn.params == 0 and (node.language == "ts" or node.language == "tsx")
-          if #fn.params == 0 then
-            for _, ov in ipairs(fn.overload) do
-              if #ov.params >= declared then
-                covered = true
-                break
-              end
-            end
-          end
-          if not covered then
+          if not M.params_elsewhere(fn, node.language, declared) then
             add(
               findings,
               "info",
@@ -2349,12 +2366,7 @@ local function check_param_name_mismatch(ir, findings)
         for i = 1, n do
           local sig_name = declared[i]
           local doc_name = doc_params[i].name
-          -- `...` has no name to compare a doc line against; the varargs
-          -- shape is exactly what `@vararg`/a bare `...` @param already
-          -- means, not a mismatch.
-          -- `_` and `_prev` say "not used here"; the doc line keeps the name the caller knows.
-          local unused = sig_name == "_" or sig_name == "_" .. doc_name
-          if sig_name ~= "..." and sig_name ~= doc_name and not unused then
+          if not M.same_param(sig_name, doc_name) then
             add(
               findings,
               "info",

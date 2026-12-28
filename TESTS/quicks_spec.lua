@@ -293,6 +293,33 @@ return function(H)
     "quicks: no docs corpus means no docs-mentions verdict, not a zero"
   )
 
+  -- Docs that name no module are documentation for users, not a bad score; a repository can ask for more.
+  local with_docs =
+    ir_with(none_tested, { docs = { files = { { path = "README.md" } }, refs = {} } })
+  eq(
+    find(quicks.compute(with_docs, {}), "docs-mentions"),
+    nil,
+    "quicks: docs without a single module name give no verdict"
+  )
+  local asked = quicks.compute(with_docs, {}, {
+    quicks = { thresholds = { docs_mentions = { good = 50, bad = 10 } } },
+  })
+  local dm = find(asked, "docs-mentions")
+  eq(dm and dm.polarity, "bad", "quicks: they do once the repository sets the cut point")
+
+  -- No `@example` anywhere: the tag is not in use here. One of ten is a tree that began and stopped.
+  eq(
+    find(quicks.compute(ir_with(none_tested), {}), "examples"),
+    nil,
+    "quicks: a tree without any @example gets no verdict about examples"
+  )
+  local one_example = { fn("M.shown", { example = "shown()" }) }
+  for i = 2, 30 do
+    one_example[i] = fn("M.e" .. i)
+  end
+  local ex = find(quicks.compute(ir_with(one_example), {}), "examples")
+  eq(ex and ex.polarity, "bad", "quicks: one example among thirty functions is a verdict")
+
   -- Same for duplicates: `scan()` alone leaves `ir.duplicates` unset.
   eq(
     find(quicks.compute(ir_with(none_tested), {}), "duplicates"),

@@ -53,6 +53,9 @@ end
 ---same count, same names at each position — exactly what
 ---`undocumented-param` and `param-name-mismatch` each check one half of.
 ---
+---Parameters described in the signature (TypeScript) or in an `@overload` count, as they do for the finding
+---(`check.params_elsewhere`).
+---
 ---Vacuously true for a language with no per-parameter convention, which is
 ---the correct answer rather than a lenient one: there is no set of parameter
 ---documentation this function could have written that would satisfy a rule
@@ -86,11 +89,11 @@ function M.params_documented(fn, language)
     end
   end
   if declared_count > #doc_params then
-    return false
+    return check.params_elsewhere(fn, language, declared_count)
   end
 
   for i = 1, math.min(#declared, #doc_params) do
-    if declared[i] ~= "..." and declared[i] ~= doc_params[i].name then
+    if not check.same_param(declared[i], doc_params[i].name) then
       return false
     end
   end
