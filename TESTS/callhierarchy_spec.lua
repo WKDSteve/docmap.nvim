@@ -110,7 +110,7 @@ return function(H)
     -- ------------------------------------------------------- prepareCallHierarchy
 
     local prep = first_result(request(a_buf, "textDocument/prepareCallHierarchy", {
-      textDocument = { uri = vim.uri_from_bufnr(a_buf) },
+      textDocument = { uri = require("lib.nvim.uri").from_buf(a_buf) },
       position = { line = 5, character = 12 }, -- inside M.one's body
     }))
     ok(prep ~= nil, "prepareCallHierarchy: resolves a position inside a real function")
@@ -143,7 +143,7 @@ return function(H)
     -- ---------------------------------------------------------------- hover
 
     local hover = first_result(request(a_buf, "textDocument/hover", {
-      textDocument = { uri = vim.uri_from_bufnr(a_buf) },
+      textDocument = { uri = require("lib.nvim.uri").from_buf(a_buf) },
       position = { line = 5, character = 12 },
     }))
     ok(hover ~= nil, "hover: injects content for a function with calls")
@@ -166,7 +166,7 @@ return function(H)
     end, 10)
 
     local prep_b = first_result(request(b_buf, "textDocument/prepareCallHierarchy", {
-      textDocument = { uri = vim.uri_from_bufnr(b_buf) },
+      textDocument = { uri = require("lib.nvim.uri").from_buf(b_buf) },
       position = { line = 4, character = 12 }, -- inside M.two's body
     }))
     local item_two = prep_b and prep_b[1]
@@ -304,7 +304,7 @@ return function(H)
         ---@return string?
         local function hover_at(line0)
           local h = first_result(request(c_buf, "textDocument/hover", {
-            textDocument = { uri = vim.uri_from_bufnr(c_buf) },
+            textDocument = { uri = require("lib.nvim.uri").from_buf(c_buf) },
             position = { line = line0, character = 4 },
           }))
           return h and h.contents and h.contents.value or nil
@@ -433,11 +433,11 @@ return function(H)
 
       local ok_body3, err3 = pcall(function()
         request(d_buf, "textDocument/hover", {
-          textDocument = { uri = vim.uri_from_bufnr(d_buf) },
+          textDocument = { uri = require("lib.nvim.uri").from_buf(d_buf) },
           position = { line = 4, character = 4 },
         })
         request(d_buf, "textDocument/hover", {
-          textDocument = { uri = vim.uri_from_bufnr(d_buf) },
+          textDocument = { uri = require("lib.nvim.uri").from_buf(d_buf) },
           position = { line = 4, character = 4 },
         })
         eq(
@@ -481,7 +481,7 @@ return function(H)
           "whole root: the client attaches"
         )
         local items = first_result(request(e_buf, "textDocument/prepareCallHierarchy", {
-          textDocument = { uri = vim.uri_from_bufnr(e_buf) },
+          textDocument = { uri = require("lib.nvim.uri").from_buf(e_buf) },
           position = { line = 4, character = 2 },
         }))
         eq(items and items[1] and items[1].name, "M.here", "whole root: the function is found")

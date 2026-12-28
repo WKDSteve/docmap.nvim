@@ -1514,7 +1514,7 @@ return function(H)
         handed = nil
         vim.api.nvim_win_set_cursor((slot("docmap-browse-list")), { row, 0 })
         press("gO")
-        return vim.uri_decode(handed or "nothing")
+        return require("lib.nvim.uri").decode(handed or "nothing")
       end
       ---The first row of the list that contains `text`.
       ---@param text string
