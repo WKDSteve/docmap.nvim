@@ -333,6 +333,30 @@ return function(H)
     "good",
     "quicks: zero duplicate groups is a positive verdict"
   )
+  ---@param groups integer
+  ---@param functions integer
+  ---@param thresholds table?
+  local function dup_verdict(groups, functions, thresholds)
+    local list = {}
+    for i = 1, groups do
+      list[i] = { members = {} }
+    end
+    local ir = ir_with(
+      none_tested,
+      { duplicates = { groups = list, functions = functions, considered = 200 } }
+    )
+    return find(quicks.compute(ir, {}, { quicks = { thresholds = thresholds } }), "duplicates")
+  end
+  eq(dup_verdict(1, 2), nil, "quicks: one pair among 200 functions is no verdict")
+  local copied = dup_verdict(30, 80)
+  eq(copied and copied.polarity, "bad", "quicks: 80 of 200 functions in groups is one")
+  eq(copied and copied.value, 40, "quicks: it is the share of the functions compared")
+  ok(
+    copied ~= nil and copied.basis:find("30 groups", 1, true) ~= nil,
+    "quicks: it names the groups"
+  )
+  local strict = dup_verdict(1, 2, { duplicates = { good = 0, bad = 1 } })
+  eq(strict and strict.polarity, "bad", "quicks: a repository can set its own cut point")
 
   -- ---------------------------------------------------------------------
   -- Recorded defects: the author's claim, counted and never gated

@@ -73,14 +73,16 @@ M.DEFAULT_THRESHOLDS = {
   -- Never bad on its own (no share is below 0): documentation for users names commands and options, not the modules
   -- behind them. A repository whose docs are meant to walk through the code sets its own `bad`.
   docs_mentions = { good = 50, bad = 0 },
+  -- The share of functions that stand in a group, so lower is better. One pair in a large tree is no verdict; as a
+  -- count, "any group at all" was bad in 37 of 41 repositories, the one with a single group beside the one with 72.
+  duplicates = { good = 0, bad = 10 },
   -- Absolute counts, not percentages: "bad at or above".
   avg_fn_lines = { good = 25, bad = 45 },
-  duplicates = { good = 0, bad = 1 },
   drift_errors = { good = 0, bad = 1 },
   drift_warnings = { good = 0, bad = 10 },
   deprecated = { good = 0, bad = 1 },
   todos = { good = 0, bad = 15 },
-  -- Any at all, like `deprecated` and `duplicates` above, and unlike
+  -- Any at all, like `deprecated` above, and unlike
   -- `todos` (15): a `TODO:` is work someone scheduled and a tree accumulates
   -- them harmlessly, while the `FIX` family says a line is wrong right now.
   -- One of those is worth a sentence; a band that stayed silent up to
@@ -377,17 +379,21 @@ local function probes(ir, findings)
   end
 
   local dups = ir.duplicates
-  if dups and dups.groups then
+  -- Without the number of functions looked at (an IR of an older artifact) there is no share to judge.
+  local looked_at = dups and dups.considered or 0
+  if dups and dups.groups and (looked_at > 0 or #dups.groups == 0) then
     out[#out + 1] = {
       id = "duplicates",
       weight = 60,
-      value = #dups.groups,
-      unit = "count",
+      value = pct(dups.functions or 0, looked_at),
+      unit = "percent",
+      n = dups.functions or 0,
+      total = looked_at,
       good_when = "low",
       good_key = "report.quicks.duplicates.good",
       bad_key = "report.quicks.duplicates.bad",
       basis_key = "report.quicks.duplicates.basis",
-      params = { count = dups.functions or 0 },
+      params = { count = #dups.groups },
       tab = "analysis",
       atool = "duplicates",
     }
