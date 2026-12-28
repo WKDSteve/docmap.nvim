@@ -424,20 +424,17 @@ flowchart LR
 
 ## Drift
 
-0 errors · 2 warnings · 12 info
+0 errors · 0 warnings · 11 info
 
-| Severity | Check | Message |
-|---|---|---|
-| warn | `layer-violation` | docmap.core.lang.cfamily requires docmap.core.lang.line_header, but docmap.core.lang.cfamily must not reach into docmap.core.lang.line_header — a backend stands alone; what two backends share lives in a shared module, not in one of them |
-| warn | `layer-violation` | docmap.core.lang.rust requires docmap.core.lang.line_header, but docmap.core.lang.rust must not reach into docmap.core.lang.line_header — a backend stands alone; what two backends share lives in a shared module, not in one of them |
+No errors or warnings.
+
 
 <details>
-<summary>12 informational findings</summary>
+<summary>11 informational findings</summary>
 
 
 | Check | Message |
 |---|---|
-| `dead-function` | M._reset is marked @internal and nothing in the tree calls it |
 | `missing-readme` | lua/docmap/core/render/html/js has no README.md |
 | `undocumented-param` | M.rank: parameters declared 4, with an @param line 3 |
 | `undocumented-param` | shapes_of: parameters declared 3, with an @param line 2 |
