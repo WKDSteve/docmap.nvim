@@ -36,11 +36,16 @@ return function(H)
   ---@param source string
   ---@param code string
   ---@param key string Which of the finding's params to list.
+  ---@param with_specs? boolean Read TESTS first, as `scan_full` does.
   ---@return string
-  local function flagged(root, source, code, key)
+  local function flagged(root, source, code, key, with_specs)
     local opts = { root = root, source = source, lua_root = "lua", extra_checks = {} }
     local out = {}
-    for _, f in ipairs(check.run(scan.scan(opts), opts)) do
+    local ir = scan.scan(opts)
+    if with_specs then
+      require("docmap.core.coverage").resolve(ir, opts)
+    end
+    for _, f in ipairs(check.run(ir, opts)) do
       if f.check == code then
         out[#out + 1] = f.params[key]
       end
@@ -131,5 +136,38 @@ return function(H)
     flagged(c, "lua/q", "dead-function", "fn"),
     "never",
     "dead: a table entry is no file-local function, an unused local still is"
+  )
+
+  -- ---------------------------------------------------------------------
+  -- Hooks for the specs, and parameters named as unused.
+  -- ---------------------------------------------------------------------
+  local d = H.tmpfile("_hooks")
+  write(d, "lua/h/init.lua", {
+    "---@module 'h'",
+    "--- A fixture module.",
+    "local M = {}",
+    "---@internal",
+    "function M._reset() end",
+    "---@internal",
+    "function M._forgotten() end",
+    "---@internal",
+    "function M.collect() end",
+    "---@param first string",
+    "---@param prev string",
+    "---@param last string",
+    "---@param old string",
+    "function M.continues(_, _prev, last, new) end",
+    "return M",
+  })
+  write(d, "TESTS/h_spec.lua", { 'local h = require("h")', "h._reset()", "h.collect()" })
+  eq(
+    flagged(d, "lua", "dead-function", "fn", true),
+    "M._forgotten M.collect",
+    "dead: a hook that a spec calls is used; one that none names is not, nor is a plain name only specs call"
+  )
+  eq(
+    flagged(d, "lua", "param-name-mismatch", "actual"),
+    "new",
+    "params: `_` and `_name` are the documented parameter, another name is not"
   )
 end

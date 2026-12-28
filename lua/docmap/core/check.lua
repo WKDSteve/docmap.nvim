@@ -2333,7 +2333,9 @@ local function check_param_name_mismatch(ir, findings)
           -- `...` has no name to compare a doc line against; the varargs
           -- shape is exactly what `@vararg`/a bare `...` @param already
           -- means, not a mismatch.
-          if sig_name ~= "..." and sig_name ~= doc_name then
+          -- `_` and `_prev` say "not used here"; the doc line keeps the name the caller knows.
+          local unused = sig_name == "_" or sig_name == "_" .. doc_name
+          if sig_name ~= "..." and sig_name ~= doc_name and not unused then
             add(
               findings,
               "info",
@@ -2485,7 +2487,9 @@ local function check_dead_functions(ir, findings, opts)
         if file_local then
           variant = "file-local"
         elseif fn.internal then
-          variant = "internal"
+          -- `M._reset`: the underscore marks a hook for the specs, and one of them names it (`coverage.resolve`).
+          local hook = fn.tested and fn.name:find("[.:]_[%w_]*$")
+          variant = not hook and "internal" or nil
         elseif opts.dead_code then
           variant = "no-caller"
         end

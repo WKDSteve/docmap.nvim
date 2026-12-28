@@ -24,6 +24,7 @@
       "allow": [
         "docmap.core.lang.ecma",
         "docmap.core.lang.cfamily",
+        "docmap.core.lang.line_header",
         "docmap.core.lang.glossary"
       ],
       "why": "a backend stands alone; what two backends share lives in a shared module, not in one of them"

@@ -70,7 +70,8 @@ claim against the *code* rather than against another claim:
   parameters. Skipped for `@internal` functions.
 - **`param-name-mismatch`** (info) — an `@param` name that does not match the
   parameter at that position. Colon-method `self` is exempt, because Lua's
-  sugar means it never appears in the signature text.
+  sugar means it never appears in the signature text, and so is a parameter
+  the function does not use (`_`, or `_prev` documented as `prev`).
 
 Both are **info**, not warn, and that is deliberate: they describe
 documentation that is incomplete rather than a tree that is broken, so they do
@@ -115,7 +116,8 @@ Four consumers, which is more than any other optional tag:
 4. **`dead-function` checks it unconditionally.** An ordinary exported function
    only gets that scrutiny under `opts.dead_code`, because a library consists of
    functions with no internal caller by design. An `@internal` function with no
-   caller is unambiguously dead.
+   caller is unambiguously dead. The exception is a hook for the specs: a name
+   with an underscore in front (`M._reset`) that a spec names is in use.
 
 Without it, "is this public?" is guessed from the name shape — `M.compare`
 looks public, `node_set` looks private. That guess is decent and it is still a
