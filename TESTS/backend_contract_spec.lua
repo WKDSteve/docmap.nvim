@@ -235,4 +235,38 @@ return function(H)
     -- grammars at all, which is most machines.
     ok(checked >= 1, "at least one backend should have been measurable, checked " .. checked)
   end
+
+  -- The "Call edges" cell of the table in docs/languages.md. It is pasted from `scripts/parity.lua`, which needs
+  -- every grammar, so it kept a blank for four languages long after they had call edges.
+  do
+    local root = (vim.fn.getcwd():gsub("\\", "/"))
+    local text = table.concat(vim.fn.readfile(root .. "/docs/languages.md"), "\n")
+    -- From the header on: the page has other tables with a row per language before it.
+    text = text:match("\n(| Language | File summary |.*)") or ""
+    local header = text:match("^[^\n]*")
+    ok(header ~= "", "docs/languages.md has the parity table")
+    local column = 0
+    for title in header:gmatch("|%s*([^|]-)%s*%f[|]") do
+      column = column + 1
+      if title == "Call edges" then
+        break
+      end
+    end
+    for _, backend in ipairs(all) do
+      local row = text:match("\n(| `" .. vim.pesc(backend.name) .. "` |[^\n]*)")
+      ok(row ~= nil, backend.name .. ": has a row in the parity table of docs/languages.md")
+      local at, cell = 0, nil
+      for value in (row or ""):gmatch("|%s*([^|]-)%s*%f[|]") do
+        at = at + 1
+        if at == column then
+          cell = value
+        end
+      end
+      eq(
+        cell,
+        backend.emits_calls == true and "✓" or "—",
+        backend.name .. ": the call edges cell in docs/languages.md"
+      )
+    end
+  end
 end
