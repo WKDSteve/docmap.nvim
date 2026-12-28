@@ -96,34 +96,44 @@ return function(H)
   -- ---------------------------------------------------------------------
   -- TypeScript: the types stand in the signature, `export` in front.
   -- ---------------------------------------------------------------------
-  local b = H.tmpfile("_ts_checks")
-  write(b, "src/a.ts", {
-    "/** Sets both. */",
-    "export function typed(a: string, b: number): void {}",
-    "/**",
-    " * Sets both.",
-    " * @param a The first.",
-    " */",
-    "export function partial(a: string, b: number): void {}",
-    "function priv(): void {}",
-    "function listed(): void {}",
-    "export const arrow = (): number => 1;",
-    "export { listed as other };",
-  })
-  write(b, "src/b.js", {
-    "/** Sets both. */",
-    "export function plain(a, b) {}",
-  })
-  eq(
-    flagged(b, "src", "undocumented-param", "fn"),
-    "partial plain",
-    "params: a typed signature without any @param is documented, a half documented one and plain JS are not"
-  )
-  eq(
-    flagged(b, "src", "dead-function", "fn"),
-    "priv",
-    "dead: an exported function is not file-local, by keyword or by list; a private one nothing calls still is"
-  )
+  local function has_parser(lang)
+    local ran, added = pcall(vim.treesitter.language.add, lang)
+    return ran and added == true
+  end
+  if not has_parser("typescript") then
+    H.no_parser("typescript", "undocumented-param and dead-function in JS/TS")
+  elseif not has_parser("javascript") then
+    H.no_parser("javascript", "undocumented-param and dead-function in JS/TS")
+  else
+    local b = H.tmpfile("_ts_checks")
+    write(b, "src/a.ts", {
+      "/** Sets both. */",
+      "export function typed(a: string, b: number): void {}",
+      "/**",
+      " * Sets both.",
+      " * @param a The first.",
+      " */",
+      "export function partial(a: string, b: number): void {}",
+      "function priv(): void {}",
+      "function listed(): void {}",
+      "export const arrow = (): number => 1;",
+      "export { listed as other };",
+    })
+    write(b, "src/b.js", {
+      "/** Sets both. */",
+      "export function plain(a, b) {}",
+    })
+    eq(
+      flagged(b, "src", "undocumented-param", "fn"),
+      "partial plain",
+      "params: a typed signature without any @param is documented, a half documented one and plain JS are not"
+    )
+    eq(
+      flagged(b, "src", "dead-function", "fn"),
+      "priv",
+      "dead: an exported function is not file-local, by keyword or by list; a private one nothing calls still is"
+    )
+  end
 
   -- `t["new"]` is an entry of a table, reached through its key.
   local c = H.tmpfile("_dead_entries")

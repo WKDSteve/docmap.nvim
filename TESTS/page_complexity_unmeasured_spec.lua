@@ -1,13 +1,19 @@
 -- TESTS/page_complexity_unmeasured_spec.lua — a function of a language without a complexity measure gets no value.
 --
 -- The Complexity tab showed 1 for it, which reads as "straight-line code". Pages are built from real files (Lua and
--- Python) and their whole script runs in `node` (TESTS/browser/complexity_check.js). Skipped without `node`.
+-- Python) and their whole script runs in `node` (TESTS/browser/complexity_check.js). Skipped without `node`
+-- and without the Python parser: no function of the Python file reaches the page then.
 -- @cache-inputs TESTS/browser/ lua/docmap/
 
 return function(H)
   local ok = H.ok
   if vim.fn.executable("node") == 0 then
     print("n/a  complexity without a measure: no node on PATH")
+    return
+  end
+  local ran, has_python = pcall(vim.treesitter.language.add, "python")
+  if not (ran and has_python) then
+    H.no_parser("python", "complexity without a measure")
     return
   end
   local root = (vim.fn.getcwd():gsub("\\", "/"))
