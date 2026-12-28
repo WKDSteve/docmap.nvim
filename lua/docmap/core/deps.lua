@@ -106,6 +106,66 @@ function M.extract_source(src)
   return out
 end
 
+---Module names a source file spells without a literal `require` call.
+---@class Docmap.SpelledModules
+---@field names table<string, true> Whole module paths written as a string (`module = "a.ui.picker"`).
+---@field children table<string, true> Heads joined inside the `require` itself (`require("a.lang." .. name)`): one level below them is reachable.
+---@field below table<string, true> Heads joined into a value first (`local base = "a.adapters." .. name`): more may be appended, so everything below them is.
+
+---Collect the module names `src` spells as data: a dispatch table of module
+---strings, and the literal head of a computed name.
+---
+---Not edges, and deliberately not in `extract_source`: which module a computed
+---name ends up at is unknown, and a box in the graph for a guess is what that
+---function refuses. For the one question "is this module named anywhere at
+---all" the text is enough.
+---@param src string Full file contents.
+---@return Docmap.SpelledModules
+function M.spelled_modules(src)
+  local found = { names = {}, children = {}, below = {} }
+  for line in (src .. "\n"):gmatch("([^\n]*)\n") do
+    if line:find(".", 1, true) and not line:match("^%s*%-%-") then
+      for from, _, path, hole, to in line:gmatch("()(['\"])(" .. MODULE_CHARS .. ")(%%?s?)%2()") do
+        if path:sub(-1) == "." then
+          -- `"a.b." .. name` or `("a.b.%s"):format(name)`; a string that merely ends in a dot is prose
+          local head = path:sub(1, -2)
+          local computed = hole == "%s" or (hole == "" and line:match("^%s*%.%.", to))
+          if computed and head ~= "" and is_module_path(head) then
+            -- One segment (`"plugin." .. key`) never vouches for the whole plugin.
+            local direct = line:sub(1, from - 1):match("require[%s%(,]*$")
+            local into = (direct or not head:find(".", 1, true)) and found.children or found.below
+            into[head] = true
+          end
+        elseif hole == "" and path:find(".", 1, true) and is_module_path(path) then
+          found.names[path] = true
+        end
+      end
+    end
+  end
+  return found
+end
+
+---Whether `spelled` can name `module`.
+---@param spelled Docmap.SpelledModules
+---@param module string
+---@return boolean
+function M.is_spelled(spelled, module)
+  if spelled.names[module] then
+    return true
+  end
+  local parent = module:match("^(.*)%.[^%.]*$")
+  if parent and spelled.children[parent] then
+    return true
+  end
+  while parent do
+    if spelled.below[parent] then
+      return true
+    end
+    parent = parent:match("^(.*)%.[^%.]*$")
+  end
+  return false
+end
+
 -- Every function-shaped node, not just the top-level declarations
 -- `docmap.functions` cares about: a lazy require hides inside an anonymous
 -- `__index = function(_, k) return require(...)[k] end` just as often as

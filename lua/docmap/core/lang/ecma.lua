@@ -889,6 +889,7 @@ local function walk(root, src, lang)
   for stmt in root:iter_children() do
     local fn = as_function(stmt, src, lang)
     if fn then
+      fn.exported = stmt:type() == "export_statement" or nil
       functions[#functions + 1] = fn
     end
     -- A class and a `module.exports` object each yield several functions,

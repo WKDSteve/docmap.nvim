@@ -335,8 +335,9 @@ local BIG_MODULE_FILES = 10
 --- layout.
 ---@param ir Docmap.IR
 ---@param node Docmap.Node
+---@param front_door_covered boolean The repository has a README of its own.
 ---@return boolean
-local function wants_readme(ir, node)
+local function wants_readme(ir, node, front_door_covered)
   local seen = {}
   local parent = node.parent
   while parent and not seen[parent] do
@@ -350,7 +351,19 @@ local function wants_readme(ir, node)
     end
     parent = up.parent
   end
-  return true
+  return not front_door_covered
+end
+
+---Whether the repository itself has a README, which is the one a reader of a
+---plugin lands on: `lua/<plugin>/README.md` beside it would only repeat it.
+---@param opts Docmap.Opts
+---@return boolean
+local function has_root_readme(opts)
+  local fd = opts.root and io.open(opts.root .. "/README.md", "rb")
+  if fd then
+    fd:close()
+  end
+  return fd ~= nil
 end
 
 --- Not every module needs a README, but the absence on the front door should
@@ -366,10 +379,12 @@ end
 --- `check_policy` applies after every check has run.
 ---@param ir Docmap.IR
 ---@param findings Docmap.Finding[]
-local function check_readmes(ir, findings)
+---@param opts Docmap.Opts
+local function check_readmes(ir, findings, opts)
+  local covered = has_root_readme(opts)
   for _, id in ipairs(ir.order) do
     local node = ir.nodes[id]
-    if node.kind == "module" and not node.readme and wants_readme(ir, node) then
+    if node.kind == "module" and not node.readme and wants_readme(ir, node, covered) then
       add(findings, "info", "missing-readme", id, { path = node.path })
     end
   end
@@ -859,10 +874,49 @@ end
 --- implements a health check has exactly this module, and none of them has a
 --- caller anywhere in its own tree, so reporting it as orphaned was a standing
 --- false positive on every such repository.
+---
+--- `telescope._extensions.<name>` is the same case: `load_extension("<name>")`
+--- finds the file.
 ---@param module string
 ---@return boolean
-local function is_health_module(module)
-  return module == "health" or module:match("%.health$") ~= nil
+local function is_loaded_by_name(module)
+  return module == "health"
+    or module:match("%.health$") ~= nil
+    or module:match("^telescope%._extensions%.[^.]+$") ~= nil
+end
+
+---The modules of `suspects` that another file of the tree spells as text, in a
+---dispatch table or as the head of a computed name (`deps.spelled_modules`).
+---
+---Reads the sources, so only for what is about to be reported: a tree without
+---a suspect costs nothing. A file that cannot be read vouches for nothing.
+---@param ir Docmap.IR
+---@param opts Docmap.Opts
+---@param suspects string[] Node ids.
+---@return table<string, true> spelled by node id
+local function spelled_elsewhere(ir, opts, suspects)
+  local out = {}
+  if #suspects == 0 or not opts.root then
+    return out
+  end
+  local deps = require("docmap.core.deps")
+  for _, id in ipairs(ir.order) do
+    local node = ir.nodes[id]
+    local fd = node.source
+      and node.source:match("%.lua$")
+      and io.open(opts.root .. "/" .. node.source, "rb")
+    if fd then
+      local spelled = deps.spelled_modules(fd:read("*a") or "")
+      fd:close()
+      for _, suspect in ipairs(suspects) do
+        -- its own name in its own file (a log scope, a title) is no caller
+        if suspect ~= id and deps.is_spelled(spelled, ir.nodes[suspect].module) then
+          out[suspect] = true
+        end
+      end
+    end
+  end
+  return out
 end
 
 --- A module that exists on disk but is required by nothing above it was
@@ -873,7 +927,8 @@ end
 --- into one flat set — which answered this one question and discarded the
 --- thing that made a dependency graph possible, namely *which* file each
 --- require came from. Same answer now, from data that also draws the Deps
---- view, at no I/O.
+--- view. The sources are read again only for the modules left over, to see
+--- whether one is named without a `require` (`spelled_elsewhere`).
 ---@param ir Docmap.IR
 ---@param findings Docmap.Finding[]
 ---@param opts Docmap.Opts
@@ -892,19 +947,27 @@ local function check_orphans(ir, findings, opts)
   -- which is also CI's normal state.
   local loaded = require("docmap.core.loaded_diff").loaded_modules(opts)
 
+  local suspects = {}
   for _, id in ipairs(ir.order) do
     local node = ir.nodes[id]
     if
       node.module
       and node.kind ~= "namespace"
       and id ~= ir.root
-      and not is_health_module(node.module)
+      and not is_loaded_by_name(node.module)
     then
       -- A module may legitimately be reached only through the aggregator's
       -- string map rather than a literal require, so this stays at `info`.
       if #(node.required_by or {}) == 0 and not (loaded and loaded[node.module]) then
-        add(findings, "info", "unreferenced-module", id, { module = node.module })
+        suspects[#suspects + 1] = id
       end
+    end
+  end
+
+  local spelled = spelled_elsewhere(ir, opts, suspects)
+  for _, id in ipairs(suspects) do
+    if not spelled[id] then
+      add(findings, "info", "unreferenced-module", id, { module = ir.nodes[id].module })
     end
   end
 end
@@ -2198,16 +2261,20 @@ local function check_undocumented_params(ir, findings)
           -- parsed params cover the declared count. A function that has
           -- *some* @param lines but still fewer than the signature
           -- declares is still a real finding, overloads or not.
-          local covered_by_overload = false
+          --
+          -- TypeScript is the same case: the type stands in the signature,
+          -- and a doc comment without any `@param` is its normal form. One
+          -- that documents some of them is still incomplete.
+          local covered = #fn.params == 0 and (node.language == "ts" or node.language == "tsx")
           if #fn.params == 0 then
             for _, ov in ipairs(fn.overload) do
               if #ov.params >= declared then
-                covered_by_overload = true
+                covered = true
                 break
               end
             end
           end
-          if not covered_by_overload then
+          if not covered then
             add(
               findings,
               "info",
@@ -2401,7 +2468,9 @@ local function check_dead_functions(ir, findings, opts)
     local node = ir.nodes[id]
     for _, fn in ipairs(node.functions) do
       local key = id .. "#" .. fn.name
-      local file_local = not fn.name:find("[.:]")
+      -- `commands["new"]` is an entry of a table, reached through its key; an
+      -- exported JS/TS function is public by its keyword, not by its name.
+      local file_local = not fn.name:find("[.:%[]") and not fn.exported
 
       if not used[key] then
         local row = by_key and by_key[key]
@@ -2441,7 +2510,7 @@ function M.run(ir, opts)
   check_examples(ir, findings)
   check_module_paths(ir, findings, opts)
   check_many_modules(ir, findings)
-  check_readmes(ir, findings)
+  check_readmes(ir, findings, opts)
   check_readme_links(ir, findings, opts)
   check_doc_references(ir, findings)
   check_sibling_references(ir, findings, opts)

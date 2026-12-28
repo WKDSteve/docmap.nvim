@@ -45,10 +45,12 @@ return function(H)
 
   ---@param ir table
   ---@param code string
+  ---@param root string? Where the repository is, for what a check reads from disk.
   ---@return string ids Comma-joined and sorted, because `H.eq` compares tables by identity.
-  local function flagged(ir, code)
+  local function flagged(ir, code, root)
     local out = {}
-    for _, f in ipairs(check.run(ir, { root = "/fake", lua_root = "lua", extra_checks = {} })) do
+    local opts = { root = root or "/fake", lua_root = "lua", extra_checks = {} }
+    for _, f in ipairs(check.run(ir, opts)) do
       if f.check == code then
         out[#out + 1] = f.node
       end
@@ -122,6 +124,19 @@ return function(H)
     flagged(scanned(c, "lua/p"), "missing-readme"),
     "lua/p,lua/p/big",
     "readme: ten files (init + nine) is big, nine (init + eight) and a mixed seven are not"
+  )
+
+  -- The repository's own README is the plugin's: only the big subsystem is still asked.
+  eq(
+    flagged(scanned(c, "lua/p"), "missing-readme", c),
+    "lua/p,lua/p/big",
+    "readme: without a README at the root both are asked"
+  )
+  write(c, "README.md")
+  eq(
+    flagged(scanned(c, "lua/p"), "missing-readme", c),
+    "lua/p/big",
+    "readme: the root README covers the plugin, not the subsystem"
   )
 
   -- A module that has a README is never reported, at any size.

@@ -63,6 +63,15 @@ comparison of the nth `@param` against the nth real parameter — not a set
 comparison, which would silently pass two swapped parameters), plus the
 pre-existing `missing-summary`/`undocumented-param`/`missing-readme`.
 
+**Fewer false hints (2026-12-28).** A count over 41 plugins found 907
+`unreferenced-module` hints, 847 of them wrong: the module was named in a table
+or put together (`"a.adapters." .. name`), and only a literal `require` counted.
+Such a name now counts for this one question. It does not become an edge: which
+module a computed name ends up at is a guess, and the graph draws none. In the
+same pass the root README became the plugin's, a TypeScript signature without
+`@param` stopped being "undocumented", and an exported JS/TS function or a table
+entry stopped being "file-local".
+
 ## Hierarchy tab — six views
 
 `Modules` (children edges) / `Types` (collaboration, `kind="type"`) / `Deps`
