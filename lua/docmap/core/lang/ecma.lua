@@ -596,6 +596,31 @@ local call_query = memo.fn(function(lang)
   return vim.treesitter.query.parse(lang, "(call_expression function: (_) @callee) @call")
 end, { size = 8 })
 
+---The imports that give a name another one: `import { invoke as call } from "..."`.
+---@param lang string
+local alias_query = memo.fn(function(lang)
+  return vim.treesitter.query.parse(lang, "(import_specifier alias: (_)) @spec")
+end, { size = 8 })
+
+---The local names an import binds to `invoke`, for `core/bridges.lua`.
+---@param root TSNode
+---@param src string
+---@param lang string
+---@return table<string, true>
+local function invoke_aliases(root, src, lang)
+  local out = {}
+  if not src:find("invoke%s+as%s") then
+    return out
+  end
+  for _, node in alias_query(lang):iter_captures(root, src) do
+    local name, alias = node:field("name")[1], node:field("alias")[1]
+    if name and alias and vim.treesitter.get_node_text(name, src) == "invoke" then
+      out[vim.treesitter.get_node_text(alias, src)] = true
+    end
+  end
+  return out
+end
+
 ---Every call site in the file, attributed to the top-level function
 ---(`ranges`) whose span contains it — the same two-input shape
 ---`calls.lua`'s own `M.extract` takes for Lua, so `calls.lua`'s
@@ -617,6 +642,8 @@ end, { size = 8 })
 local function extract_calls(root, src, lang, ranges)
   local out = {}
   local query = call_query(lang)
+  local bridges = require("docmap.core.bridges")
+  local aliases = invoke_aliases(root, src, lang)
   for id, node in query:iter_captures(root, src) do
     if query.captures[id] == "callee" then
       local srow = node:range()
@@ -625,7 +652,9 @@ local function extract_calls(root, src, lang, ranges)
       -- carry a newline into the text and never match any resolver
       -- pattern — skipped here, the same reason `calls.lua`'s own
       -- extraction skips one, so `calls.lua` never has to special-case it.
-      if not callee:find("\n") then
+      -- A Tauri `invoke` is kept however it is broken: its name is the fact.
+      local bridge = bridges.is_invoke(callee, aliases) and bridges.read_invoke(node, src) or nil
+      if bridge or not callee:find("\n") then
         local from_fn
         for _, r in ipairs(ranges) do
           if srow >= r.srow and srow <= r.erow then
@@ -633,7 +662,7 @@ local function extract_calls(root, src, lang, ranges)
             break
           end
         end
-        out[#out + 1] = { callee = callee, from_fn = from_fn, line = srow + 1 }
+        out[#out + 1] = { callee = callee, from_fn = from_fn, line = srow + 1, bridge = bridge }
       end
     end
   end

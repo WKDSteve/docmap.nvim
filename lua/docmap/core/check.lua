@@ -2440,7 +2440,7 @@ end
 function M.used_keys(ir)
   local called = {}
   for _, e in ipairs(ir.edges or {}) do
-    if e.kind == "call" and e.to and e.to_fn then
+    if (e.kind == "call" or e.kind == "bridge") and e.to and e.to_fn then
       called[e.to .. "#" .. e.to_fn] = true
     end
   end

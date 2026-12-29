@@ -740,7 +740,7 @@ function M.build(ir, opts)
     local calls_external_acc = {}
 
     for _, call in ipairs(node.calls_raw or {}) do
-      if call.from_fn then
+      if call.from_fn and not call.handlers then
         local to_id, to_fn, confidence
 
         -- `require("mod").fn(...)` — an inline require rather than a binding.

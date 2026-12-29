@@ -360,6 +360,7 @@
 ---@field namespace string? C++: the namespace the declaration sits in, `a::b` for nested ones (an anonymous namespace adds nothing). Absent outside one and in every other language. What lets `calls.lua` resolve a qualified call `config::mutate(...)` to the `mutate` declared inside `namespace config { }`.
 ---@field is_hook boolean? True when this function's name matches React's own hook convention (`^use[A-Z]`, the same signal `eslint-plugin-react-hooks` relies on) — set by `core/lang/ecma.lua`, `nil` for languages with no such convention (Lua never sets it).
 ---@field decorators string[]? Python: the decorators on its definition by name, top to bottom, without arguments (`@app.route("/x")` is `app.route`). Absent when there is none. A field rather than a backend-only value because the Analysis panel reads it per function, as it reads `is_hook`.
+---@field command string? Rust: the name a frontend invokes this function by, when it is a Tauri command: its own, or the one `#[tauri::command(rename = "...")]` gives. Absent otherwise.
 ---@field impl_trait string? Rust: the trait of the `impl` block holding this method, as written (`From<E>`). Absent for an inherent method.
 ---@field is_unsafe boolean? Rust: declared `unsafe fn`. Absent otherwise.
 ---@field unsafe_blocks integer? Rust: how many `unsafe { }` blocks it holds, a nested function's not counted. Absent when there is none.
@@ -374,6 +375,7 @@
 ---| "extends" # One class inherits from another (`---@class Child : Parent`).
 ---| "require" # One file calls `require` on another module in the tree.
 ---| "call"    # One function calls another.
+---| "bridge"  # A call that crosses a process boundary by name (`invoke("x")` to `#[tauri::command] fn x`), see `core/bridges.lua`. Since schema 8.
 
 ---What a module-scope binding turned out to be. Deliberately coarse: the
 ---distinction that matters when reading a module is "lookup table" vs "tuned
@@ -486,9 +488,11 @@
 ---@field to_module string? `kind="require"`: the module path as written in the `require` call.
 ---@field deferred boolean? `kind="require"`: every occurrence sits inside a function body, so this is a lazy load rather than a load-time dependency. Absent means at least one load-time require.
 ---@field unordered boolean? `kind="require"`: every occurrence is an import the language does not order (see `Docmap.RawRequire.unordered`); `require-cycle` skips the edge.
----@field from_fn string? `kind="call"`: declared name of the calling function, e.g. "M.generate".
----@field to_fn string? `kind="call"`: declared name of the called function.
----@field line integer? `kind="require"|"call"`: 1-based line of the call site.
+---@field from_fn string? `kind="call"|"bridge"`: declared name of the calling function, e.g. "M.generate". A bridge from the top level of a file has none.
+---@field to_fn string? `kind="call"|"bridge"`: declared name of the called function.
+---@field line integer? `kind="require"|"call"|"bridge"`: 1-based line of the call site.
+---@field command string? `kind="bridge"`: the name the call was made with.
+---@field bridge "tauri"? `kind="bridge"`: which boundary was crossed.
 ---@field confidence Docmap.Confidence? `kind="call"`: how the target was determined.
 
 ---How a call edge's target was determined. `"exact"` means the callee was
@@ -529,6 +533,17 @@
 ---@field namespace string? C++: the caller's namespace, so `b::f()` inside `namespace a` can mean `a::b::f`.
 ---@field targets Docmap.CallTarget[][]? Java, Kotlin, Scala, C#: where the callee can be, in tiers (`core/type_calls.lua`).
 ---@field external Docmap.CallExternal? The imported member a call with `targets` names, counted when it is not in the tree.
+---@field bridge Docmap.BridgeCall? JavaScript, TypeScript: what a call of Tauri's `invoke` names (`core/bridges.lua`).
+---@field handlers Docmap.BridgeHandlers? Rust: the entries of a `generate_handler![...]`, which is no call of its own.
+
+---@class Docmap.BridgeCall
+---@field names string[] The literal names the first argument can be.
+---@field open boolean? The argument is computed, at least in one branch.
+---@field forwards boolean? The argument is a parameter of a function around the call: a wrapper.
+
+---@class Docmap.BridgeHandlers
+---@field names string[] Last path segment of every entry.
+---@field open boolean? The list holds something it does not spell out (a nested macro).
 
 ---@class Docmap.CallTarget
 ---@field package string? Package or namespace to look in; `nil` for the calling file itself, `"@own"` for the calling file's own package (Swift: its target).

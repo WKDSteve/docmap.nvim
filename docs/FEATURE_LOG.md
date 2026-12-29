@@ -26,7 +26,7 @@ entry below compresses is in lib.nvim.s git history.
 
 ## IR & data model
 
-- **Edge kinds** (`require`, `call`, `type`, `extends`) — one discriminated
+- **Edge kinds** (`require`, `call`, `type`, `extends`, `bridge`) — one discriminated
   `ir.edges` array instead of parallel fields, so layout/filter/draw logic
   exists exactly once per concern instead of once per edge type.
 - **Require-graph** (`deps.lua`) — extracted per-file (not into a throwaway
@@ -4007,3 +4007,10 @@ The Complexity tab and its Quick took a function without a value for a straight-
 simple throughout. Such functions are left out and counted; a tree with none measured does not show the tab, and a link
 to it answers with a sentence. The lookup card says "not measured".
 `:DocMap churn` lists their modules after the scored ones, by commits, without a score.
+
+## Bridge edges: Tauri `invoke` to its command, schema 8 (2026-12-29)
+
+A fifth edge kind for the seam both call graphs stop at. It rests on a string, so it is exact or absent: literal names
+(a conditional of literals included), Tauri's own `invoke`, one command of that name, listed in `generate_handler!`.
+Measured on docmap-desktop: 99 of 100 commands, on streamtap 22 of 22; the one left over has no caller in the frontend.
+The schema went up although the change only adds: a reader has to tell "no bridge" from "never looked".

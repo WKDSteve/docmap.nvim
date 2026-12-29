@@ -516,6 +516,7 @@ function M.scan_file(path)
   local local_types = {} ---@type table<string, boolean>
   local bindings = {} ---@type table<string, table<string, string>>
   local fn_scope = {} ---@type table<Docmap.FunctionInfo, string>
+  local fn_attributes = {} ---@type { fn: Docmap.FunctionInfo, attributes: string[], scope: string? }[]
   local globs = {} ---@type table<string, string[]>
   local root_depth = self_crate and #vim.split(self_crate, "::", { plain = true }) or 1
 
@@ -858,8 +859,15 @@ function M.scan_file(path)
   ---@param node TSNode Any item container.
   ---@param scope string? Enclosing inline module path.
   local function walk(node, scope)
+    local pending = {} ---@type string[]
     for child in node:iter_children() do
       local kind = child:type()
+      local attributes = pending
+      if kind == "attribute_item" then
+        pending[#pending + 1] = text_of(child, src)
+      elseif kind ~= "line_comment" and kind ~= "block_comment" then
+        pending = {}
+      end
 
       if kind == "use_declaration" then
         local spec = child_of(child, "scoped_identifier")
@@ -881,6 +889,10 @@ function M.scan_file(path)
         -- `mod x { … }` it is the inline module path, which is the one owning
         -- scope in this language that is not a type.
         record_function(child, scope, nil, scope and "module" or nil, scope)
+        if #attributes > 0 then
+          fn_attributes[#fn_attributes + 1] =
+            { fn = fns[#fns], attributes = attributes, scope = scope }
+        end
       elseif
         kind == "struct_item"
         or kind == "enum_item"
@@ -980,13 +992,31 @@ function M.scan_file(path)
     bind(use.node, nil, use.scope)
   end
 
+  -- After the bindings: whether `#[command]` is Tauri's is a question to the file's `use`.
+  local bridges = require("docmap.core.bridges")
+  for _, item in ipairs(fn_attributes) do
+    item.fn.command = bridges.command_name(
+      item.attributes,
+      item.fn.name:match("([%w_]+)$"),
+      function(name)
+        return (bindings[item.scope or ""] or {})[name]
+      end
+    )
+  end
+
   -- Rust resolves its module tree at compile time: a child that reaches back into its parent (`use super::*`)
   -- beside the parent's `mod child;` is the normal shape, not a load-order hazard.
   for _, req in ipairs(requires) do
     req.unordered = true
   end
 
-  return fns, extract_calls(), requires, symbols, {}, {}, lines, {}
+  local calls = extract_calls()
+  for _, found in ipairs(bridges.read_handlers(root, src)) do
+    calls[#calls + 1] =
+      { callee = "generate_handler!", line = found.line, handlers = found.handlers }
+  end
+
+  return fns, calls, requires, symbols, {}, {}, lines, {}
 end
 
 require("docmap.core.lang_registry").register(M.name, M)

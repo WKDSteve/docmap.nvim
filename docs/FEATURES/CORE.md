@@ -589,3 +589,15 @@ node — no summary, no coverage, no edges, no id.
 - **Tests:** `TESTS/scopes_spec.lua`, plus owner assertions in
   `TESTS/lang_python_spec.lua` and `TESTS/lang_rust_spec.lua`
 - **Docs:** [`docs/languages.md`](../languages.md) "Owning scope" section.
+
+## Bridge edges — a frontend call and the backend command it reaches
+
+In a Tauri app the map connects `invoke("name")` in JavaScript or TypeScript with the `#[tauri::command]` function of
+that name in Rust, as an edge of its own kind. Exact matches only: a computed name, a name two commands share or a
+command missing from `generate_handler!` gives no edge.
+
+- **Module:** `core/bridges.lua` (`M.build`, `M.facts`), fed by `core/lang/ecma.lua` and `core/lang/rust.lua`
+- **Config:** none; `source` has to cover both halves (`["src", "src-tauri/src"]`)
+- **Artifact:** `Docmap.Edge` with `kind="bridge"`, `Docmap.FunctionInfo.command`, schema 8
+- **Tests:** `TESTS/bridges_spec.lua`
+- **Docs:** [`docs/pipeline.md`](../pipeline.md#across-the-process-boundary-kindbridge-edges)

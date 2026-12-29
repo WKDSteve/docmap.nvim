@@ -923,7 +923,7 @@ source file it names, as `node.patterns`: `pattern`, `confidence`, `uses_lib` an
 [`patterns.lua`](../lua/docmap/core/patterns.lua). docmap detects nothing itself and does not re-weigh the confidence:
 a finding below 0.6 stays in the list.
 
-`module_map.json` (schema 7) carries the field on every node once the map was generated with the option; an absent key
+`module_map.json` (since schema 7) carries the field on every node once the map was generated with the option; an absent key
 means "not scanned" (option off, or no lib.nvim on the runtimepath), an empty array "scanned, none found". A
 repository turns it on with `"patterns": true` in `.docmap.json` (this one does); `docs/docmap.schema.json` declares
 the key. The layer on the page is a later step.
@@ -959,6 +959,7 @@ else — module prefix, directory layout, types directory name — is an option.
 | Scan | [`symbols.lua`](../lua/docmap/core/symbols.lua) | `node.symbols` — module-scope tables, constants and bindings |
 | Graph | [`deps.lua`](../lua/docmap/core/deps.lua) | `kind="require"` edges + `node.requires`/`required_by` |
 | Graph | [`calls.lua`](../lua/docmap/core/calls.lua) | `kind="call"` edges — which function calls which |
+| Graph | [`bridges.lua`](../lua/docmap/core/bridges.lua) | `kind="bridge"` edges — a Tauri `invoke("name")` and the command it reaches |
 | LuaLS (opt-in) | [`luals.lua`](../lua/docmap/core/luals.lua) | class/alias detail + `kind="type"` and `kind="extends"` edges merged into the IR |
 | Check | [`check.lua`](../lua/docmap/core/check.lua) | `Docmap.Finding[]` — documentation drift |
 | Render | [`render/`](../lua/docmap/core/render/) | HTML (Tree + Hierarchy + Notes + Index + History + Analysis tabs), Markdown, Mermaid, DOT |
@@ -972,15 +973,15 @@ else — module prefix, directory layout, types directory name — is an option.
 | Coverage | [`coverage.lua`](../lua/docmap/core/coverage.lua) | `fn.tested` — auto-derived, no manual `@test` tagging required |
 | Doc coverage | [`doccoverage.lua`](../lua/docmap/core/doccoverage.lua), [`render/badge.lua`](../lua/docmap/core/render/badge.lua) | documented/total function count, optional `coverage.svg` badge (`opts.badge`) |
 
-`deps` and `calls` run inside `scan()` itself, unlike the LuaLS merge: they
+`deps`, `calls` and `bridges` run inside `scan()` itself, unlike the LuaLS merge: they
 need no external tool and cost only in-memory resolution over data the walk
 already read, so every caller of `scan()` — checks, renderers, a live handle —
 sees the same fully-formed IR rather than some seeing a half-built one.
 
-### One edge array, four kinds
+### One edge array, five kinds
 
 `ir.edges` carries a `kind` discriminator (`"type"`, `"extends"`, `"require"`,
-`"call"`) rather than living in four parallel arrays, so layout, filtering and
+`"call"`, `"bridge"`) rather than living in five parallel arrays, so layout, filtering and
 drawing exist once each instead of once per relationship. Each producer sorts
 its own block and appends it; there is deliberately **no** shared comparator
 over the merged array, because the optional fields are disjoint per kind and
@@ -1202,6 +1203,29 @@ A scope is not a node: no summary, no coverage, no edges, no id. A Rust
 `mod x { … }` grouped this way is still read as part of its file. See
 [`languages.md`](languages.md)'s *Owning scope* for which backends set it and
 which three do not and should.
+
+## Across the process boundary (`kind="bridge"` edges)
+
+A Tauri app has a frontend and a Rust backend, and only a string connects them: `invoke("save_settings")` on one side,
+`#[tauri::command] fn save_settings` on the other. [`bridges.lua`](../lua/docmap/core/bridges.lua) draws that as an edge
+of its own kind. It needs both halves in the map, so `source` has to name both (`["src", "src-tauri/src"]`).
+
+Exact matches only. An edge needs all of this:
+
+- **A name spelled out at the call**: a string literal, or a conditional whose branches are literals
+  (`invoke(on ? "stop" : "start")` gives two edges). A computed name gives none, and neither does a wrapper such as
+  `(cmd, args) => core.invoke(cmd, args)`.
+- **Tauri's own `invoke`**: the bare name, an import under another name, or `invoke` of `core`, `tauri` or `__TAURI__`.
+  `bus.invoke("x")` is not read.
+- **One command of that name**: the function's name, or the literal in `#[tauri::command(rename = "...")]`
+  (`rename_all` is about argument names). A bare `#[command]` counts when the file's `use` says it is Tauri's. Two
+  commands of one name give no edge.
+- **An entry in a `generate_handler!`**, when the tree has such lists and they are spelled out in full.
+
+The edge carries `from`, `to`, `to_fn`, `command` (the invoked name), `bridge` (`"tauri"`), `line`, and `from_fn` unless
+the call sits at the top level of its file. The command's function carries `command` too. Not read: `invoke` in `.html`,
+`.vue`, `.svelte` and `.astro` files, and commands a macro generates. A command a bridge reaches is used, so
+`dead-function` does not report it.
 
 ## Call-graph scanning (`kind="call"` edges)
 

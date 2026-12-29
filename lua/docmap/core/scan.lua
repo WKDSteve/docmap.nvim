@@ -42,7 +42,7 @@ M.MAX_LINKED_DIRS = 10000
 ---the thing that actually decides whether two artifacts are comparable, so
 ---it is the correct answer to that question rather than a semver nobody
 ---bumps.
-M.SCHEMA = 7
+M.SCHEMA = 8
 
 ---Directories the walk never descends into, and the same list
 ---`core/lang/ecma.lua` consults when deciding whether a candidate directory
@@ -1241,6 +1241,8 @@ function M.scan(opts)
       -- Notes tab would otherwise render an older map as a repository
       -- with nothing left to do.
       -- 7: nodes may carry `patterns` (core/patterns.lua), written only when the map was made with `opts.patterns`.
+      -- 8: `edges` may hold `kind="bridge"`, and a function `command` (core/bridges.lua). Bumped so that a map
+      -- without such an edge can be read: "no bridge" from 8 on, "not looked for" below (`bridges.recorded`).
       schema = M.SCHEMA,
       counts = counts,
     },
@@ -1259,6 +1261,7 @@ function M.scan(opts)
   -- call resolution reads the require aliases `deps` indexes.
   require("docmap.core.deps").build(ir)
   require("docmap.core.calls").build(ir, opts)
+  require("docmap.core.bridges").build(ir)
 
   -- Roll the per-directory tallies up the tree. Reverse `order` is a valid
   -- post-order here because `walk_dir` appends a node before descending into

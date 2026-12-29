@@ -610,6 +610,11 @@ saying what a schema bump is allowed to do to you. This section is both.
   factory overrides the detection. `null` or missing means "not read for this language", `[]` "read, none found". The field
   is additive and did not bump `meta.schema`.
 
+- **`kind="bridge"` edges and `command` on a function** exist since schema 8: a Tauri `invoke("name")` and the command
+  it reaches ([`pipeline.md`](pipeline.md#across-the-process-boundary-kindbridge-edges)). In a map below 8 a missing
+  bridge means "not looked for", from 8 on "none found". Nothing else changed, so a reader of schema 7 that filters
+  `edges` by `kind`, as every reader should, reads a schema 8 map as before.
+
 ### What a schema bump may do to you
 
 **Add a field.** Always allowed, and the common case. A reader that ignores
