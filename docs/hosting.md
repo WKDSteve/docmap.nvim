@@ -43,6 +43,13 @@ exists.
 - **The theme has to be right before the first paint**, which rules out
   anything that arrives as a message.
 
+The page brings its own `Content-Security-Policy` as a `<meta>`, because a page
+opened from disk has no header to carry one. It runs only its own inline script,
+loads nothing from another origin, and reads data only from the origin that
+serves it. A host's own policy applies on top: both have to allow a request, so
+a header that forbids inline script leaves the page empty, and data has to come
+from the same origin, not from another port.
+
 **The rule all three follow: the page answers questions and takes no
 instructions.** Nothing a host sends changes what the page does — only what
 it reports back. That is what makes embedding it safe in both directions, and

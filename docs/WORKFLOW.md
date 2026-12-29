@@ -37,11 +37,11 @@ loaded, grammar wanted and missing (*module tree only*), and **needs no
 grammar** — which is full fidelity rather than a degradation. Assembly is the
 one. Treating the third as a failure is the misreading to avoid.
 
-**An empty Calls panel is its own question.** Seventeen of the twenty-three backends
-produce call edges; the capability handshake reports that per backend, so
-"this project has no calls" and "this build has no call extraction for this
-language" stay distinguishable. Before concluding a module calls nothing, check
-which of the two you are looking at.
+**An empty Calls panel is its own question.** Every backend produces call
+edges today, but an older engine may not for a language, and one whose grammar
+is missing never does. The capability handshake reports both per backend
+(`calls`, `grammar_loaded`). Before concluding a module calls nothing, check
+which case you are looking at.
 
 ## `.docmap.json` before options — the repository answers for itself
 

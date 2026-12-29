@@ -100,7 +100,7 @@ before the field existed. It is shown in parentheses rather than folded into
 `true` because "never stated an opinion" and "stated yes" are different facts
 about a backend, and only the second has been thought about.
 
-**Four counts worth having in one place**, because several documents state
+**Five counts worth having in one place**, because several documents state
 them in prose and one of them states them wrong:
 
 - **Twenty-three backends, twenty-two languages with a grammar.** Assembly
@@ -113,6 +113,9 @@ them in prose and one of them states them wrong:
   because the field is `false` and that is what every consumer reads. The
   numbers the tool *reports* were never wrong: `doccoverage`'s
   `judges_params` is derived from the field, not from the sentence.
+- **All twenty-three produce call edges** (`emits_calls`, reported as `calls`).
+  A call whose target the backend cannot settle is left out rather than guessed,
+  unless `calls_heuristic` is on.
 - **Only `lua` sets `module_tag = true`.** Everywhere else the file path *is*
   the module identity, so `check.lua` never reports a missing `@module` for a
   language that has no such concept.
