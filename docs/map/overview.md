@@ -3,7 +3,7 @@
 > **Generated** by `docmap`. Do not edit by hand — run `:DocMap`
 > (or `nvim --headless -l scripts/gen_map.lua`) to regenerate.
 
-**8 modules** · 8 namespaces · 183 helper files
+**8 modules** · 8 namespaces · 184 helper files
 
 The [interactive map](index.html) has filtering, full descriptions and
 source links; this page is the version the code host renders directly.
@@ -62,6 +62,7 @@ flowchart LR
   nlua_docmap_core_api_lua["docmap.core.api"]
   nlua_docmap_core_artifact_lua["docmap.core.artifact"]
   nlua_docmap_core_bindings_lua["docmap.core.bindings"]
+  nlua_docmap_core_bridges_lua["docmap.core.bridges"]
   nlua_docmap_core_calls_lua["docmap.core.calls"]
   nlua_docmap_core_check_lua["docmap.core.check"]
   nlua_docmap_core_check_policy_lua["docmap.core.check_policy"]
@@ -193,8 +194,10 @@ flowchart LR
   nlua_docmap_core_api_lua --> nlua_docmap_core_soft_require_lua
   nlua_docmap_core_api_lua --> nlua_docmap_core_telemetry_join_lua
   nlua_docmap_core_artifact_lua --> nlua_docmap_core_safe_fs_lua
+  nlua_docmap_core_bridges_lua --> nlua_docmap_core_lang_registry_lua
   nlua_docmap_core_calls_lua --> nlua_docmap_core_deps_lua
   nlua_docmap_core_calls_lua --> nlua_docmap_core_lang_registry_lua
+  nlua_docmap_core_check_lua --> nlua_docmap_core_bridges_lua
   nlua_docmap_core_check_lua --> nlua_docmap_core_check_policy_lua
   nlua_docmap_core_check_lua --> nlua_docmap_core_consumers_lua
   nlua_docmap_core_check_lua --> nlua_docmap_core_deps_lua
@@ -266,6 +269,7 @@ flowchart LR
   nlua_docmap_core_history_lua --> nlua_docmap_core_deps_lua
   nlua_docmap_core_history_lua --> nlua_docmap_core_i18n
   nlua_docmap_core_history_lua --> nlua_docmap_core_telemetry_join_lua
+  nlua_docmap_core_lang --> nlua_docmap_core_bridges_lua
   nlua_docmap_core_lang --> nlua_docmap_core_endpoints_lua
   nlua_docmap_core_lang --> nlua_docmap_core_functions_lua
   nlua_docmap_core_lang --> nlua_docmap_core_lang_registry_lua
@@ -298,6 +302,7 @@ flowchart LR
   nlua_docmap_core_rules_join_lua --> nlua_docmap_core_soft_require_lua
   nlua_docmap_core_safe_fs_lua --> nlua_docmap_core_i18n
   nlua_docmap_core_scan_lua --> nlua_docmap_core_bindings_lua
+  nlua_docmap_core_scan_lua --> nlua_docmap_core_bridges_lua
   nlua_docmap_core_scan_lua --> nlua_docmap_core_calls_lua
   nlua_docmap_core_scan_lua --> nlua_docmap_core_classes_lua
   nlua_docmap_core_scan_lua --> nlua_docmap_core_deps_lua
