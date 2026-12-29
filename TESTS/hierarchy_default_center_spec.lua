@@ -45,17 +45,23 @@ return function(H)
   -- One degree per view, from the indexes built once at load.
   has("function graphDegree(view, id){", "a degree per graph view")
   has(
-    'if(view === "deps") return (depOut[id] || []).length + (depIn[id] || []).length;',
+    'if(view === "deps"){\n      return (depOut[id] || []).length + (depIn[id] || []).length +',
     "deps counts requires both ways"
+  )
+  has(
+    "(bridgesOn() ? (bridgeOut[id] || []).length + (bridgeIn[id] || []).length : 0);",
+    "... and the bridges both ways while they are drawn"
   )
   has(
     "(moduleCallOut[id] || []).length + (moduleCallIn[id] || []).length",
     "module calls counts pairs both ways"
   )
   has(
-    "(callOut[k] || []).length + (callIn[k] || []).length",
-    "calls counts call sites of every function"
+    'if(view === "calls") return nodeCallCount(byId[id], false) + nodeCallCount(byId[id], true);',
+    "calls counts both ways"
   )
+  has("return sum + callCount(fnKey(n.id, fn.name), incoming);", "... over every function")
+  has("return ((incoming ? callIn : callOut)[key] || []).length +", "... by its call sites")
   has("function busiestFor(view){", "the busiest node is one function")
 
   -- Boxes without one edge between them are empty, and say why.

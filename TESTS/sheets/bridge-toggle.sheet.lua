@@ -82,6 +82,17 @@ return {
         .. "&& /top level of the file/.test(b.textContent))",
       note = "the call outside every function has a box of its own",
     },
+    {
+      expect = "(window.__svg = null, URL.createObjectURL = function(b){ window.__svg = b; return 'blob:none'; }, true)",
+      note = "catch the file the export button makes",
+    },
+    { click = "#hexport" },
+    {
+      wait = "window.__svg && window.__svg.text().then(t => t.indexOf('<marker id=\"x-bridge\"') !== -1"
+        .. ' && (t.match(/marker-end="url\\(#x-bridge\\)"/g) || []).length === 3)',
+      timeout = 5000,
+      note = "the SVG file carries the three bridges and their arrowhead",
+    },
     { expect = go("calls", "src/main.js", ""), note = "from the side of the caller" },
     {
       wait = "[...document.querySelectorAll('.hnode')].some(b => /load_note/.test(b.textContent))",

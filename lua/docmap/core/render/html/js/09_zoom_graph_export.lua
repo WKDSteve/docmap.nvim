@@ -721,7 +721,7 @@ return [[
 
     // Markers first: the paths below reference them by id.
     parts.push('<defs>');
-    ["tree","type","ext","dep","call","bridge","viol"].forEach(function(name){
+    ["tree","type","ext","dep","call","viol"].concat(bridgesOn() ? ["bridge"] : []).forEach(function(name){
       var probe = document.querySelector("#m-" + name + " path");
       var fill = probe ? getComputedStyle(probe).fill : cs.color;
       parts.push('<marker id="x-'+name+'" viewBox="0 0 8 8" refX="7" refY="4" '+

@@ -181,6 +181,7 @@ return function(H)
     "var FIND = [ { check: 'layer-violation', severity: 'warn', node: 'lua/a.lua', message: 'm' },",
     "             { check: 'repo-own', severity: 'info', message: 'x' } ];",
     "var byId = {}, fnByKey = {}, classByName = {}, callIn = {}, callOut = {}, depOut = {};",
+    "var bridgeFnIn = {}, bridgeFnOut = {}, fileTop = {};",
     "function fnKey(id, name){ return id + '#' + name; }",
     "IR.nodes.forEach(function(n){ byId[n.id] = n;",
     "  (n.functions || []).forEach(function(f){ fnByKey[fnKey(n.id, f.name)] = { node: n, fn: f, key: fnKey(n.id, f.name) }; });",
@@ -240,6 +241,11 @@ return function(H)
     "out.tagPlain = lookup('tag', 'deprecated', {});",
     "out.tagDeprecated = lookup('tag', 'deprecated', { fnKey: 'lua/b.lua#M.help' });",
     "out.tagInternal = lookup('tag', 'internal', { fnKey: 'lua/b.lua#M.quiet' });",
+    -- The same function invoked over a bridge from the top level of a file.
+    "fileTop['py/c.py#'] = { id: 'py/c.py', name: 'c.py' };",
+    "bridgeFnIn['lua/b.lua#M.quiet'] = [ { kind: 'bridge', from: 'py/c.py', to: 'lua/b.lua', to_fn: 'M.quiet' } ];",
+    "out.tagBridged = lookup('tag', 'internal', { fnKey: 'lua/b.lua#M.quiet' });",
+    "bridgeFnIn = {}; fileTop = {};",
     "out.tagGone = lookup('tag', 'nosuch', {});",
     "out.kw = lookup('kw', 'local', { path: 'lua/a.lua' });",
     "out.kwProto = lookup('kw', 'constructor', { path: 'lua/a.lua' });",
@@ -551,6 +557,12 @@ return function(H)
     got.tagInternal.rows.title,
     "Called from outside its module by",
     "tag: an internal function names the callers outside its module"
+  )
+  local bridged = got.tagBridged.rows.items
+  eq(
+    bridged[#bridged].code .. " | " .. bridged[#bridged].text,
+    "c.py | top level of the file",
+    "tag: a bridge from the top level of a file is a caller, named by its file"
   )
   eq(got.tagGone, nil, "tag: a name the catalogue does not have has no card")
   eq(got.kw.summary, "a local", "kw: from the glossary of the snippet's language")
