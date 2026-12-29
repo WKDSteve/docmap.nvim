@@ -600,5 +600,6 @@ command missing from `generate_handler!` gives no edge.
 - **Config:** none; `source` has to cover both halves (`["src", "src-tauri/src"]`)
 - **Artifact:** `Docmap.Edge` with `kind="bridge"`, `Docmap.FunctionInfo.command`, schema 8
 - **Check:** `bridge-orphan` (info): a command nothing invokes, a call that reaches no command (`M.orphans`)
-- **Tests:** `TESTS/bridges_spec.lua`, `TESTS/bridge_orphan_spec.lua`
+- **Page:** Deps and Calls draw the bridges, the `bridges` button (`bridge=0` in the link) takes them away
+- **Tests:** `TESTS/bridges_spec.lua`, `TESTS/bridge_orphan_spec.lua`, `TESTS/sheets/bridge-toggle.sheet.lua`
 - **Docs:** [`docs/pipeline.md`](../pipeline.md#across-the-process-boundary-kindbridge-edges)

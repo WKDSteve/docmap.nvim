@@ -549,6 +549,10 @@ function M.render(ir, findings, opts)
     '<div class="hview-toggle" id="hext">',
     '<button class="hext-btn" data-i18n="page.hier.external.label" data-i18n-title="page.hier.external.title" title="Also draw requires/calls that resolve outside this map">+ external</button>',
     "</div>",
+    -- Shown only on a map with bridges, by the script; hidden here so that it does not flash up before that.
+    '<div class="hview-toggle" id="hbridge" style="display:none">',
+    '<button class="hbridge-btn" type="button" aria-pressed="true" data-i18n="page.hier.bridge.label" data-i18n-title="page.hier.bridge.title" title="Draw the calls that reach the other half of the app by name (invoke to a Tauri command)">bridges</button>',
+    "</div>",
     -- Which gesture recentres and which one leaves the view. A toggle rather
     -- than a fixed choice because the two answers have genuinely different
     -- costs: the default is the one that surprises a first-time reader least

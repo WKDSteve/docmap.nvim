@@ -155,6 +155,7 @@ return function(H)
       ["hedge hedge-dep"] = "class names of an edge",
       ["hedge hedge-call"] = "class names of an edge",
       ["hedge hedge-call external"] = "class names of an edge",
+      ["hedge hedge-bridge"] = "class names of an edge",
       ["dep deferred"] = "class names of a legend swatch",
       ["dep external"] = "class names of a legend swatch",
       ["call weak"] = "class names of a legend swatch",

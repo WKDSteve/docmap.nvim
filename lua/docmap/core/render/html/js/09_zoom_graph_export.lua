@@ -607,6 +607,14 @@ return [[
     hext.style.display = (s.view === "deps" || s.view === "modulecalls") ? "" : "none";
     hext.classList.toggle("active", !!s.ext);
 
+    // Only where there is something to switch: a map without bridges has no
+    // use for the pill, and most maps have none.
+    var hbridge = document.getElementById("hbridge");
+    var bridged = s.bridge !== false;
+    hbridge.style.display = (bridgeEdges.length && (s.view === "deps" || s.view === "calls")) ? "" : "none";
+    hbridge.classList.toggle("active", bridged);
+    hbridge.querySelector("button").setAttribute("aria-pressed", bridged ? "true" : "false");
+
     // Not part of `state`: a gesture preference is the reader's, not the
     // map's, so it never rides in the URL hash and never goes through
     // `navigate`. Reflected here only so the pill agrees with what the
@@ -669,6 +677,9 @@ return [[
   document.getElementById("hext").addEventListener("click", function(){
     navigate({ ext: !state.ext });
   });
+  document.getElementById("hbridge").addEventListener("click", function(){
+    navigate({ bridge: state.bridge === false });
+  });
 
   // =====================================================================
   // SVG export
@@ -710,7 +721,7 @@ return [[
 
     // Markers first: the paths below reference them by id.
     parts.push('<defs>');
-    ["tree","type","ext","dep","call","viol"].forEach(function(name){
+    ["tree","type","ext","dep","call","bridge","viol"].forEach(function(name){
       var probe = document.querySelector("#m-" + name + " path");
       var fill = probe ? getComputedStyle(probe).fill : cs.color;
       parts.push('<marker id="x-'+name+'" viewBox="0 0 8 8" refX="7" refY="4" '+

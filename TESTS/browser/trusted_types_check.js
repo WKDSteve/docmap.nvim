@@ -35,6 +35,7 @@ const CLICK_GROUPS = [
   ".hdir-btn",
   ".hdepth-btn",
   ".hext-btn",
+  ".hbridge-btn",
   ".hgest-btn",
   ".cmpview-btn",
   ".anview-btn",

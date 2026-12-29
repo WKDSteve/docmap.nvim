@@ -9,7 +9,7 @@ return [[
   --accent:#3b6ea8; --accent-soft:#eaf1f9;
   --error:#b3261e; --warn:#8a5a00; --info:#4a4a48;
   --mod:#3b6ea8; --ns:#70706c; --file:#4b784b;
-  --dep:#a35a2a; --call:#6b4c9a; --fn:#8a5a00; --ext:#2a7a6f;
+  --dep:#a35a2a; --call:#6b4c9a; --fn:#8a5a00; --ext:#2a7a6f; --bridge:#a8286e;
   --tint:200,100,0; --ta1:.14; --ta2:.3; --ta3:.48; --ta4:.68;
   --pt-registry:0,70,140; --pt-debounce:185,135,0; --pt-event_bus:0,125,90; --pt-retry_backoff:175,70,140; --pt-state_machine:150,40,10; --pt-memoize:45,135,195; --pt-strategy:90,0,255; --pa:.5;
   --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
@@ -20,7 +20,7 @@ return [[
     --accent:#7aa9dd; --accent-soft:#22303f;
     --error:#f2837b; --warn:#e0b060; --info:#a8a8a3;
     --mod:#7aa9dd; --ns:#9a9a95; --file:#8fbf8f;
-    --dep:#d99b6a; --call:#b09ada; --fn:#e0b060; --ext:#6fc0b3;
+    --dep:#d99b6a; --call:#b09ada; --fn:#e0b060; --ext:#6fc0b3; --bridge:#ef87bb;
     --tint:240,150,40; --ta1:.14; --ta2:.26; --ta3:.38; --ta4:.5;
   --pt-registry:60,120,220; --pt-debounce:235,190,40; --pt-event_bus:30,180,130; --pt-retry_backoff:225,130,190; --pt-state_machine:245,110,70; --pt-memoize:110,200,245; --pt-strategy:165,40,255; --pa:.4;
   }
@@ -30,7 +30,7 @@ return [[
   --accent:#3b6ea8; --accent-soft:#eaf1f9;
   --error:#b3261e; --warn:#8a5a00; --info:#4a4a48;
   --mod:#3b6ea8; --ns:#70706c; --file:#4b784b;
-  --dep:#a35a2a; --call:#6b4c9a; --fn:#8a5a00; --ext:#2a7a6f;
+  --dep:#a35a2a; --call:#6b4c9a; --fn:#8a5a00; --ext:#2a7a6f; --bridge:#a8286e;
   --tint:200,100,0; --ta1:.14; --ta2:.3; --ta3:.48; --ta4:.68;
   --pt-registry:0,70,140; --pt-debounce:185,135,0; --pt-event_bus:0,125,90; --pt-retry_backoff:175,70,140; --pt-state_machine:150,40,10; --pt-memoize:45,135,195; --pt-strategy:90,0,255; --pa:.5;
 }
@@ -39,7 +39,7 @@ return [[
   --accent:#7aa9dd; --accent-soft:#22303f;
   --error:#f2837b; --warn:#e0b060; --info:#a8a8a3;
   --mod:#7aa9dd; --ns:#9a9a95; --file:#8fbf8f;
-  --dep:#d99b6a; --call:#b09ada; --fn:#e0b060; --ext:#6fc0b3;
+  --dep:#d99b6a; --call:#b09ada; --fn:#e0b060; --ext:#6fc0b3; --bridge:#ef87bb;
   --tint:240,150,40; --ta1:.14; --ta2:.26; --ta3:.38; --ta4:.5;
   --pt-registry:60,120,220; --pt-debounce:235,190,40; --pt-event_bus:30,180,130; --pt-retry_backoff:225,130,190; --pt-state_machine:245,110,70; --pt-memoize:110,200,245; --pt-strategy:165,40,255; --pa:.4;
 }
@@ -146,7 +146,7 @@ main{grid-template-columns:minmax(300px,1.1fr) minmax(0,1.4fr);gap:0;align-items
     --accent:#245; --accent-soft:#f0f0f0;
     --error:#900; --warn:#750; --info:#444;
     --mod:#245; --ns:#666; --file:#363; --dep:#743; --call:#534;
-    --fn:#750; --ext:#255;
+    --fn:#750; --ext:#255; --bridge:#704;
     --tint:200,100,0; --ta1:.14; --ta2:.3; --ta3:.48; --ta4:.68;
   --pt-registry:0,70,140; --pt-debounce:185,135,0; --pt-event_bus:0,125,90; --pt-retry_backoff:175,70,140; --pt-state_machine:150,40,10; --pt-memoize:45,135,195; --pt-strategy:90,0,255; --pa:.5;
   }
@@ -954,6 +954,9 @@ li:hover>.marki,tr:hover .marki{opacity:.8}
 #hgest.active button{background:var(--accent-soft);color:var(--accent);font-weight:600}
 .hedge-call{stroke:var(--call);opacity:.8}
 .hedge-call.weak{stroke-dasharray:3 4;opacity:.5}
+/* A bridge is told by its weight and its long dashes as well as by its colour. */
+.hedge-bridge{stroke:var(--bridge);stroke-width:2.5;stroke-dasharray:10 4;opacity:.9}
+#hbridge.active button{background:var(--accent-soft);color:var(--accent);font-weight:600}
 /* An invisible, much wider companion path per edge. A 1.5px line is a 1.5px
    hover target, which is not a target — the weighted Module Calls edges made
    that obvious, since the thing worth reading (how many calls, which way) was
@@ -997,6 +1000,7 @@ li:hover>.marki,tr:hover .marki{opacity:.8}
 #m-ext path{fill:var(--ext)}
 #m-dep path{fill:var(--dep)}
 #m-call path{fill:var(--call)}
+#m-bridge path{fill:var(--bridge)}
 .hlegend{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:10px 0 0;
   font-size:11.5px;color:var(--muted)}
 .hlegend .lg{display:inline-flex;align-items:center;gap:5px}
@@ -1007,6 +1011,7 @@ li:hover>.marki,tr:hover .marki{opacity:.8}
 .hlegend .sw.dep.deferred{border-top-style:dotted}
 .hlegend .sw.call{border-top-color:var(--call)}
 .hlegend .sw.call.weak{border-top-style:dashed}
+.hlegend .sw.bridge{border-top:3px dashed var(--bridge)}
 .hlegend .bx{width:11px;height:11px;border-radius:3px;border:1px solid currentColor}
 .hnode.k-fn .hnm{color:var(--fn)}
 /* Tint of the Modules view (see the maps slice). One hue in four steps of opacity over the box's own

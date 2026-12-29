@@ -222,6 +222,9 @@ second traversal. `opts.external_repos` turns the box into a working GitHub
 link too, verified against a local checkout when you name one (`opts.tag_files`
 does the same for another `docmap`-shaped project's own committed map).
 
+In a Tauri app whose map covers both halves, Deps and Calls also draw which `invoke("name")` reaches which Rust command,
+as thick dashed lines. The **bridges** button takes them away, and the link remembers it (`bridge=0`).
+
 The **Quicks** tab states the same tree in sentences instead of tables — *"Most
 of your published API is never named in a spec — 12% — 9 of 72"* — negatives
 first, five of each polarity. Every verdict carries a line saying what was

@@ -392,13 +392,14 @@ return [[
         // An internal function is meant to be called from its own module;
         // the callers worth naming are the ones outside it.
         if(key === "internal"){
-          callers = callers.filter(function(k){ return fnByKey[k] && fnByKey[k].node.id !== e.node.id; });
+          callers = callers.filter(function(k){ return fileTop[k] || (fnByKey[k] && fnByKey[k].node.id !== e.node.id); });
         }
         if(callers.length){
           card.rows = {
             title: key === "deprecated" ? t("page.lookup.tag.still-called") : t("page.lookup.tag.called-outside"),
             items: callers.map(function(k){
               var c = fnByKey[k];
+              if(fileTop[k]) return { code: fileTop[k].name, text: t("page.box.top-level") };
               return c ? { code: c.fn.name, text: c.node.module || c.node.path } : { code: k };
             })
           };
@@ -725,7 +726,7 @@ return [[
   // =====================================================================
   var DEFAULT_STATE = {
     tab: "hierarchy", id: null, center: null, view: "modules",
-    dir: "out", depth: 2, fn: null, ext: false, iview: "functions", atool: "test",
+    dir: "out", depth: 2, fn: null, ext: false, bridge: true, iview: "functions", atool: "test",
     sha: null,
     // The interface language the reader chose, or "" for whatever
     // `wantedLocale` finds without one. In the hash on every tab, like
@@ -892,6 +893,8 @@ return [[
       // Only when on, and only where it applies: an "ext=0" in every Deps
       // link would be noise in the common case.
       if((s.view === "deps" || s.view === "modulecalls") && s.ext) parts.push("ext=1");
+      // The other way round: bridges are on, so only "off" is worth saying.
+      if((s.view === "deps" || s.view === "calls") && s.bridge === false) parts.push("bridge=0");
       if(s.view === "calls" && s.fn) parts.push("fn=" + encodeURIComponent(s.fn));
       // The Tree view's filter and the Treemap's measure, each only in its
       // own view and only when set.
@@ -950,6 +953,7 @@ return [[
       // An unknown tint is no tint: a link with a typo opens the plain view.
       else if(k === "tint") s.tint = (v === "doc" || v === "test" || v === "fix" || v === "debt" || v === "patterns") ? v : null;
       else if(k === "ext") s.ext = (v === "1" || v === "true");
+      else if(k === "bridge") s.bridge = !(v === "0" || v === "false");
       // Anything that is not one or two commit hashes is no comparison.
       else if(k === "cmp") s.cmp = shapeSpec(v);
       else if(k === "iview") s.iview = (v === "modules") ? "modules" : "functions";

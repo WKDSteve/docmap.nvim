@@ -493,6 +493,12 @@ return [[
   // (two functions in the same file calling each other) are dropped — a
   // module graph has nothing to say about a module calling itself.
   var moduleCallOut = {}, moduleCallIn = {}, moduleCallEdgeByPair = {};
+  // Bridges: a frontend's `invoke("name")` and the backend command it reaches,
+  // by node for Deps and by function for Calls. Kept apart from the maps above
+  // because they are a layer the reader can switch off. A call at the top level
+  // of a file belongs to no function; `fileTop` holds a stand-in for it, keyed
+  // like a function without a name, so Calls can draw where it comes from.
+  var bridgeEdges = [], bridgeOut = {}, bridgeIn = {}, bridgeFnOut = {}, bridgeFnIn = {}, fileTop = {};
   function push(map, key, val){ (map[key] = map[key] || []).push(val); }
   (IR.edges || []).forEach(function(e){
     if(e.kind === "require"){
@@ -511,6 +517,13 @@ return [[
         }
         mcEdge.weight++;
       }
+    } else if(e.kind === "bridge"){
+      bridgeEdges.push(e);
+      push(bridgeOut, e.from, e); push(bridgeIn, e.to, e);
+      var caller = fnKey(e.from, e.from_fn || "");
+      push(bridgeFnOut, caller, e);
+      push(bridgeFnIn, fnKey(e.to, e.to_fn), e);
+      if(!e.from_fn) fileTop[caller] = byId[e.from];
     } else if(e.kind === "type"){
       typeEdges.push(e);
     } else if(e.kind === "extends"){
@@ -519,6 +532,33 @@ return [[
       push(extDown, e.to_class, e);
     }
   });
+
+  // Are bridges part of the diagrams now? On unless the reader switched them
+  // off, and never on a map that has none (or was written before schema 8).
+  function bridgesOn(){ return bridgeEdges.length > 0 && state.bridge !== false; }
+
+  // The calls out of (or into) a function, as the Calls view would draw them.
+  function callCount(key, incoming){
+    return ((incoming ? callIn : callOut)[key] || []).length +
+      (bridgesOn() ? ((incoming ? bridgeFnIn : bridgeFnOut)[key] || []).length : 0);
+  }
+
+  // The same for every function of a node, its top level included.
+  function nodeCallCount(n, incoming){
+    return ((n && n.functions) || []).reduce(function(sum, fn){
+      return sum + callCount(fnKey(n.id, fn.name), incoming);
+    }, n && !incoming ? callCount(fnKey(n.id, ""), false) : 0);
+  }
+
+  // How many files a node's Deps view shows next to it on one side.
+  function depCount(n, incoming){
+    var seen = {};
+    ((incoming ? n.required_by : n.requires) || []).forEach(function(id){ seen[id] = true; });
+    if(bridgesOn()) ((incoming ? bridgeIn : bridgeOut)[n.id] || []).forEach(function(e){
+      seen[incoming ? e.from : e.to] = true;
+    });
+    return Object.keys(seen).length;
+  }
 
   // Classes that take part in at least one inheritance relation. The
   // Inheritance view seeds from these rather than from every class the
@@ -751,11 +791,13 @@ return [[
     return !!(node && node.language && callLangs[node.language]);
   }
 
-  // The distinct functions on the other end of a function's call edges.
+  // The distinct functions on the other end of a function's call edges. A
+  // bridge is one whatever the diagrams show: a command the frontend invokes
+  // has a caller.
   function callPeers(key, incoming){
     var seen = {}, out = [];
-    ((incoming ? callIn : callOut)[key] || []).forEach(function(e){
-      var k = incoming ? fnKey(e.from, e.from_fn) : fnKey(e.to, e.to_fn);
+    ((incoming ? callIn : callOut)[key] || []).concat((incoming ? bridgeFnIn : bridgeFnOut)[key] || []).forEach(function(e){
+      var k = incoming ? fnKey(e.from, e.from_fn || "") : fnKey(e.to, e.to_fn);
       if(seen[k]) return;
       seen[k] = true;
       out.push(k);

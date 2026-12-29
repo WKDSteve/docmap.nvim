@@ -474,23 +474,21 @@ return [[
     items.push({ label: t("page.menu.hierarchy"), hint: t("page.menu.hierarchy.hint"),
       run: function(){ navigate({ tab: "hierarchy", view: "modules", center: tg.nodeId, fn: null }); } });
 
-    var hasDeps = ((n.requires || []).length + (n.required_by || []).length) > 0;
-    items.push({ label: t("page.menu.deps.out"), hint: (n.requires || []).length || "0",
-      disabled: !(n.requires || []).length,
+    var depsOut = depCount(n, false), depsIn = depCount(n, true);
+    items.push({ label: t("page.menu.deps.out"), hint: depsOut || "0",
+      disabled: !depsOut,
       run: function(){ navigate({ tab: "hierarchy", view: "deps", center: tg.nodeId, dir: "out", fn: null }); } });
-    items.push({ label: t("page.menu.deps.in"), hint: (n.required_by || []).length || "0",
-      disabled: !(n.required_by || []).length,
+    items.push({ label: t("page.menu.deps.in"), hint: depsIn || "0",
+      disabled: !depsIn,
       run: function(){ navigate({ tab: "hierarchy", view: "deps", center: tg.nodeId, dir: "in", fn: null }); } });
-    items.push({ label: t("page.menu.deps.both"), disabled: !hasDeps,
+    items.push({ label: t("page.menu.deps.both"), disabled: !(depsOut || depsIn),
       run: function(){ navigate({ tab: "hierarchy", view: "deps", center: tg.nodeId, dir: "both", fn: null }); } });
 
     // Counts come from the same adjacency the view walks, so a menu entry is
     // only offered when it leads somewhere — an enabled item that opens an
     // empty diagram teaches people to distrust the menu.
-    var outN = fnEntry ? (callOut[tg.fnKey] || []).length
-      : (n.functions || []).reduce(function(a, f){ return a + (callOut[fnKey(n.id, f.name)] || []).length; }, 0);
-    var inN = fnEntry ? (callIn[tg.fnKey] || []).length
-      : (n.functions || []).reduce(function(a, f){ return a + (callIn[fnKey(n.id, f.name)] || []).length; }, 0);
+    var outN = fnEntry ? callCount(tg.fnKey, false) : nodeCallCount(n, false);
+    var inN = fnEntry ? callCount(tg.fnKey, true) : nodeCallCount(n, true);
 
     items.push({ sep: true });
     items.push({ label: t(fnEntry ? "page.menu.calls.out.fn" : "page.menu.calls.out"), hint: outN || "0",

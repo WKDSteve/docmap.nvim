@@ -108,9 +108,18 @@ return [[
     });
   }
 
+  // An adjacency with the bridges added, as a map of its own: the two it is
+  // made of are shared by every other view.
+  function joined(base, extra){
+    if(!bridgesOn()) return base;
+    var out = Object.assign({}, base);
+    Object.keys(extra).forEach(function(k){ out[k] = (base[k] || []).concat(extra[k]); });
+    return out;
+  }
+
   function layoutDeps(startId, dir, maxDepth, showExternal){
     var keyOf = { from: function(e){ return e.from; }, to: function(e){ return e.to; } };
-    var built = walk([startId], { out: depOut, in: depIn }, keyOf, dir, maxDepth,
+    var built = walk([startId], { out: joined(depOut, bridgeOut), in: joined(depIn, bridgeIn) }, keyOf, dir, maxDepth,
       function(k){ return !!byId[k]; });
 
     var edges = [];
@@ -124,6 +133,29 @@ return [[
         label: t(e.deferred ? "page.edge.require.lazy" : "page.edge.require", { module: e.to_module, line: e.line })
       });
     });
+    // One line per pair of files, whatever the number of commands between
+    // them; which ones is what its label says.
+    if(bridgesOn()){
+      var byPair = {};
+      bridgeEdges.forEach(function(e){
+        if(built.included[e.from] === undefined || built.included[e.to] === undefined) return;
+        var key = e.from + " " + e.to;
+        var pair = byPair[key];
+        if(!pair){
+          pair = byPair[key] = { from: e.from, to: e.to, names: [] };
+        }
+        if(pair.names.indexOf(e.command) < 0) pair.names.push(e.command);
+      });
+      Object.keys(byPair).forEach(function(key){
+        var pair = byPair[key];
+        edges.push({
+          from: pair.from, to: pair.to,
+          cls: "hedge hedge-bridge",
+          marker: "bridge",
+          label: t("page.edge.bridge.commands", { count: pair.names.length, names: pair.names.sort().join(", ") })
+        });
+      });
+    }
     built.edges = edges;
     if(showExternal) addExternals(built, maxDepth);
     return built;
@@ -131,9 +163,10 @@ return [[
 
   function layoutCalls(startId, startFn, dir, maxDepth){
     var keyOf = {
-      from: function(e){ return fnKey(e.from, e.from_fn); },
+      from: function(e){ return fnKey(e.from, e.from_fn || ""); },
       to: function(e){ return fnKey(e.to, e.to_fn); }
     };
+    var bridged = bridgesOn();
     // Centering on a node rather than a single function seeds every function
     // it declares: "what does this module call" is the question asked from
     // the node's own detail pane, and answering it one function at a time
@@ -144,16 +177,25 @@ return [[
     } else {
       var n = byId[startId];
       seeds = ((n && n.functions) || []).map(function(fn){ return fnKey(startId, fn.name); });
+      if(bridged) seeds.push(fnKey(startId, "")); // `walk` drops it where the file has no such call
     }
 
-    var built = walk(seeds, { out: callOut, in: callIn }, keyOf, dir, maxDepth,
-      function(k){ return !!fnByKey[k]; });
+    var built = walk(seeds, { out: joined(callOut, bridgeFnOut), in: joined(callIn, bridgeFnIn) }, keyOf, dir, maxDepth,
+      function(k){ return !!(fnByKey[k] || (bridged && fileTop[k])); });
 
     var edges = [];
     (IR.edges || []).forEach(function(e){
-      if(e.kind !== "call") return;
+      var bridge = e.kind === "bridge";
+      if(e.kind !== "call" && !(bridge && bridged)) return;
       var a = keyOf.from(e), b = keyOf.to(e);
       if(built.included[a] === undefined || built.included[b] === undefined) return;
+      if(bridge){
+        edges.push({
+          from: a, to: b, cls: "hedge hedge-bridge", marker: "bridge",
+          label: t("page.edge.bridge", { command: e.command, line: e.line })
+        });
+        return;
+      }
       edges.push({
         from: a, to: b,
         cls: "hedge hedge-call" + (e.confidence === "heuristic" ? " weak" : ""),
@@ -346,6 +388,16 @@ return [[
     if(view === "routes") return routeBoxSpec(key);
     if(view === "calls"){
       var entry = fnByKey[key];
+      if(!entry && fileTop[key]){
+        var file = fileTop[key];
+        return {
+          cls: "hnode k-fn",
+          title: t("page.box.top-level.title") + "\n" + (file.module || file.path),
+          html: '<div class="hnm">' + esc(file.name) + '</div>' +
+                '<div class="hline">' + esc(t("page.box.top-level")) + '</div>',
+          nodeId: file.id, recenter: file.id
+        };
+      }
       if(!entry) return null;
       return {
         cls: "hnode k-fn",
@@ -454,7 +506,7 @@ return [[
   // from CSS so the dark-mode palette applies to them too.
   function buildDefs(svgNS){
     var defs = document.createElementNS(svgNS, "defs");
-    ["tree", "type", "ext", "dep", "call", "viol"].forEach(function(name){
+    ["tree", "type", "ext", "dep", "call", "bridge", "viol"].forEach(function(name){
       var m = document.createElementNS(svgNS, "marker");
       m.id = "m-" + name;
       m.setAttribute("viewBox", "0 0 8 8");
@@ -485,13 +537,15 @@ return [[
                sw("dep deferred", "page.legend.requires-lazy") ],
     depsExt: [ sw("dep external", "page.legend.requires-external") ],
     calls:   [ sw("call", "page.legend.calls"),
-               sw("call weak", "page.legend.calls-guessed") ]
+               sw("call weak", "page.legend.calls-guessed") ],
+    bridge:  [ sw("bridge", "page.legend.bridge") ]
   };
 
   function drawLegend(view){
     if(isMapView(view)){ setMarkup(hlegendEl, mapLegend(view)); return; }
     var entries = (LEGEND[view] || []).slice();
     if(view === "deps" && state.ext) entries = entries.concat(LEGEND.depsExt);
+    if((view === "deps" || view === "calls") && bridgesOn()) entries = entries.concat(LEGEND.bridge);
     var items = entries.map(function(it){
       return '<span class="lg"><span class="sw ' + it.sw + '"></span>' + esc(t(it.text)) + '</span>';
     });

@@ -4017,3 +4017,7 @@ The schema went up although the change only adds: a reader has to tell "no bridg
 
 The check `bridge-orphan` names the ends that do not meet, as a hint. Each half speaks only where the other side is
 known in full, so an unread component file, a computed name or a macro in `generate_handler!` makes it silent.
+
+Deps and Calls draw the bridges behind a switch that is on: unlike `+ external` they are part of the project, and a map
+without any does not show the switch. The counts that lead to the two views count them too, so a command the frontend
+invokes no longer reads as one without callers.

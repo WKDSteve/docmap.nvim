@@ -1227,6 +1227,10 @@ the call sits at the top level of its file. The command's function carries `comm
 `.vue`, `.svelte` and `.astro` files, and commands a macro generates. A command a bridge reaches is used, so
 `dead-function` does not report it. The ends that do not meet are the check `bridge-orphan`.
 
+On the page, Deps and Calls draw the bridges as thick dashed lines: Deps one per pair of files, with the commands in its
+tooltip, Calls one per call. A call at the top level of a file starts at a box with the file's name. The **bridges**
+button switches them off (`bridge=0` in the link); it shows only on a map that has some.
+
 ## Call-graph scanning (`kind="call"` edges)
 
 [`calls.lua`](../lua/docmap/core/calls.lua) reuses the tree [`functions.lua`](../lua/docmap/core/functions.lua)

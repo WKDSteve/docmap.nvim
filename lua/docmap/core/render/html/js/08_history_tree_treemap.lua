@@ -594,16 +594,12 @@ return [[
   // How many edges of a graph view touch one node: requires for Deps, call
   // sites for Calls, calling module pairs for Module Calls.
   function graphDegree(view, id){
-    if(view === "deps") return (depOut[id] || []).length + (depIn[id] || []).length;
-    if(view === "modulecalls") return (moduleCallOut[id] || []).length + (moduleCallIn[id] || []).length;
-    if(view === "calls"){
-      var n = byId[id], d = 0;
-      ((n && n.functions) || []).forEach(function(fn){
-        var k = fnKey(id, fn.name);
-        d += (callOut[k] || []).length + (callIn[k] || []).length;
-      });
-      return d;
+    if(view === "deps"){
+      return (depOut[id] || []).length + (depIn[id] || []).length +
+        (bridgesOn() ? (bridgeOut[id] || []).length + (bridgeIn[id] || []).length : 0);
     }
+    if(view === "modulecalls") return (moduleCallOut[id] || []).length + (moduleCallIn[id] || []).length;
+    if(view === "calls") return nodeCallCount(byId[id], false) + nodeCallCount(byId[id], true);
     return 0;
   }
 

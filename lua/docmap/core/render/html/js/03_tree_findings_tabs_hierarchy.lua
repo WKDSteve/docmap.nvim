@@ -225,10 +225,10 @@ return [[
     if(n.kind !== "file"){
       links.push('<a href="#" data-goto="hierarchy">'+esc(t("page.detail.link.hierarchy"))+'</a>');
     }
-    if((n.requires||[]).length || (n.required_by||[]).length){
+    if(depCount(n, false) || depCount(n, true)){
       links.push('<a href="#" data-goto="deps">'+esc(t("page.detail.link.deps"))+'</a>');
     }
-    if((n.functions||[]).length){
+    if((n.functions||[]).length || nodeCallCount(n, false)){
       links.push('<a href="#" data-goto="calls">'+esc(t("page.detail.link.calls"))+'</a>');
       // No module-level Compiler Explorer link, deliberately — removed
       // rather than repaired, for two independent reasons.
@@ -371,7 +371,7 @@ return [[
         // to an empty diagram — with no call data in the map at all (the
         // common case before `:DocMap` is re-run), this section simply is not
         // rendered, rather than every function sprouting two dead links.
-        var outN = (callOut[key] || []).length, inN = (callIn[key] || []).length;
+        var outN = callCount(key, false), inN = callCount(key, true);
         if(outN || inN){
           var cl = [];
           if(outN) cl.push('<a href="#" data-calls="'+esc(key)+'" data-dir="out">'+esc(t("page.detail.fn.calls", { count: fmtNum(outN) }))+'</a>');

@@ -39,6 +39,12 @@ local PAGES = {
   { name = "types-page", fixture = "types_page", source = "lua/shapes", classes = true },
   { name = "lookup-page", fixture = "lookup_page", source = "lua/look" },
   { name = "patterns-page", fixture = "patterns_page", source = "lua/pat" },
+  {
+    name = "tauri-page",
+    fixture = "tauri_page",
+    source = { "src", "src-tauri/src" },
+    parsers = { "javascript", "rust" },
+  },
 }
 
 ---Three layers of classes on one node: a field that uses a class, and classes that extend one.
