@@ -10,6 +10,11 @@ return function(H)
     print("n/a  complexity without a measure: no node on PATH")
     return
   end
+  -- without the parser the Python file has no functions, so there is nothing left to count
+  local checked, added = pcall(vim.treesitter.language.add, "python")
+  if not (checked and added) then
+    return H.no_parser("python", "complexity without a measure")
+  end
   local root = (vim.fn.getcwd():gsub("\\", "/"))
   local docmap = require("docmap")
 

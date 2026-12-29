@@ -114,16 +114,26 @@ return function(H)
     "/** Sets both. */",
     "export function plain(a, b) {}",
   })
-  eq(
-    flagged(b, "src", "undocumented-param", "fn"),
-    "partial plain",
-    "params: a typed signature without any @param is documented, a half documented one and plain JS are not"
-  )
-  eq(
-    flagged(b, "src", "dead-function", "fn"),
-    "priv",
-    "dead: an exported function is not file-local, by keyword or by list; a private one nothing calls still is"
-  )
+  -- without the parsers these files have no functions; the Lua cases below run anyway
+  local missing
+  for _, lang in ipairs({ "typescript", "javascript" }) do
+    local checked, added = pcall(vim.treesitter.language.add, lang)
+    missing = missing or (not (checked and added) and lang or nil)
+  end
+  if missing then
+    H.no_parser(missing, "params and dead functions of TypeScript and JavaScript")
+  else
+    eq(
+      flagged(b, "src", "undocumented-param", "fn"),
+      "partial plain",
+      "params: a typed signature without any @param is documented, a half documented one and plain JS are not"
+    )
+    eq(
+      flagged(b, "src", "dead-function", "fn"),
+      "priv",
+      "dead: an exported function is not file-local, by keyword or by list; a private one nothing calls still is"
+    )
+  end
 
   -- `t["new"]` is an entry of a table, reached through its key.
   local c = H.tmpfile("_dead_entries")
