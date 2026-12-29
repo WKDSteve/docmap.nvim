@@ -89,6 +89,10 @@ every open (`GET /api/telemetry[?snapshot=name]`) instead of baking it
 into the committed artifact, the same reasoning the History tab's own
 on-demand `git` reads already established.
 
+The detail of a function lists the same data on a served page: how often it ran and,
+when runtime-analysis measured them, its duration, errors, most frequent callers and
+argument fingerprints (as stored). What was not measured is left out, never shown as 0.
+
 - **Module:** `core/telemetry_join.lua`, `editor/serve.lua`
   (`route_telemetry`, `route_telemetry_snapshots`), `core/render/html.lua`
   (`drawAnalysisTelemetry`, `telPickerHTML`)
