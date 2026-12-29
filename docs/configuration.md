@@ -124,7 +124,9 @@ under it; `src/gen` does not match `src/generated`. It holds for every
 walk docmap makes, not only the source scan: the Markdown the map lists, the
 specs it reads for test references and coverage, and the staleness check of
 `:DocBrowse`. A folder of private notes left out this way does not appear in
-the map at all.
+the map at all. An entry that matched no path is named after the run, as a
+warning in the editor and on stderr of the command line, and changes nothing
+else: a folder may be missing for a while.
 
 `layers` feeds two things: the `layer-violation` check, and the **Layers**
 view of the page's Hierarchy, which draws the tree in the bands the rules
