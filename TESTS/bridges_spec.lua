@@ -308,6 +308,31 @@ pub fn not_tauri() {}
     local seen = bridges.facts(typed) or { open = {}, forwards = {} }
     ok(seen.forwards["src/main.ts"], "bridges: a typed parameter is still a parameter")
     ok(not seen.open["src/main.ts"], "bridges: ... and no computed name")
+
+    -- `await` before a call with type arguments: the grammar takes `await invoke` for the callee.
+    write(
+      "src/main.ts",
+      "async function save() { return await invoke<void>('save'); }\n"
+        .. "async function start() { await window.__TAURI__.core.invoke<A[]>('start'); }\n"
+        .. "async function both() { await save<string>(); }\n"
+        .. "async function other() { await (await pick)<string>('stop'); }\n"
+    )
+    local awaited = require("docmap.core.scan").scan(opts)
+    eq(
+      lines(awaited),
+      ("src/main.ts#save -> %s#save (save)\nsrc/main.ts#start -> %s#start (start)"):format(
+        cmds,
+        cmds
+      ),
+      "bridges: an awaited call with type arguments"
+    )
+    local plain = {}
+    for _, e in ipairs(awaited.edges) do
+      if e.kind == "call" and e.from == "src/main.ts" then
+        plain[#plain + 1] = e.from_fn .. " -> " .. e.to_fn
+      end
+    end
+    eq(table.concat(plain, ", "), "both -> save", "calls: ... and so is one without a bridge")
   else
     H.no_parser("typescript", "bridges")
   end

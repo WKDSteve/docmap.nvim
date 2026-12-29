@@ -646,8 +646,13 @@ local function extract_calls(root, src, lang, ranges)
   local aliases = invoke_aliases(root, src, lang)
   for id, node in query:iter_captures(root, src) do
     if query.captures[id] == "callee" then
-      local srow = node:range()
-      local callee = vim.treesitter.get_node_text(node, src)
+      -- The TypeScript grammar reads `await load<T>()` as a call of `await load`. A callee that really is an `await`
+      -- stands in parentheses, so without them it is always this one, and the name is what follows the keyword.
+      local named = node:type() == "await_expression"
+          and node:named_child(node:named_child_count() - 1)
+        or node
+      local srow = named:range()
+      local callee = vim.treesitter.get_node_text(named, src)
       -- A multi-line callee (a chained call broken across lines) would
       -- carry a newline into the text and never match any resolver
       -- pattern — skipped here, the same reason `calls.lua`'s own
