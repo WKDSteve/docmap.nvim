@@ -6,6 +6,8 @@
   "messages": {
     "check.binding-conflict.compares": "Every keymap, user command and autocmd registration against all other registrations of the same thing.",
     "check.binding-conflict.why": "Of two registrations of one key or command the last one wins without a message, and which one that is depends on load order.",
+    "check.bridge-orphan.compares": "Every Tauri command of the Rust side against every literal `invoke(\"name\")` of the frontend, in both directions.",
+    "check.bridge-orphan.why": "Only a string connects the two halves, so no compiler notices when one end is renamed or removed. A hint: a caller outside the map is not seen.",
     "check.consumer-require-missing.compares": "What the configured consumer projects require from this tree against the modules this tree declares.",
     "check.consumer-require-missing.why": "A module renamed here breaks a consumer over there, and nothing in this tree's own requires shows it.",
     "check.dead-function.compares": "Every function against the calls and mentions the tree holds of it.",
@@ -500,6 +502,9 @@
     "editor.why.unconnected": "{from} does not reach {to} at all — neither loads nor calls.",
     "editor.why.usage": "Usage: :{command} why <from> <to>",
     "finding.binding-conflict": "{what} is registered {count} times; the last one wins: {where}",
+    "finding.bridge-orphan.no-caller": "{file}:{line} declares the Tauri command '{command}', and no frontend file in the map invokes it",
+    "finding.bridge-orphan.no-command": "{file}:{line} invokes '{command}', and no Tauri command of that name is in a generate_handler!",
+    "finding.bridge-orphan.not-listed": "{file}:{line} invokes '{command}', a Tauri command that no generate_handler! lists, so the call fails",
     "finding.consumer-require-missing": "{module} is required by {who} but no module here declares it — either they are broken, or their map predates a rename",
     "finding.dead-function.file-local": "{fn} is file-local and nothing in its own file mentions it",
     "finding.dead-function.internal": "{fn} is marked @internal and nothing in the tree calls it",

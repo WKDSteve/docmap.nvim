@@ -1225,7 +1225,7 @@ Exact matches only. An edge needs all of this:
 The edge carries `from`, `to`, `to_fn`, `command` (the invoked name), `bridge` (`"tauri"`), `line`, and `from_fn` unless
 the call sits at the top level of its file. The command's function carries `command` too. Not read: `invoke` in `.html`,
 `.vue`, `.svelte` and `.astro` files, and commands a macro generates. A command a bridge reaches is used, so
-`dead-function` does not report it.
+`dead-function` does not report it. The ends that do not meet are the check `bridge-orphan`.
 
 ## Call-graph scanning (`kind="call"` edges)
 
@@ -2720,6 +2720,7 @@ Generic checks (any annotated tree):
 | `require-not-declared` | warn | A `require()` of a module inside this tree's own namespace that no file in the tree declares. |
 | `layer-violation` | warn | Opt-in via `opts.layers`: a module reaching into a layer it must not. |
 | `dead-function` | info | Nothing in the tree appears to call this function. |
+| `bridge-orphan` | info | A Tauri command no frontend file invokes, or an `invoke("name")` that reaches no command (none of that name, or one no `generate_handler!` lists). A call is judged only where the `generate_handler!` lists are spelled out in full. A command is judged only where every frontend file could be read: not with `.vue`, `.svelte` or `.astro` files in scope, a missing grammar or an `invoke` with a computed name, and not when its name stands in quotes anywhere in the frontend. Test files, and files that wrap `invoke`, are not judged. |
 
 `dead-function` is built around a trap stated plainly: **a library consists of
 functions with no internal caller by design** — that is what a library is. A

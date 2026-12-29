@@ -2534,6 +2534,31 @@ local function check_dead_functions(ir, findings, opts)
   end
 end
 
+--- A Tauri command nothing invokes, or an `invoke` that reaches no command.
+---
+--- `info`, and silent wherever one of the two sides is not known in full; `core/bridges.lua` (`M.orphans`) says when
+--- that is. Needs a live scan: a map read from disk has no raw calls.
+---@param ir Docmap.IR
+---@param findings Docmap.Finding[]
+---@param opts Docmap.Opts
+local function check_bridge_orphans(ir, findings, opts)
+  local root = (tostring(opts.root):gsub("\\", "/"):gsub("/+$", ""))
+  local safe_fs = require("docmap.core.safe_fs")
+  local orphans = require("docmap.core.bridges").orphans(ir, M.is_test_path, function(path)
+    return (safe_fs.read(root, root .. "/" .. path))
+  end)
+  for _, orphan in ipairs(orphans) do
+    local node = ir.nodes[orphan.node]
+    add(findings, "info", "bridge-orphan", orphan.node, {
+      variant = orphan.variant,
+      file = node.source or node.path,
+      line = orphan.line,
+      command = orphan.command,
+      fn = orphan.fn,
+    })
+  end
+end
+
 ---Run every check and return findings sorted by severity.
 ---@param ir Docmap.IR
 ---@param opts Docmap.Opts
@@ -2566,6 +2591,7 @@ function M.run(ir, opts)
   check_undocumented_params(ir, findings)
   check_param_name_mismatch(ir, findings)
   check_dead_functions(ir, findings, opts)
+  check_bridge_orphans(ir, findings, opts)
 
   for _, extra in ipairs(opts.extra_checks or {}) do
     for _, f in ipairs(extra(ir, opts) or {}) do

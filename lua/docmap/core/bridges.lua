@@ -387,6 +387,150 @@ function M.build(ir)
   return edges
 end
 
-M.UNREAD_FRONTENDS = UNREAD_FRONTENDS
+-- The two ends that do not meet --------------------------------------------------------------------------------
+
+---Can every frontend file of this map that a call could be in be read?
+---@param ir Docmap.IR
+---@return boolean
+local function frontend_is_read(ir)
+  local unclaimed = (ir.meta or {}).unclaimed or {}
+  for _, ext in ipairs(UNREAD_FRONTENDS) do
+    if unclaimed[ext] then
+      return false
+    end
+  end
+  -- A language without its grammar yields no calls, and its files look like files that make none.
+  local present = {}
+  for _, id in ipairs(ir.order) do
+    local language = ir.nodes[id].language
+    if language and M.CALLER_LANGUAGES[language] then
+      present[language] = true
+    end
+  end
+  for _, entry in ipairs(require("docmap.core.lang_registry").report()) do
+    if present[entry.name] and entry.grammar_loaded == false then
+      return false
+    end
+  end
+  return true
+end
+
+---One end of a bridge without the other.
+---@class Docmap.BridgeOrphan
+---@field variant "no-caller"|"no-command"|"not-listed"
+---@field node string The node the finding belongs to: the command's, or the call's.
+---@field line integer
+---@field command string The invoked name.
+---@field fn string? `no-caller`: the function's declared name.
+
+---Commands nothing invokes, and calls that reach no command.
+---
+---Each half speaks only where the other side is known in full. A call is judged where the tree spells out its
+---`generate_handler!` lists, which are the whole truth about what can be invoked. A command is judged where every
+---frontend file could be read and no call computes its name; and a command whose name stands in quotes anywhere in the
+---frontend counts as called, since a wrapper of any name could be the one that takes it.
+---
+---Tests are left out on the calling side: they invoke names that do not exist on purpose. So are files that wrap or
+---compute `invoke`, whose `invoke` may be their own.
+---@param ir Docmap.IR
+---@param is_test fun(path: string): boolean
+---@param read fun(path: string): string? Reads a repository-relative file.
+---@return Docmap.BridgeOrphan[]
+function M.orphans(ir, is_test, read)
+  local out = {} ---@type Docmap.BridgeOrphan[]
+  local facts = M.facts(ir)
+  if not facts or next(facts.commands) == nil then
+    return out
+  end
+
+  local function tested(id)
+    local node = ir.nodes[id]
+    return is_test(node.source or node.path or id)
+  end
+
+  local called, calls = {}, 0
+  local reported = {}
+  for _, site in ipairs(facts.sites) do
+    -- `plugin:store|get` reaches the command `get` of a plugin, which may be one of this tree.
+    called[site.name:match("^plugin:[^|]*|(.+)$") or site.name] = true
+    if not tested(site.node) then
+      calls = calls + 1
+      local key = site.node .. "|" .. site.name
+      if
+        facts.registered
+        and not facts.registered[site.name]
+        and not site.name:find(":", 1, true)
+        and not facts.open[site.node]
+        and not facts.forwards[site.node]
+        and not reported[key]
+      then
+        reported[key] = true
+        out[#out + 1] = {
+          variant = facts.commands[site.name] and "not-listed" or "no-command",
+          node = site.node,
+          line = site.line,
+          command = site.name,
+        }
+      end
+    end
+  end
+
+  if calls == 0 or not frontend_is_read(ir) then
+    return out
+  end
+  for id in pairs(facts.open) do
+    if not tested(id) then
+      return out
+    end
+  end
+
+  local idle = {} ---@type Docmap.BridgeOrphan[]
+  for name, commands in pairs(facts.commands) do
+    if not called[name] then
+      for _, command in ipairs(commands) do
+        idle[#idle + 1] = {
+          variant = "no-caller",
+          node = command.node,
+          line = command.line,
+          command = name,
+          fn = command.fn,
+        }
+      end
+    end
+  end
+  if #idle == 0 then
+    return out
+  end
+
+  local quoted = {}
+  for _, id in ipairs(ir.order) do
+    local node = ir.nodes[id]
+    if node.source and M.CALLER_LANGUAGES[node.language or ""] and not tested(id) then
+      local text = read(node.source)
+      if not text then
+        return out
+      end
+      for _, item in ipairs(idle) do
+        for _, quote in ipairs({ '"', "'", "`" }) do
+          if text:find(quote .. item.command .. quote, 1, true) then
+            quoted[item.command] = true
+          end
+        end
+      end
+    end
+  end
+  table.sort(idle, function(a, b)
+    if a.node ~= b.node then
+      return a.node < b.node
+    end
+    return a.line < b.line
+  end)
+  for _, item in ipairs(idle) do
+    if not quoted[item.command] then
+      out[#out + 1] = item
+    end
+  end
+  return out
+end
 
 return M

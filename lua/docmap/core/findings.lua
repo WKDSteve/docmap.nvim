@@ -128,6 +128,7 @@ M.CHECKS = {
   ["undocumented-param"] = { severity = "info" },
   ["param-name-mismatch"] = { severity = "info" },
   ["dead-function"] = { severity = "info" },
+  ["bridge-orphan"] = { severity = "info" },
 }
 
 ---What a check compares and why it exists, in a locale.

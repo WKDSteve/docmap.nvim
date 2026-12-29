@@ -599,5 +599,6 @@ command missing from `generate_handler!` gives no edge.
 - **Module:** `core/bridges.lua` (`M.build`, `M.facts`), fed by `core/lang/ecma.lua` and `core/lang/rust.lua`
 - **Config:** none; `source` has to cover both halves (`["src", "src-tauri/src"]`)
 - **Artifact:** `Docmap.Edge` with `kind="bridge"`, `Docmap.FunctionInfo.command`, schema 8
-- **Tests:** `TESTS/bridges_spec.lua`
+- **Check:** `bridge-orphan` (info): a command nothing invokes, a call that reaches no command (`M.orphans`)
+- **Tests:** `TESTS/bridges_spec.lua`, `TESTS/bridge_orphan_spec.lua`
 - **Docs:** [`docs/pipeline.md`](../pipeline.md#across-the-process-boundary-kindbridge-edges)

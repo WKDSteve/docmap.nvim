@@ -4014,3 +4014,6 @@ A fifth edge kind for the seam both call graphs stop at. It rests on a string, s
 (a conditional of literals included), Tauri's own `invoke`, one command of that name, listed in `generate_handler!`.
 Measured on docmap-desktop: 99 of 100 commands, on streamtap 22 of 22; the one left over has no caller in the frontend.
 The schema went up although the change only adds: a reader has to tell "no bridge" from "never looked".
+
+The check `bridge-orphan` names the ends that do not meet, as a hint. Each half speaks only where the other side is
+known in full, so an unread component file, a computed name or a macro in `generate_handler!` makes it silent.

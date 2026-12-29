@@ -6,6 +6,8 @@
   "messages": {
     "check.binding-conflict.compares": "Jede Registrierung einer Keymap, eines Benutzerbefehls und eines Autocmds mit allen anderen Registrierungen desselben.",
     "check.binding-conflict.why": "Von zwei Registrierungen einer Taste oder eines Befehls gewinnt ohne Meldung die letzte, und welche das ist, hängt von der Ladereihenfolge ab.",
+    "check.bridge-orphan.compares": "Jeden Tauri-Befehl der Rust-Seite mit jedem wörtlichen `invoke(\"name\")` des Frontends, in beide Richtungen.",
+    "check.bridge-orphan.why": "Nur eine Zeichenkette verbindet die beiden Hälften, deshalb bemerkt kein Compiler, wenn ein Ende umbenannt oder entfernt wird. Ein Hinweis: Ein Aufrufer außerhalb der Karte wird nicht gesehen.",
     "check.consumer-require-missing.compares": "Was die konfigurierten Verbraucherprojekte aus diesem Baum laden, mit den Modulen, die dieser Baum deklariert.",
     "check.consumer-require-missing.why": "Ein hier umbenanntes Modul bricht drüben einen Verbraucher, und nichts in den eigenen requires dieses Baums zeigt es.",
     "check.dead-function.compares": "Jede Funktion mit den Aufrufen und Erwähnungen, die der Baum von ihr enthält.",
@@ -500,6 +502,9 @@
     "editor.why.unconnected": "{from} erreicht {to} überhaupt nicht — weder durch Laden noch durch Aufrufe.",
     "editor.why.usage": "Verwendung: :{command} why <from> <to>",
     "finding.binding-conflict": "{what} ist {count}-mal registriert; die letzte Registrierung gewinnt: {where}",
+    "finding.bridge-orphan.no-caller": "{file}:{line} deklariert den Tauri-Befehl '{command}', und keine Frontend-Datei der Karte ruft ihn auf",
+    "finding.bridge-orphan.no-command": "{file}:{line} ruft '{command}' auf, und kein generate_handler! enthält einen Tauri-Befehl dieses Namens",
+    "finding.bridge-orphan.not-listed": "{file}:{line} ruft '{command}' auf, einen Tauri-Befehl, den kein generate_handler! aufführt; der Aufruf schlägt fehl",
     "finding.consumer-require-missing": "{module} wird von {who} per require geladen, aber kein Modul hier deklariert es — entweder sind sie defekt, oder ihre Karte ist älter als eine Umbenennung",
     "finding.dead-function.file-local": "{fn} ist dateilokal, und nichts in der eigenen Datei erwähnt es",
     "finding.dead-function.internal": "{fn} ist als @internal markiert, und nichts im Baum ruft es auf",

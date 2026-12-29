@@ -1032,6 +1032,9 @@ Generic checks, run against any annotated Lua tree:
     param-name-mismatch   info   At a shared position, a @param name and the
                                  signature's declared name differ.
     dead-function         info   Nothing in the tree appears to call this.
+    bridge-orphan         info   A Tauri command no frontend file invokes, or
+                                 an `invoke("name")` that reaches no command.
+                                 Silent where one side is not known in full.
 
 `dead-function` is built around a trap worth stating plainly: a library
 consists of functions with no internal caller by design. A naive "no callers

@@ -58,6 +58,7 @@ local M = {}
 ---@type table<string, true>
 M.CODES = {
   ["binding-conflict"] = true,
+  ["bridge-orphan"] = true,
   ["consumer-require-missing"] = true,
   ["dead-function"] = true,
   ["dead-readme-link"] = true,

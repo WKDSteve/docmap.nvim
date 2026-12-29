@@ -66,6 +66,7 @@ return function(H)
     repo = "other.nvim",
     modules = "a, b",
     feature = "A feature",
+    command = "save",
   }
 
   -- ---------------------------------------------------------------------
