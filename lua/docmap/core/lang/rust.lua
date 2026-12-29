@@ -825,6 +825,7 @@ function M.scan_file(path)
       test = {},
     }
     fn_scope[fns[#fns]] = module_scope
+    return fns[#fns]
   end
 
   ---@param node TSNode
@@ -888,10 +889,9 @@ function M.scan_file(path)
         -- At file top level `scope` is nil and this is a free function; inside
         -- `mod x { … }` it is the inline module path, which is the one owning
         -- scope in this language that is not a type.
-        record_function(child, scope, nil, scope and "module" or nil, scope)
-        if #attributes > 0 then
-          fn_attributes[#fn_attributes + 1] =
-            { fn = fns[#fns], attributes = attributes, scope = scope }
+        local fn = record_function(child, scope, nil, scope and "module" or nil, scope)
+        if fn and #attributes > 0 then
+          fn_attributes[#fn_attributes + 1] = { fn = fn, attributes = attributes, scope = scope }
         end
       elseif
         kind == "struct_item"

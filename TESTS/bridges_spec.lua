@@ -287,6 +287,13 @@ pub fn not_tauri() {}
     "bridges: a warm scan finds the same"
   )
 
+  -- A function the parser gives no plain name (`fn $name`, a macro's body pasted into a file) is not recorded. Its
+  -- attributes go with it, not to the function before it.
+  write("nameless/lib.rs", "pub fn plain() {}\n\n#[tauri::command]\npub fn $name() {}\n")
+  local fns = require("docmap.core.lang.rust").scan_file(root .. "/nameless/lib.rs")
+  eq(#fns, 1, "bridges: a function without a plain name is not recorded")
+  eq(fns[1].command, nil, "bridges: ... and its attribute is not its neighbour's")
+
   -- TypeScript wraps parameters and calls in types.
   local has_ts, ts = pcall(vim.treesitter.language.add, "typescript")
   if has_ts and ts then
