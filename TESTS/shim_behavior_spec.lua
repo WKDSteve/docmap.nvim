@@ -444,7 +444,8 @@ return function(H)
   )
 
   eq(shim.env.DOCMAP_SHIM_SURELY_UNSET, nil, "shim.env answers nil for an unset variable")
-  eq(shim.env.PATH, vim.env.PATH, "shim.env reads the process environment")
+  -- Neovim 0.13 on Windows spells the folders of `vim.env.PATH` with `/`; the shim answers what the process has
+  eq(slashes(shim.env.PATH), slashes(vim.env.PATH), "shim.env reads the process environment")
   ok(
     raises(function()
       shim.env.DOCMAP_SHIM_ANY = "x"

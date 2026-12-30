@@ -473,6 +473,7 @@ end
 --   local_only  never written to the expectations file (env-dependent).
 --   split       `{ since = {maj, min}, before, after }` or `{ since, map }`: an editor older than `since`
 --               answers differently on purpose; `map(value)` gives the newest answer for env-dependent values.
+--               `windows`: what the newest editor answers on Windows only, mapped to `after` there.
 --   why         what the case is *for*. Not decoration: several of these
 --               were red on first run, and the sentence is the finding.
 -- ---------------------------------------------------------------------
@@ -748,7 +749,8 @@ M.cases = {
     id = "fs.dirname/double-separator-root",
     path = "fs.dirname",
     args = { "//a" },
-    split = { since = { 0, 13 }, before = '"/"', after = '"//"' },
+    -- on Windows `//a` is the start of a UNC path and has nothing above it; the shim answers for a page, not for a system
+    split = { since = { 0, 13 }, before = '"/"', after = '"//"', windows = '"//a"' },
     why = SEPARATOR_RUN_WHY,
   },
   {
@@ -1885,6 +1887,9 @@ function M.oracle_answer(case, value, version)
     return split.map(value) or value
   end
   if older and value == split.before then
+    return split.after
+  end
+  if not older and split.windows == value and vim.fn.has("win32") == 1 then
     return split.after
   end
   return value
