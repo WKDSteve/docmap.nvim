@@ -12,6 +12,8 @@
 ---
 ---   * `engine`  the hash of every `.lua` file under `lua/docmap/core` plus `M.SCHEMA`: an edit to an
 ---               extractor (or to anything it calls) is a different engine, so no entry of the old one is read.
+---               Without Neovim also the files that stand in for it (`vim.standalone_files`): what a node answers
+---               there is what they translate, and a wrong answer would outlive its fix in the entries.
 ---   * `parser`  whether the backend's tree-sitter grammar loads here, and which file it is (size and mtime of
 ---               the parser library, which is the one place a timestamp is the honest answer: the library is
 ---               not read). A file read while the grammar was missing gives a degraded, empty result; with no
@@ -145,6 +147,14 @@ function M.engine()
       return engine_memo
     end
     parts[#parts + 1] = p:sub(#dir + 1) .. ":" .. sha(text)
+  end
+  -- Neovim has no such field, so its keys do not change.
+  for _, p in ipairs(vim.standalone_files or {}) do
+    local text = read_file(p)
+    if not text then
+      return engine_memo
+    end
+    parts[#parts + 1] = "host:" .. sha(text)
   end
   engine_memo = sha(table.concat(parts, "\n"))
   return engine_memo

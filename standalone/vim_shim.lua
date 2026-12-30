@@ -3157,6 +3157,14 @@ if not pcall(require, "bit") then
   package.loaded["bit"] = require("standalone.bit")
 end
 
+-- What the engine reads of a source goes through this file and the parser beside it, so both are part of the key of
+-- the scan cache (`core/scan_cache.lua`, `M.engine`). In the bundled binary neither is a file, and there is no cache.
+do
+  local here = debug.getinfo(1, "S").source:gsub("^@", "")
+  local dir = here:match("^(.*[/\\])") or ""
+  vim.standalone_files = { here, dir .. "treesitter.lua" }
+end
+
 _G.vim = vim
 
 return vim

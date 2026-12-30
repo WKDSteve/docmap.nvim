@@ -4021,3 +4021,12 @@ known in full, so an unread component file, a computed name or a macro in `gener
 Deps and Calls draw the bridges behind a switch that is on: unlike `+ external` they are part of the project, and a map
 without any does not show the switch. The counts that lead to the two views count them too, so a command the frontend
 invokes no longer reads as one without callers.
+
+## Names of the specs in the standalone build (2026-12-30)
+
+`node:range(true)` answered with four numbers instead of six there, so `core/spec_scan.lua` took the rest of the file
+for every name of a spec: no function was "found by name" (0 of 1390 in this repository, 689 under Neovim) and a scan
+copied each spec once per name. It answers with six now, and both hosts read the same facts from every spec.
+
+The files that stand in for Neovim are part of the key of the scan cache: the entries of the old shim would have been
+read on. The bundled binary keeps no cache; the keys under Neovim are the same as before.

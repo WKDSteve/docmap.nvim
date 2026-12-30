@@ -50,7 +50,9 @@
 ---     rebuilt here.
 ---   * **`node:range()`** does not exist; it is four numbers composed from
 ---     `start_point()`/`end_point()`, whose `Point` has `row()`/`column()`
----     accessors rather than being a tuple.
+---     accessors rather than being a tuple. `node:range(true)` is six: each
+---     point is followed by its byte offset (`core/spec_scan.lua` cuts every
+---     name out of a spec with them).
 ---   * **`node:field(name)`** does not exist. `child_by_field_name` returns
 ---     only the first; Neovim returns every child under that field, so this
 ---     walks `field_name_for_child(i)` (0-based) to collect all of them.
@@ -160,9 +162,14 @@ end
 function M.add_node_methods(index)
   if not index.range then
     ---Neovim's four-number range: start row, start column, end row, end
-    ---column, all 0-based.
-    function index:range()
+    ---column, all 0-based. With `include_bytes` the six-number one: start
+    ---row, column, **byte**, end row, column, **byte**.
+    ---@param include_bytes boolean?
+    function index:range(include_bytes)
       local sp, ep = self:start_point(), self:end_point()
+      if include_bytes then
+        return sp:row(), sp:column(), self:start_byte(), ep:row(), ep:column(), self:end_byte()
+      end
       return sp:row(), sp:column(), ep:row(), ep:column()
     end
   end

@@ -40,6 +40,29 @@ return function(H)
     "return M",
   })
 
+  -- What stands in for Neovim (`standalone/`) is part of the engine too: an entry made with another shim is not read.
+  do
+    local host = base .. "/host.lua"
+    local function engine()
+      cache_mod.reset()
+      return cache_mod.engine()
+    end
+    local editor = engine()
+    ok(editor, "scan cache: an engine hash under the editor")
+    H.write(host, { "return 1" })
+    vim.standalone_files = { host }
+    local one = engine()
+    H.write(host, { "return 2" })
+    local two = engine()
+    vim.standalone_files = { base .. "/none.lua" }
+    local unread = engine()
+    vim.standalone_files = nil
+    ok(one and one ~= editor, "scan cache: a standalone host has an engine hash of its own")
+    ok(two and two ~= one, "scan cache: and another one once its shim changed")
+    eq(unread, false, "scan cache: a shim that cannot be read is no cache")
+    eq(engine(), editor, "scan cache: the hash under the editor is the same as before")
+  end
+
   ---The entry files, found by walking the directory (no glob: its rules differ between systems).
   ---@return string[]
   local function entries()

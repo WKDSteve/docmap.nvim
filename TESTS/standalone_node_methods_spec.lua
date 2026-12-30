@@ -71,6 +71,7 @@ return function(H)
     nodes = nodes + 1
     eq(node:named(), real:named(), "node methods: named() at " .. path)
     eq(joined(node:range()), joined(real:range()), "node methods: range() at " .. path)
+    eq(joined(node:range(true)), joined(real:range(true)), "node methods: range(true) at " .. path)
     eq(joined(node:start()), joined(real:start()), "node methods: start() at " .. path)
     eq(joined(node:end_()), joined(real:end_()), "node methods: end_() at " .. path)
     eq(node:id(), wrap(real):id(), "node methods: id() is the same for a second look at " .. path)
@@ -88,6 +89,26 @@ return function(H)
   end
   visit(root, wrap(root), root:type())
   ok(nodes > 30, "node methods: the tree was walked, " .. nodes .. " nodes")
+
+  -- What the spec scan reads a name with: with four numbers for six a name was the rest of its file, so no function
+  -- was found by name in the specs, and every name of a long spec cost a copy of it.
+  local spec = 'local m = require("x")\nm.first()\nm.second()\n'
+  local tree = vim.treesitter.get_string_parser(spec, "lua"):parse()[1]:root()
+  local function names(node, out)
+    if node:type() == "identifier" then
+      local _, _, from, _, _, to = node:range(true)
+      out[#out + 1] = spec:sub(from + 1, to)
+    end
+    for child in node:iter_children() do
+      names(child, out)
+    end
+    return out
+  end
+  eq(
+    joined(unpack(names(wrap(tree), {}))),
+    "m require m first m second",
+    "node methods: a name by its bytes"
+  )
 
   local call = root:named_child(1)
   local name = call:field("name")[1]
