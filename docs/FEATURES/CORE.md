@@ -465,7 +465,8 @@ with no project/multi-file mode the way CMake/C++ has.
 
 ## Live preview via mdview.nvim
 
-`opts.mdview` pushes a live, Mermaid-free Markdown rendering of the
+`opts.mdview` pushes a live Markdown rendering (Mermaid diagrams included,
+drawn by mdview.nvim v0.4.9 or newer) of the
 in-memory IR into an already-running
 [mdview.nvim](https://github.com/WKDSteve/mdview.nvim) session on every
 `on_change`, so a browser tab previewing this root's `overview.md` stays in

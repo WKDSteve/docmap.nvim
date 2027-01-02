@@ -853,13 +853,9 @@ could start — both resolved from primary source, not assumed, 2026-08-10:**
    opening that file and running `:MDViewStart` is the entire setup on the
    mdview side.
 
-**No Mermaid, disclosed rather than shipped broken.** mdview's
-client (`src/client/`) has no Mermaid dependency at all — a ` ```mermaid `
-fenced block survives ammonia (`pre`/`code` are default-allowed) but
-renders as inert text, not a diagram. `render/mdview.lua` drops
-`render/markdown.lua`'s two Mermaid sections entirely and puts a one-line
-note pointing at the interactive `index.html` map instead, rather than
-emitting a broken code block that looks like an oversight.
+**Mermaid needs mdview v0.4.9.** `render/mdview.lua` emits the same two
+Mermaid sections as `render/markdown.lua` (namespaces and dependencies). mdview
+draws them since v0.4.9; an older mdview shows the text of the blocks.
 
 **Only reacts to `on_change`, the same as `watch`/`callhierarchy`/
 `diagnostics` already do.** `on_change` fires on `install()`'s initial

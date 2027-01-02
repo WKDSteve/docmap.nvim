@@ -93,13 +93,10 @@ return function(H)
       "mdview: rendered markdown names the scanned module"
     )
     ok(
-      not calls[1].markdown:find("```mermaid", 1, true),
-      "mdview: no Mermaid fences (mdview's client can't render them)"
+      calls[1].markdown:find("## Namespaces\n\n```mermaid\nflowchart ", 1, true),
+      "mdview: carries the namespace diagram overview.md has"
     )
-    ok(
-      calls[1].markdown:find("interactive map", 1, true),
-      "mdview: points at index.html for diagrams instead"
-    )
+    ok(calls[1].markdown:find("interactive map", 1, true), "mdview: still points at index.html")
 
     -- A rescan (the same thing a watch-triggered write or a manual
     -- `:DocMap` would do) pushes again via the on_change subscription.

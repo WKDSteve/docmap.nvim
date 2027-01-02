@@ -7,30 +7,25 @@
 --- native to that plugin), which imposes real constraints `overview.md`
 --- never had to satisfy on GitHub.
 ---
---- Two constraints, checked against mdview's own source rather than assumed
+--- One constraint, checked against mdview's own source rather than assumed
 --- (2026-08-10, `native/wasm-render/src/lib.rs`'s `sanitizer()` and the
 --- vendored `ammonia` 4.1.3 crate source under `~/.cargo/registry/src`):
+--- **no custom classes or `style` attributes.** ammonia 4.1.3's *default*
+--- `Builder` allows `id`-free, `style`-free markup — `generic_attributes`
+--- is only `{"lang", "title"}` — and mdview's own `sanitizer()` adds just
+--- three things beyond that default: `<input>` (task-list checkboxes),
+--- and a `class` attribute scoped to `<code>` only (for
+--- `language-xxx` syntax-highlight hints). `<details>`/`<summary>` and
+--- GFM tables need nothing extra — both are already in ammonia's default
+--- tag set. So this renderer sticks to plain tables, headings, lists,
+--- inline code, fenced code and `<details>` — the same subset
+--- `render/markdown.lua` uses — and never emits a `class` or `id`
+--- attribute of its own.
 ---
---- 1. **No Mermaid.** mdview's client (`src/client/`) has no Mermaid
----    dependency at all — a ```mermaid fenced block survives ammonia (`pre`/
----    `code` are default-allowed tags) but renders as inert text, not a
----    diagram. `render/markdown.lua`'s two Mermaid sections are dropped
----    entirely rather than shipped broken; a short note points at the
----    interactive HTML map instead (Tier B — a real box+connector diagram
----    inside mdview's own tab — needs a `kind` field on mdview's own WS
----    protocol that does not exist yet; out of scope here, see the roadmap
----    decision record).
---- 2. **No custom classes or `style` attributes.** ammonia 4.1.3's *default*
----    `Builder` allows `id`-free, `style`-free markup — `generic_attributes`
----    is only `{"lang", "title"}` — and mdview's own `sanitizer()` adds just
----    three things beyond that default: `<input>` (task-list checkboxes),
----    and a `class` attribute scoped to `<code>` only (for
----    `language-xxx` syntax-highlight hints). `<details>`/`<summary>` and
----    GFM tables need nothing extra — both are already in ammonia's default
----    tag set. So this renderer sticks to plain tables, headings, lists,
----    inline code and `<details>` — the same subset `render/markdown.lua`
----    already uses apart from Mermaid — and never emits a `class` or `id`
----    attribute of its own.
+--- The two Mermaid sections are the ones of `render/markdown.lua`: mdview
+--- draws ```mermaid blocks since v0.4.9, an older mdview shows their text.
+
+local mermaid = require("docmap.core.render.mermaid")
 
 local M = {}
 
@@ -79,10 +74,20 @@ function M.render(ir, findings, opts)
     )
   )
   put(
-    "Diagrams (namespace/dependency graphs) are not shown here — mdview's\n"
-      .. "preview has no Mermaid renderer. The [interactive map](index.html)\n"
-      .. "has them, plus filtering, full descriptions and source links.\n"
+    "The [interactive map](index.html) has filtering, full descriptions and\n" .. "source links.\n"
   )
+
+  put("\n## Namespaces\n")
+  put(mermaid.render(ir, findings, { max_depth = 2 }))
+
+  -- Empty when nothing in the tree requires anything else in it, as in
+  -- `render/markdown.lua`: no section rather than an empty diagram.
+  local deps_graph = mermaid.render_deps(ir, { depth = 2 })
+  if deps_graph ~= "" then
+    put("\n\n## Dependencies\n")
+    put("Which parts of the tree require which, rolled up to the second level.\n")
+    put(deps_graph)
+  end
 
   put("\n## Modules\n")
   put("| Module | Description | Fns | Docs |")
